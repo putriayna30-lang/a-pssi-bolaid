@@ -1,146 +1,408 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, Eye, ShieldAlert, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileText,
+  Flag,
+  Play,
+  Plus,
+  Printer,
+  ShieldAlert,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { disciplineCases, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
+import { cn } from "@/lib/utils";
 
-const meta = "Pengelolaan kompetisi, screening kelayakan usia, penugasan match official, dan disiplin fairplay.";
+const meta = "Pengelolaan kompetisi, screening kelayakan usia, live matchday operator, penugasan wasit, dan disiplin fairplay.";
 
 export const Route = createFileRoute("/app/competition")({
-  head: () => ({ meta: [{ title: "Manajemen Kompetisi & Screening | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Manajemen Kompetisi & Screening | A-PSSI BoladID" }, { property: "og:description", content: meta }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Konsol Penyelenggara Kompetisi — A-PSSI BoladID" },
+      { name: "description", content: meta },
+      { property: "og:title", content: "Konsol Penyelenggara Kompetisi — A-PSSI BoladID" },
+      { property: "og:description", content: meta },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: Page,
 });
 
+type Decision = "verified" | "revision" | "rejected";
+type IncidentType = "goal" | "yellow" | "red" | "sub";
+
+interface MatchIncident {
+  id: string;
+  minute: number;
+  type: IncidentType;
+  team: "home" | "away";
+  playerName: string;
+  detail: string;
+}
+
+interface MatchOfficialAssignment {
+  id: string;
+  matchTitle: string;
+  kickoff: string;
+  venue: string;
+  referee: string;
+  refereeLicense: string;
+  assistant1: string;
+  assistant2: string;
+  fourthOfficial: string;
+  matchComm: string;
+  status: "Terkonfirmasi" | "Menunggu Konfirmasi";
+}
+
+const initialAssignments: MatchOfficialAssignment[] = [
+  {
+    id: "off-1",
+    matchTitle: "SSB Garuda Muda U-15 vs Saint Prima U-15",
+    kickoff: "Sabtu, 14:00 WIB",
+    venue: "Stadion Sidolig Bandung",
+    referee: "Hendra Wijaya",
+    refereeLicense: "C1 Nasional PSSI",
+    assistant1: "Budi Santoso (C2 Daerah)",
+    assistant2: "Agus Pratama (C2 Daerah)",
+    fourthOfficial: "Rudi Hermawan (C3)",
+    matchComm: "Asep Saepudin (PSSI Jabar)",
+    status: "Terkonfirmasi",
+  },
+  {
+    id: "off-2",
+    matchTitle: "Bina Taruna Cimahi vs SSB Pajajaran",
+    kickoff: "Sabtu, 16:00 WIB",
+    venue: "Lapangan Siliwangi",
+    referee: "Fajar Nugraha",
+    refereeLicense: "C2 Nasional PSSI",
+    assistant1: "Dedi Kurnia (C2)",
+    assistant2: "Irfan Hakim (C3)",
+    fourthOfficial: "Menunggu Penunjukan",
+    matchComm: "Rina Puspita (PSSI)",
+    status: "Menunggu Konfirmasi",
+  },
+  {
+    id: "off-3",
+    matchTitle: "Akademi Priangan vs Persib Junior U-15",
+    kickoff: "Minggu, 08:30 WIB",
+    venue: "Stadion Arcamanik",
+    referee: "Budi Haryanto",
+    refereeLicense: "C1 Nasional PSSI",
+    assistant1: "Slamet Riyadi (C2)",
+    assistant2: "Yayan Sofyan (C2)",
+    fourthOfficial: "Rian Permana (C3)",
+    matchComm: "Asep Saepudin (PSSI Jabar)",
+    status: "Terkonfirmasi",
+  },
+];
+
 function Page() {
-  const [decisions, setDecisions] = useState<Record<string, "verified" | "revision" | "rejected">>({});
+  const [activeTab, setActiveTab] = useState("matchday");
+  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [inspectingPlayer, setInspectingPlayer] = useState<(typeof screeningDocs)[number] | null>(null);
   const [ageDiscrepancy, setAgeDiscrepancy] = useState(false);
   const [investigationNotes, setInvestigationNotes] = useState<Record<string, string>>({});
 
-  const decide = (id: string, decision: "verified" | "revision" | "rejected", playerName: string) => {
+  const [homeScore, setHomeScore] = useState(2);
+  const [awayScore, setAwayScore] = useState(1);
+  const [matchMinute, setMatchMinute] = useState(54);
+  const [matchHalf, setMatchHalf] = useState<"Babak 1" | "Babak 2" | "Selesai">("Babak 2");
+  const [incidents, setIncidents] = useState<MatchIncident[]>([
+    { id: "inc-1", minute: 14, type: "goal", team: "home", playerName: "Rizky Pratama", detail: "Tendangan mendatar pojok kiri (Assist: Arya Saputra)" },
+    { id: "inc-2", minute: 28, type: "yellow", team: "away", playerName: "Reza Fahlevi", detail: "Tekel terlambat di lini tengah" },
+    { id: "inc-3", minute: 42, type: "goal", team: "away", playerName: "Dimas Aditya", detail: "Sundulan meneruskan sepak pojok" },
+    { id: "inc-4", minute: 49, type: "goal", team: "home", playerName: "Muhammad Ilham", detail: "Rebound bola muntah kiper" },
+  ]);
+
+  const [operatorModal, setOperatorModal] = useState<"goal" | "card" | "sub" | null>(null);
+  const [opTeam, setOpTeam] = useState<"home" | "away">("home");
+  const [opMinute, setOpMinute] = useState(55);
+  const [opPlayer, setOpPlayer] = useState("");
+  const [opDetail, setOpDetail] = useState("");
+  const [opCardType, setOpCardType] = useState<"yellow" | "red">("yellow");
+
+  const [isBapOpen, setIsBapOpen] = useState(false);
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [wizardStep, setWizardStep] = useState(1);
+  const [newTourney, setNewTourney] = useState({
+    title: "Piala Bergilir Soeratin U-15 Jawa Barat 2027",
+    category: "KU-15",
+    level: "Rekomendasi Asprov PSSI Jawa Barat",
+    teamCount: "16 Tim",
+    format: "Fase Grup (4 Grup) + Babak Gugur 8 Besar",
+    halfDuration: 35,
+    ballSize: "Ukuran No. 5",
+    subRule: "Maksimal 5 Pergantian (3 Jendela)",
+    venuePrimary: "Stadion Arcamanik Bandung",
+    venueSecondary: "Lapangan Lodaya",
+    registrationFee: "Rp 2.500.000 / Tim",
+  });
+
+  const [assignments, setAssignments] = useState<MatchOfficialAssignment[]>(initialAssignments);
+  const [assigningMatch, setAssigningMatch] = useState<MatchOfficialAssignment | null>(null);
+  const [selectedReferee, setSelectedReferee] = useState("Hendra Wijaya");
+
+  const decide = (id: string, decision: Decision, playerName: string) => {
     setDecisions((current) => ({ ...current, [id]: decision }));
-    if (decision === "rejected") setInvestigationNotes((current) => ({ ...current, [id]: "Dugaan pencurian umur dicatat untuk investigasi lanjutan." }));
-    toast.success(`${playerName}: ${decision === "verified" ? "Lolos screening" : decision === "revision" ? "Klarifikasi berkas diminta" : "Berkas ditolak"}`, { description: decision === "rejected" ? "Catatan investigasi telah disimpan." : "Keputusan dicatat pada turnamen ini." });
+    if (decision === "rejected") {
+      setInvestigationNotes((current) => ({
+        ...current,
+        [id]: "Dugaan manipulasi usia dicatat untuk investigasi lanjutan Komisi Disiplin PSSI.",
+      }));
+    }
+    toast.success(`${playerName}: ${decision === "verified" ? "Lolos screening kelayakan" : decision === "revision" ? "Klarifikasi berkas fisik diminta" : "Berkas ditolak"}`);
     setInspectingPlayer(null);
+  };
+
+  const handleAddIncident = () => {
+    if (!opPlayer.trim()) {
+      toast.error("Nama pemain wajib diisi");
+      return;
+    }
+
+    const incidentType: IncidentType = operatorModal === "goal" ? "goal" : operatorModal === "card" ? opCardType : "sub";
+    if (incidentType === "goal") {
+      if (opTeam === "home") setHomeScore((value) => value + 1);
+      else setAwayScore((value) => value + 1);
+    }
+
+    const incident: MatchIncident = {
+      id: `inc-${Date.now()}`,
+      minute: opMinute,
+      type: incidentType,
+      team: opTeam,
+      playerName: opPlayer,
+      detail: opDetail || (incidentType === "goal" ? "Gol dicetak melalui permainan terbuka" : incidentType === "sub" ? "Pergantian pemain taktis" : "Pelanggaran taktis"),
+    };
+    setIncidents((current) => [incident, ...current]);
+
+    if (incidentType === "goal") toast.success(`Gol dicatat untuk ${opTeam === "home" ? "Garuda Muda" : "Saint Prima"} pada menit ${opMinute}'`);
+    if (incidentType === "yellow" || incidentType === "red") toast.warning(`Kartu ${incidentType === "yellow" ? "kuning" : "merah"} diberikan kepada ${opPlayer}`);
+    if (incidentType === "sub") toast.info(`Pergantian pemain: ${opPlayer} pada menit ${opMinute}'`);
+
+    setOperatorModal(null);
+    setOpPlayer("");
+    setOpDetail("");
+  };
+
+  const handleUpdateAssignment = () => {
+    if (!assigningMatch) return;
+    setAssignments((current) => current.map((assignment) =>
+      assignment.id === assigningMatch.id
+        ? { ...assignment, referee: selectedReferee, status: "Terkonfirmasi" as const }
+        : assignment,
+    ));
+    toast.success(`Wasit Utama diperbarui untuk ${assigningMatch.matchTitle}`);
+    setAssigningMatch(null);
   };
 
   return (
     <>
-      <PageHeader title="Manajemen Kompetisi & Turnamen" subtitle="Pengawasan legalitas tim, screening pemain, jadwal, dan disiplin fairplay." />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Tim peserta" value="24" hint="Liga Grassroots Jabar U-15" />
-        <Stat label="Pemain lolos screening" value="432" hint="Dokumen kelayakan valid" />
-        <Stat label="Laga pekan ini" value="8" hint="Pekan pertandingan berjalan" />
-        <Stat label="Sanksi aktif" value="2" hint="Larangan bertanding" />
+      <PageHeader
+        title="Konsol Penyelenggara Kompetisi"
+        subtitle="Liga Grassroots Jabar U-15 · Badan Penyelenggara Terdaftar PSSI"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsBapOpen(true)}><Printer className="mr-1.5 h-4 w-4" />Cetak BAP Resmi</Button>
+            <Button size="sm" onClick={() => { setIsWizardOpen(true); setWizardStep(1); }}><Plus className="mr-1.5 h-4 w-4" />Buat Turnamen Baru</Button>
+          </div>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Total Tim Terdaftar" value="24 SSB" hint="4 Grup x 6 Tim" />
+        <Stat label="Pemain Lolos Screening" value="432 Siswa" hint="Dokumen kelayakan valid" />
+        <Stat label="Laga Berjalan Hari Ini" value="1 Laga Aktif" hint="Pekan Ke-4 Lapangan Sidolig" />
+        <Stat label="Perangkat Bertugas" value="12 Personel" hint="Wasit & Pengawas Lisensi PSSI" />
       </div>
 
-      <div className="grid gap-6">
-        <Panel title="Antrean screening kelayakan usia" action={<Users className="h-4 w-4 text-muted-foreground" />}>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="pb-3 pr-4 font-medium">Pemain / SSB</th><th className="pb-3 px-3 font-medium">NIK Dukcapil</th><th className="pb-3 px-3 font-medium">NISN</th><th className="pb-3 px-3 font-medium">Akta Kelahiran</th><th className="pb-3 px-3 font-medium">Status</th><th className="pb-3 pl-3 font-medium">Keputusan</th></tr></thead>
-              <tbody className="divide-y">
-                {screeningDocs.map((player) => {
-                  const decision = decisions[player.id] ?? player.status;
-                  const documentsComplete = player.nik && player.nisn && player.birthCertificate;
-                  const documentState = (valid: boolean) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${valid ? "bg-success/10 text-success" : "bg-warning/20 text-gold-foreground"}`}>{valid ? "Terverifikasi" : "Belum valid"}</span>;
-                  return (
-                    <tr key={player.id}>
-                      <td className="py-3 pr-4"><div className="font-semibold">{player.name}</div><div className="text-xs text-muted-foreground">{player.club} · {player.id}</div></td>
-                      <td className="px-3 py-3">{documentState(player.nik)}</td>
-                      <td className="px-3 py-3">{documentState(player.nisn)}</td>
-                      <td className="px-3 py-3">{documentState(player.birthCertificate)}</td>
-                      <td className="px-3 py-3"><StatusBadge status={decision} /></td>
-                      <td className="py-3 pl-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {decisions[player.id] ? <span className="text-xs text-muted-foreground">Keputusan tersimpan</span> : <>
-                            <button disabled={!documentsComplete} onClick={() => decide(player.id, "verified", player.name)} className="rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Loloskan</button>
-                            <button onClick={() => decide(player.id, "revision", player.name)} className="rounded-md border px-2.5 py-1.5 text-xs font-semibold hover:bg-secondary">Minta Revisi</button>
-                          </>}
-                          <button onClick={() => { setInspectingPlayer(player); setAgeDiscrepancy(false); }} className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold hover:bg-secondary"><Eye className="h-3.5 w-3.5" />Inspeksi Dokumen</button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">Pemain hanya dapat diloloskan jika NIK Dukcapil, NISN, dan akta kelahiran terverifikasi.</p>
-        </Panel>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6 space-y-6">
+        <TabsList className="grid h-auto w-full max-w-3xl grid-cols-2 sm:grid-cols-4">
+          <TabsTrigger value="matchday" className="gap-1.5"><Play className="h-4 w-4 text-accent" />Matchday Operator</TabsTrigger>
+          <TabsTrigger value="screening" className="gap-1.5"><Users className="h-4 w-4 text-primary" />Screening Pemain</TabsTrigger>
+          <TabsTrigger value="officials" className="gap-1.5"><Flag className="h-4 w-4 text-accent" />Perangkat Laga</TabsTrigger>
+          <TabsTrigger value="discipline" className="gap-1.5"><ShieldAlert className="h-4 w-4 text-destructive" />Disiplin & Fairplay</TabsTrigger>
+        </TabsList>
 
-        <Panel title="Jadwal & penugasan match official" action={<CalendarDays className="h-4 w-4 text-muted-foreground" />}>
-          <ul className="divide-y">
-            {weeklyFixtures.map((match) => (
-              <li key={match.match} className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-                <div><div className="text-xs font-semibold uppercase text-accent">{match.kickoff}</div><div className="mt-1 font-semibold">{match.match}</div><div className="mt-1 text-xs text-muted-foreground">{match.venue}</div></div>
-                <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2 sm:gap-x-5"><span>Wasit: <strong className="font-semibold text-foreground">{match.referee}</strong></span><span>Pengawas: <strong className="font-semibold text-foreground">{match.supervisor}</strong></span><span className={match.status === "Siap" ? "text-success" : "text-gold-foreground"}>Kesiapan: {match.status}</span></div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <TabsContent value="matchday" className="space-y-6">
+          <Panel
+            title="Konsol Pertandingan Hari-H (Live Operator)"
+            subtitle="Stadion Sidolig Bandung · Pekan Ke-4 KU-15 Jawa Barat"
+            action={<Badge className="bg-success text-primary-foreground">Sedang Berlangsung · {matchHalf} ({matchMinute}') </Badge>}
+          >
+            <div className="rounded-xl border bg-secondary/20 p-4 text-center sm:p-6">
+              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Grup B · Match #14 · Durasi Standar 2 x 35 Menit</div>
+              <div className="mt-4 grid grid-cols-3 items-center gap-3">
+                <div className="text-right"><h3 className="font-display text-lg font-black sm:text-2xl">SSB Garuda Muda U-15</h3><p className="text-xs text-muted-foreground">Tuan Rumah</p></div>
+                <div><div className="font-display text-5xl font-black text-primary sm:text-6xl">{homeScore} - {awayScore}</div><Badge variant="secondary" className="mt-2"><Clock className="mr-1 h-3.5 w-3.5" />Menit {matchMinute}' ({matchHalf})</Badge></div>
+                <div className="text-left"><h3 className="font-display text-lg font-black sm:text-2xl">Saint Prima U-15</h3><p className="text-xs text-muted-foreground">Tamu</p></div>
+              </div>
+              <div className="mt-6 flex flex-wrap justify-center gap-2 border-t pt-4">
+                <Button onClick={() => { setOperatorModal("goal"); setOpMinute(matchMinute); setOpPlayer(""); }}>Catat Gol</Button>
+                <Button variant="outline" onClick={() => { setOperatorModal("card"); setOpMinute(matchMinute); setOpPlayer(""); }}><AlertTriangle className="mr-1.5 h-4 w-4 text-warning" />Kartu Pelanggaran</Button>
+                <Button variant="outline" onClick={() => { setOperatorModal("sub"); setOpMinute(matchMinute); setOpPlayer(""); }}><ArrowRightLeft className="mr-1.5 h-4 w-4" />Pergantian Pemain</Button>
+                <Button variant="secondary" onClick={() => { const nextMinute = matchMinute + 5; setMatchMinute(nextMinute); if (nextMinute >= 70) setMatchHalf("Selesai"); toast.info(`Waktu pertandingan dimajukan ke menit ${nextMinute}'`); }}>+5 Menit</Button>
+                <Button variant="outline" onClick={() => setIsBapOpen(true)}><FileText className="mr-1.5 h-4 w-4" />Buka Lembar BAP</Button>
+              </div>
+            </div>
 
-        <Panel title="Fairplay & disiplin" action={<ShieldAlert className="h-4 w-4 text-muted-foreground" />}>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-sm">
-              <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="pb-3 pr-4 font-medium">Pemain / Klub</th><th className="px-3 pb-3 text-center font-medium">Kuning</th><th className="px-3 pb-3 text-center font-medium">Merah</th><th className="px-3 pb-3 font-medium">Tindak lanjut</th></tr></thead>
-              <tbody className="divide-y">{disciplineCases.map((caseItem) => <tr key={caseItem.player}><td className="py-3 pr-4"><div className="font-semibold">{caseItem.player}</div><div className="text-xs text-muted-foreground">{caseItem.club}</div></td><td className="px-3 py-3 text-center">{caseItem.yellowCards}</td><td className="px-3 py-3 text-center">{caseItem.redCards}</td><td className="px-3 py-3"><span className="text-xs font-semibold text-accent">{caseItem.sanction}</span></td></tr>)}</tbody>
-            </table>
+            <div className="mt-6">
+              <h3 className="mb-3 text-sm font-bold uppercase text-muted-foreground">Log Kronologis Pertandingan</h3>
+              <div className="space-y-2.5">
+                {incidents.map((incident) => (
+                  <div key={incident.id} className={cn("flex items-start justify-between gap-3 rounded-lg border p-3", incident.type === "goal" ? "border-primary/30 bg-primary/5" : incident.type === "yellow" ? "border-warning/30 bg-warning/10" : incident.type === "red" ? "border-destructive/30 bg-destructive/10" : "border-border bg-secondary/30")}>
+                    <div className="flex gap-3">
+                      <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold", incident.type === "goal" ? "bg-primary text-primary-foreground" : incident.type === "yellow" ? "bg-warning text-warning-foreground" : incident.type === "red" ? "bg-destructive text-destructive-foreground" : "bg-secondary text-foreground")}>{incident.minute}'</div>
+                      <div><div className="font-semibold">{incident.type === "goal" ? "Gol — " : incident.type === "yellow" ? "Kartu kuning — " : incident.type === "red" ? "Kartu merah — " : "Pergantian — "}{incident.playerName} ({incident.team === "home" ? "Garuda Muda" : "Saint Prima"})</div><p className="text-xs text-muted-foreground">{incident.detail}</p></div>
+                    </div>
+                    <Badge variant="outline">Menit {incident.minute}'</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="screening" className="space-y-6">
+          <Panel title="Antrean Screening Kelayakan Usia & Legalitas" action={<Users className="h-4 w-4 text-muted-foreground" />}>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[850px] text-left text-sm">
+                <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="pb-3 pr-4">Pemain / SSB</th><th className="px-3 pb-3">NIK Dukcapil</th><th className="px-3 pb-3">NISN Dapodik</th><th className="px-3 pb-3">Akta Lahir</th><th className="px-3 pb-3">Status Verifikasi</th><th className="py-3 pl-3">Keputusan Panitia</th></tr></thead>
+                <tbody className="divide-y">
+                  {screeningDocs.map((player) => {
+                    const decision = decisions[player.id] ?? player.status;
+                    const documentsComplete = player.nik && player.nisn && player.birthCertificate;
+                    const documentState = (valid: boolean) => <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", valid ? "bg-success/15 text-success" : "bg-warning/20 text-warning-foreground")}>{valid ? "Terverifikasi" : "Belum Valid"}</span>;
+                    return (
+                      <tr key={player.id}>
+                        <td className="py-3 pr-4"><div className="font-semibold">{player.name}</div><div className="text-xs text-muted-foreground">{player.club} · {player.id}</div></td>
+                        <td className="px-3 py-3">{documentState(player.nik)}</td>
+                        <td className="px-3 py-3">{documentState(player.nisn)}</td>
+                        <td className="px-3 py-3">{documentState(player.birthCertificate)}</td>
+                        <td className="px-3 py-3"><StatusBadge status={decision} /></td>
+                        <td className="py-3 pl-3"><div className="flex flex-wrap gap-2">{decisions[player.id] ? <span className="text-xs text-muted-foreground">Keputusan tersimpan</span> : <><Button size="sm" disabled={!documentsComplete} onClick={() => decide(player.id, "verified", player.name)}>Loloskan</Button><Button size="sm" variant="outline" onClick={() => decide(player.id, "revision", player.name)}>Minta Klarifikasi</Button></>}<Button size="sm" variant="secondary" onClick={() => { setInspectingPlayer(player); setAgeDiscrepancy(false); }}><Eye className="mr-1 h-3.5 w-3.5" />Inspeksi Tripartit</Button></div></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="officials" className="space-y-6">
+          <Panel title="Jadwal & Penugasan Perangkat Laga Resmi" action={<Flag className="h-4 w-4 text-muted-foreground" />}>
+            <div className="space-y-4">
+              {assignments.map((assignment) => (
+                <div key={assignment.id} className="space-y-4 rounded-xl border bg-card p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                    <div><span className="text-xs font-bold uppercase text-accent">{assignment.kickoff}</span><h3 className="mt-0.5 font-bold">{assignment.matchTitle}</h3><p className="text-xs text-muted-foreground">{assignment.venue}</p></div>
+                    <div className="flex gap-2"><Badge variant="outline" className={assignment.status === "Terkonfirmasi" ? "border-success/40 bg-success/15 text-success" : "border-warning/40 bg-warning/15 text-warning-foreground"}>{assignment.status}</Badge><Button size="sm" variant="outline" onClick={() => { setAssigningMatch(assignment); setSelectedReferee(assignment.referee); }}>Ubah Wasit</Button></div>
+                  </div>
+                  <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-lg border bg-secondary/30 p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Wasit Utama</span><strong className="mt-1 block text-sm">{assignment.referee}</strong><span className="text-primary">{assignment.refereeLicense}</span></div>
+                    <div className="rounded-lg border bg-secondary/30 p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Asisten Wasit</span><div className="mt-1 font-medium">{assignment.assistant1}</div><div className="text-muted-foreground">{assignment.assistant2}</div></div>
+                    <div className="rounded-lg border bg-secondary/30 p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Wasit Keempat</span><strong className="mt-1 block text-sm">{assignment.fourthOfficial}</strong></div>
+                    <div className="rounded-lg border bg-secondary/30 p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Match Commissioner</span><strong className="mt-1 block text-sm">{assignment.matchComm}</strong><span className="text-success">Pengawas Resmi</span></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 border-t pt-3">{weeklyFixtures.map((fixture) => <div key={fixture.match} className="flex flex-wrap justify-between gap-2 py-2 text-xs"><span className="font-medium">{fixture.kickoff} · {fixture.match}</span><span className="text-muted-foreground">{fixture.venue}</span></div>)}</div>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="discipline" className="space-y-6">
+          <Panel title="Disiplin, Akumulasi Kartu & Sanksi Resmi" action={<ShieldAlert className="h-4 w-4 text-muted-foreground" />}>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="pb-3 pr-4">Pemain / SSB</th><th className="px-3 pb-3 text-center">Kuning</th><th className="px-3 pb-3 text-center">Merah</th><th className="px-3 pb-3">Keputusan Komdis PSSI</th></tr></thead>
+                <tbody className="divide-y">{disciplineCases.map((item) => <tr key={item.player}><td className="py-3 pr-4"><div className="font-semibold">{item.player}</div><div className="text-xs text-muted-foreground">{item.club}</div></td><td className="px-3 py-3 text-center font-bold text-warning">{item.yellowCards}</td><td className="px-3 py-3 text-center font-bold text-destructive">{item.redCards}</td><td className="px-3 py-3"><Badge variant="outline" className="border-accent text-accent">{item.sanction}</Badge></td></tr>)}</tbody>
+              </table>
+            </div>
+            <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">Aturan fairplay: 2 kartu kuning beruntun = larangan 1 pertandingan. 1 kartu merah langsung = larangan minimal 2 pertandingan + denda disiplin SSB Rp 250.000.</p>
+          </Panel>
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={Boolean(operatorModal)} onOpenChange={(open) => { if (!open) setOperatorModal(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>{operatorModal === "goal" ? "Catat Gol Pertandingan" : operatorModal === "card" ? "Catat Kartu Pelanggaran" : "Catat Pergantian Pemain"}</DialogTitle><DialogDescription>Kejadian langsung tercatat pada Berita Acara Pertandingan resmi.</DialogDescription></DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="text-xs font-bold uppercase text-muted-foreground">Tim</label><Select value={opTeam} onValueChange={(value) => setOpTeam(value as "home" | "away")}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="home">SSB Garuda Muda</SelectItem><SelectItem value="away">Saint Prima</SelectItem></SelectContent></Select></div>
+              <div><label className="text-xs font-bold uppercase text-muted-foreground">Menit Kejadian</label><Input type="number" min="1" max="80" value={opMinute} onChange={(event) => setOpMinute(Number(event.target.value))} className="mt-1" /></div>
+            </div>
+            {operatorModal === "card" && <div><label className="text-xs font-bold uppercase text-muted-foreground">Tingkat Kartu</label><div className="mt-1 flex gap-2"><Button size="sm" variant={opCardType === "yellow" ? "secondary" : "outline"} onClick={() => setOpCardType("yellow")}>Kartu Kuning</Button><Button size="sm" variant={opCardType === "red" ? "destructive" : "outline"} onClick={() => setOpCardType("red")}>Kartu Merah</Button></div></div>}
+            <div><label className="text-xs font-bold uppercase text-muted-foreground">{operatorModal === "sub" ? "Pemain Pengganti Masuk" : "Nama Pemain"}</label><Input value={opPlayer} onChange={(event) => setOpPlayer(event.target.value)} placeholder="Contoh: Rizky Pratama (#10)" className="mt-1" /></div>
+            <div><label className="text-xs font-bold uppercase text-muted-foreground">{operatorModal === "sub" ? "Pemain Keluar" : "Detail"}</label><Textarea value={opDetail} onChange={(event) => setOpDetail(event.target.value)} rows={2} placeholder={operatorModal === "sub" ? "Contoh: Arya Saputra (#7)" : "Assist, alasan kartu, atau kronologi"} /></div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Akumulasi dan sanksi diperbarui berdasarkan berita acara pertandingan yang telah ditandatangani.</p>
-        </Panel>
-      </div>
+          <DialogFooter><Button variant="outline" onClick={() => setOperatorModal(null)}>Batal</Button><Button onClick={handleAddIncident}>Simpan Insiden ke BAP</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isBapOpen} onOpenChange={setIsBapOpen}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Berita Acara Pertandingan (BAP) — Form C-01 PSSI</DialogTitle><DialogDescription>Dokumen validasi hukum kompetisi ditandatangani oleh Wasit Utama dan Pengawas Pertandingan.</DialogDescription></DialogHeader>
+          <div className="space-y-5 rounded-xl border bg-card p-6 text-sm">
+            <div className="border-b pb-4 text-center"><p className="text-xs font-bold uppercase text-primary">Asosiasi Sepak Bola Provinsi Jawa Barat · Badan Kompetisi Grassroots</p><h2 className="mt-1 text-xl font-black">LEMBAR BERITA ACARA PERTANDINGAN RESMI</h2><p className="mt-1 text-xs text-muted-foreground">Nomor BAP-2026-U15-0042 · Stadion Sidolig Bandung · {new Date().toLocaleDateString("id-ID", { dateStyle: "full" })}</p></div>
+            <div className="grid grid-cols-3 items-center rounded-lg border bg-secondary/20 p-4 text-center"><div><strong>SSB Garuda Muda U-15</strong><p className="text-xs text-muted-foreground">Skor Akhir: {homeScore}</p></div><div className="text-3xl font-black text-primary">{homeScore} - {awayScore}</div><div><strong>Saint Prima U-15</strong><p className="text-xs text-muted-foreground">Skor Akhir: {awayScore}</p></div></div>
+            <div><h3 className="text-xs font-bold uppercase text-muted-foreground">Insiden Lapangan Tercatat</h3><ul className="mt-2 space-y-1.5">{incidents.map((incident) => <li key={incident.id} className="flex justify-between border-b pb-1"><span><strong>Menit {incident.minute}'</strong> — {incident.type.toUpperCase()} : {incident.playerName}</span><span className="text-muted-foreground">{incident.detail}</span></li>)}</ul></div>
+            <div className="grid grid-cols-2 gap-4 border-t pt-4"><div className="rounded-lg border p-3"><span className="text-xs text-muted-foreground">Wasit Utama</span><strong className="mt-1 block">Hendra Wijaya · C1 Nasional</strong><p className="mt-2 flex items-center gap-1 text-success"><CheckCircle2 className="h-4 w-4" />Tanda tangan digital tervalidasi</p></div><div className="rounded-lg border p-3"><span className="text-xs text-muted-foreground">Pengawas Pertandingan</span><strong className="mt-1 block">Asep Saepudin · PSSI Jabar</strong><p className="mt-2 flex items-center gap-1 text-success"><CheckCircle2 className="h-4 w-4" />BAP sah dan terunggah</p></div></div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setIsBapOpen(false)}>Tutup</Button><Button onClick={() => { toast.success("BAP diterbitkan dan tersimpan ke Paspor Kompetisi PSSI"); setIsBapOpen(false); }}>Unduh Dokumen PDF</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isWizardOpen} onOpenChange={setIsWizardOpen}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Trophy className="h-5 w-5 text-accent" />Wizard Pembuatan Turnamen (Langkah {wizardStep} dari 4)</DialogTitle><DialogDescription>Konfigurasi regulasi teknis, kelompok usia, dan venue berstandar PSSI.</DialogDescription></DialogHeader>
+          {wizardStep === 1 && <div className="space-y-4"><div><label className="text-xs font-bold uppercase text-muted-foreground">Nama Resmi Turnamen</label><Input value={newTourney.title} onChange={(event) => setNewTourney((current) => ({ ...current, title: event.target.value }))} className="mt-1" /></div><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Tingkatan Rekomendasi</label><Select value={newTourney.level} onValueChange={(value) => setNewTourney((current) => ({ ...current, level: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Rekomendasi Asprov PSSI Jawa Barat">Asprov PSSI Jawa Barat</SelectItem><SelectItem value="Rekomendasi Askab/Askot PSSI">Askab / Askot PSSI</SelectItem><SelectItem value="Penyelenggaraan Mandiri SSB">Mandiri Afiliasi APSSI</SelectItem></SelectContent></Select></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Kelompok Usia</label><Select value={newTourney.category} onValueChange={(value) => setNewTourney((current) => ({ ...current, category: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="KU-10">KU-10 7v7</SelectItem><SelectItem value="KU-12">KU-12 9v9</SelectItem><SelectItem value="KU-14">KU-14 11v11</SelectItem><SelectItem value="KU-15">KU-15 11v11</SelectItem><SelectItem value="KU-17">KU-17 11v11</SelectItem></SelectContent></Select></div></div></div>}
+          {wizardStep === 2 && <div className="space-y-4"><div><label className="text-xs font-bold uppercase text-muted-foreground">Format Turnamen</label><Select value={newTourney.format} onValueChange={(value) => setNewTourney((current) => ({ ...current, format: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Fase Grup (4 Grup) + Babak Gugur 8 Besar">Fase Grup + Babak Gugur</SelectItem><SelectItem value="Fase Grup (6 Grup) + 16 Besar">Fase Grup + 16 Besar</SelectItem><SelectItem value="Sistem Setengah Kompetisi (Single Round Robin)">Liga Penuh</SelectItem></SelectContent></Select></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Jumlah Tim</label><Input value={newTourney.teamCount} onChange={(event) => setNewTourney((current) => ({ ...current, teamCount: event.target.value }))} /></div></div>}
+          {wizardStep === 3 && <div className="space-y-4"><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Durasi Babak</label><Input type="number" value={newTourney.halfDuration} onChange={(event) => setNewTourney((current) => ({ ...current, halfDuration: Number(event.target.value) }))} /><p className="mt-1 text-[11px] text-muted-foreground">Standar KU-15: 2 x 35 menit</p></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Ukuran Bola</label><Select value={newTourney.ballSize} onValueChange={(value) => setNewTourney((current) => ({ ...current, ballSize: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Ukuran No. 4">No. 4: KU-10 s.d KU-12</SelectItem><SelectItem value="Ukuran No. 5">No. 5: KU-14 s.d KU-17</SelectItem></SelectContent></Select></div></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Aturan Pergantian</label><Input value={newTourney.subRule} onChange={(event) => setNewTourney((current) => ({ ...current, subRule: event.target.value }))} /></div></div>}
+          {wizardStep === 4 && <div className="space-y-4"><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Stadion Utama</label><Input value={newTourney.venuePrimary} onChange={(event) => setNewTourney((current) => ({ ...current, venuePrimary: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Lapangan Cadangan</label><Input value={newTourney.venueSecondary} onChange={(event) => setNewTourney((current) => ({ ...current, venueSecondary: event.target.value }))} /></div></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Biaya Pendaftaran</label><Input value={newTourney.registrationFee} onChange={(event) => setNewTourney((current) => ({ ...current, registrationFee: event.target.value }))} /></div></div>}
+          <DialogFooter className="sm:justify-between">
+            {wizardStep > 1 ? <Button variant="outline" onClick={() => setWizardStep((current) => current - 1)}>Kembali</Button> : <div />}
+            {wizardStep < 4 ? <Button onClick={() => setWizardStep((current) => current + 1)}>Lanjut ke Langkah {wizardStep + 1}</Button> : <Button onClick={() => { toast.success("Turnamen Berhasil Dibuat!", { description: `${newTourney.title} terdaftar dan menunggu persetujuan kalender Asprov PSSI.` }); setIsWizardOpen(false); }}>Terbitkan Kompetisi Resmi</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(assigningMatch)} onOpenChange={(open) => { if (!open) setAssigningMatch(null); }}>
+        <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Tugaskan Wasit Utama</DialogTitle><DialogDescription>{assigningMatch?.matchTitle}</DialogDescription></DialogHeader><div><label className="text-xs font-bold uppercase text-muted-foreground">Pilih Wasit Berlisensi PSSI</label><Select value={selectedReferee} onValueChange={setSelectedReferee}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Hendra Wijaya">Hendra Wijaya — C1 Nasional</SelectItem><SelectItem value="Fajar Nugraha">Fajar Nugraha — C2 Daerah</SelectItem><SelectItem value="Budi Haryanto">Budi Haryanto — C1 Nasional</SelectItem><SelectItem value="Agus Setiawan">Agus Setiawan — C2 Daerah</SelectItem></SelectContent></Select></div><DialogFooter><Button variant="outline" onClick={() => setAssigningMatch(null)}>Batal</Button><Button onClick={handleUpdateAssignment}>Simpan Penugasan</Button></DialogFooter></DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(inspectingPlayer)} onOpenChange={(open) => { if (!open) setInspectingPlayer(null); }}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>Inspeksi Dokumen Kelayakan Usia</DialogTitle>
-            <DialogDescription>Bandingkan dokumen kependudukan dan data pendidikan pemain sebelum menetapkan keputusan.</DialogDescription>
-          </DialogHeader>
-          {inspectingPlayer && <>
-            <div className="grid gap-x-6 gap-y-2 rounded-lg border bg-secondary/30 p-4 text-sm sm:grid-cols-2">
-              <div><span className="text-muted-foreground">Nama pemain</span><div className="font-semibold">{inspectingPlayer.name}</div></div>
-              <div><span className="text-muted-foreground">SSB</span><div className="font-semibold">{inspectingPlayer.club}</div></div>
-              <div><span className="text-muted-foreground">NIK</span><div className="font-semibold">3273 1508 1100 {inspectingPlayer.id.slice(-4)}</div></div>
-              <div><span className="text-muted-foreground">Tanggal lahir yang diklaim</span><div className="font-semibold">15 Agustus 2011</div></div>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <section className="rounded-lg border bg-card p-4">
-                <h3 className="text-sm font-bold">Dokumen Akta Kelahiran &amp; KK</h3>
-                <dl className="mt-3 space-y-2 text-sm">
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Nomor akta</dt><dd className="text-right font-semibold">3273-LT-15082011-0021</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tanggal lahir tercatat</dt><dd className="text-right font-semibold">15 Agustus 2011</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Nama orang tua</dt><dd className="text-right font-semibold">Bambang Pratama / Rini</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Wilayah terbit</dt><dd className="text-right font-semibold">Kota Bandung</dd></div>
-                </dl>
-                <div className="mt-4 flex min-h-14 items-center justify-center rounded-md border border-dashed bg-secondary/50 text-xs font-semibold text-muted-foreground">Stempel Cap Catatan Sipil · Terverifikasi</div>
-              </section>
-              <section className="rounded-lg border bg-card p-4">
-                <h3 className="text-sm font-bold">Sinkronisasi Dapodik NISN &amp; NIK Dukcapil</h3>
-                <dl className="mt-3 space-y-2 text-sm">
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Nomor NIK</dt><dd className="text-right font-semibold">3273 1508 1100 {inspectingPlayer.id.slice(-4)}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">NISN Kemendikbud</dt><dd className="text-right font-semibold">0115829102</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Tanggal lahir Dapodik</dt><dd className="text-right font-semibold">{ageDiscrepancy ? "15 Agustus 2010" : "15 Agustus 2011"}</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Sekolah aktif</dt><dd className="text-right font-semibold">SMPN 2 Bandung</dd></div>
-                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Status siswa</dt><dd className="text-right font-semibold text-success">Aktif</dd></div>
-                </dl>
-              </section>
-            </div>
-            <div className={ageDiscrepancy ? "rounded-lg border border-warning bg-warning/15 p-3 text-sm text-gold-foreground" : "rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"}>
-              <div className="font-semibold">{ageDiscrepancy ? "Peringatan Selisih Umur — Tahun lahir Dapodik tidak sesuai dengan akta" : "✓ Data Akta dan NISN Identik — Tidak Ada Indikasi Manipulasi Usia"}</div>
-              <label className="mt-2 inline-flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={ageDiscrepancy} onChange={(event) => setAgeDiscrepancy(event.target.checked)} className="size-4 accent-primary" />Simulasikan peringatan selisih umur (tahun lahir berbeda)</label>
-            </div>
-            {investigationNotes[inspectingPlayer.id] && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">Catatan investigasi: {investigationNotes[inspectingPlayer.id]}</p>}
-            <DialogFooter className="flex-wrap sm:justify-between">
-              <button onClick={() => decide(inspectingPlayer.id, "rejected", inspectingPlayer.name)} className="rounded-md border border-destructive/40 px-3 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10">Tolak &amp; Catat Dugaan Pencurian Umur</button>
-              <div className="flex flex-wrap justify-end gap-2">
-                <button onClick={() => decide(inspectingPlayer.id, "revision", inspectingPlayer.name)} className="rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Minta Klarifikasi Berkas Fisik</button>
-                <button disabled={!inspectingPlayer.nik || !inspectingPlayer.nisn || !inspectingPlayer.birthCertificate || ageDiscrepancy} onClick={() => decide(inspectingPlayer.id, "verified", inspectingPlayer.name)} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Loloskan Berkas</button>
+          <DialogHeader><DialogTitle>Inspeksi Dokumen Tripartit Kelayakan Usia</DialogTitle><DialogDescription>Bandingkan Dukcapil, Dapodik Kemendikbud, dan Akta Kelahiran.</DialogDescription></DialogHeader>
+          {inspectingPlayer && (
+            <>
+              <div className="grid gap-2 rounded-lg border bg-secondary/30 p-4 text-sm sm:grid-cols-2"><div><span className="text-muted-foreground">Nama Pemain</span><div className="font-semibold">{inspectingPlayer.name}</div></div><div><span className="text-muted-foreground">SSB Asal</span><div className="font-semibold">{inspectingPlayer.club}</div></div><div><span className="text-muted-foreground">NIK Kependudukan</span><div className="font-semibold">3273 1508 1100 {inspectingPlayer.id.slice(-4)}</div></div><div><span className="text-muted-foreground">Tanggal Lahir Terdaftar</span><div className="font-semibold">15 Agustus 2011 (KU-15)</div></div></div>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <section className="rounded-lg border bg-card p-4"><h3 className="text-sm font-bold">1. Dokumen Akta Kelahiran & Kartu Keluarga</h3><dl className="mt-3 space-y-2 text-sm"><div className="flex justify-between"><dt className="text-muted-foreground">Nomor Akta</dt><dd className="font-semibold">3273-LT-15082011-0021</dd></div><div className="flex justify-between"><dt className="text-muted-foreground">Tanggal Lahir</dt><dd className="font-semibold">15 Agustus 2011</dd></div><div className="flex justify-between"><dt className="text-muted-foreground">Nama Wali</dt><dd className="font-semibold">Bambang Pratama</dd></div></dl><div className="mt-4 flex min-h-12 items-center justify-center rounded-md border border-dashed bg-secondary/50 text-xs text-muted-foreground">Stempel Catatan Sipil · Terverifikasi</div></section>
+                <section className="rounded-lg border bg-card p-4"><h3 className="text-sm font-bold">2. Sinkronisasi Dapodik & Dukcapil</h3><dl className="mt-3 space-y-2 text-sm"><div className="flex justify-between"><dt className="text-muted-foreground">Nomor NISN</dt><dd className="font-semibold">0115829102</dd></div><div className="flex justify-between"><dt className="text-muted-foreground">Tanggal Lahir Dapodik</dt><dd className="font-semibold">{ageDiscrepancy ? "15 Agustus 2009 (Selisih 2 Tahun)" : "15 Agustus 2011"}</dd></div><div className="flex justify-between"><dt className="text-muted-foreground">Sekolah</dt><dd className="font-semibold">SMPN 2 Bandung</dd></div></dl><label className="mt-4 flex items-center gap-2 text-xs"><input type="checkbox" checked={ageDiscrepancy} onChange={(event) => setAgeDiscrepancy(event.target.checked)} className="size-4 accent-primary" />Simulasikan selisih usia Dapodik</label></section>
               </div>
-            </DialogFooter>
-          </>}
+              <div className={cn("mt-4 rounded-lg border p-3 text-sm", ageDiscrepancy ? "border-destructive bg-destructive/10 text-destructive" : "border-success/30 bg-success/10 text-success")}>{ageDiscrepancy ? "Peringatan diskrepansi umur: tahun lahir Dapodik tidak identik dengan Akta. Indikasi manipulasi usia terdeteksi." : "Data tripartit identik: Akta, NIK, dan NISN cocok. Tidak ditemukan indikasi manipulasi usia."}</div>
+              {investigationNotes[inspectingPlayer.id] && <p className="mt-3 rounded-md bg-destructive/10 p-3 text-sm text-destructive">Catatan investigasi: {investigationNotes[inspectingPlayer.id]}</p>}
+              <DialogFooter className="sm:justify-between"><Button variant="outline" onClick={() => decide(inspectingPlayer.id, "rejected", inspectingPlayer.name)} className="border-destructive text-destructive">Tolak & Laporkan ke Komdis</Button><div className="flex gap-2"><Button variant="outline" onClick={() => decide(inspectingPlayer.id, "revision", inspectingPlayer.name)}>Minta Dokumen Fisik</Button><Button disabled={ageDiscrepancy} onClick={() => decide(inspectingPlayer.id, "verified", inspectingPlayer.name)}>Loloskan Berkas</Button></div></DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </>
