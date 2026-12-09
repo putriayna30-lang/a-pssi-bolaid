@@ -1,4 +1,4 @@
-export type RoleKey = "player" | "parent" | "coach" | "academy" | "apssi" | "pssi" | "referee" | "competition" | "scout";
+export type RoleKey = "player" | "parent" | "coach" | "academy" | "apssi" | "pssi" | "referee" | "competition" | "scout" | "club" | "admin";
 
 export const roles: Record<RoleKey, { label: string; scope: string; group: string }> = {
   player: { label: "Pemain", scope: "Rizky Pratama · U-15", group: "Personal" },
@@ -9,7 +9,9 @@ export const roles: Record<RoleKey, { label: string; scope: string; group: strin
   apssi: { label: "APSSI", scope: "Pengurus Pusat · Reviewer", group: "Tata Kelola" },
   pssi: { label: "PSSI / Asprov", scope: "Asprov Jawa Barat", group: "Tata Kelola" },
   referee: { label: "Wasit & Match Official", scope: "Wasit Lisensi C1 Nasional · Asprov Jabar", group: "Tata Kelola" },
-  scout: { label: "Pemandu Bakat (Scout)", scope: "Pemandu Bakat Independen & EPA", group: "Personal" },
+  scout: { label: "Pemandu Bakat (Scout)", scope: "Pemandu Bakat EPA & Timnas Junior", group: "Personal" },
+  club: { label: "Klub Profesional / EPA", scope: "Akademi Elit Pro U-16", group: "Organisasi" },
+  admin: { label: "Platform Admin", scope: "Pusat Data A-PSSI / PSSI", group: "Tata Kelola" },
 };
 
 export type Status = "verified" | "pending" | "revision" | "rejected" | "expired" | "draft";
@@ -113,6 +115,91 @@ export const fairplayStandings = [
   { team: "Bina Taruna Cimahi", pts: 16, yellow: 7, red: 0, fairplay: 31 },
   { team: "SSB Pajajaran", pts: 12, yellow: 13, red: 2, fairplay: 20 },
   { team: "Akademi Priangan", pts: 8, yellow: 5, red: 0, fairplay: 33 },
+];
+
+export const refereeMatch = {
+  home: "SSB Garuda Muda",
+  away: "Persib Junior",
+  period: "Babak 2",
+  minute: 64,
+  homeScore: 2,
+  awayScore: 1,
+  venue: "Stadion Arcamanik",
+  referee: "Hendra Wijaya C1",
+  kickoff: "15:30",
+  lineups: [
+    { team: "SSB Garuda Muda", players: [
+      { number: 1, name: "Daffa Ramadhan", position: "Kiper", starter: true, photoVerified: true, idValid: true },
+      { number: 2, name: "Arya Saputra", position: "Bek", starter: true, photoVerified: true, idValid: true },
+      { number: 4, name: "Bagas Wicaksono", position: "Bek", starter: true, photoVerified: true, idValid: true },
+      { number: 6, name: "Naufal Hakim", position: "Gelandang", starter: true, photoVerified: false, idValid: true },
+      { number: 8, name: "Rizky Pratama", position: "Gelandang", starter: true, photoVerified: true, idValid: true },
+      { number: 9, name: "Fajar Nugraha", position: "Penyerang", starter: true, photoVerified: true, idValid: false },
+      { number: 12, name: "Rangga Maulana", position: "Kiper", starter: false, photoVerified: true, idValid: true },
+      { number: 14, name: "Ilham Akbar", position: "Bek", starter: false, photoVerified: false, idValid: true },
+      { number: 17, name: "Yoga Pratama", position: "Penyerang", starter: false, photoVerified: true, idValid: true },
+    ] },
+    { team: "Persib Junior", players: [
+      { number: 1, name: "Rafi Alfarizi", position: "Kiper", starter: true, photoVerified: true, idValid: true },
+      { number: 3, name: "Dimas Putra", position: "Bek", starter: true, photoVerified: true, idValid: true },
+      { number: 5, name: "Fikri Ramadhan", position: "Bek", starter: true, photoVerified: false, idValid: true },
+      { number: 7, name: "Raka Firmansyah", position: "Gelandang", starter: true, photoVerified: true, idValid: true },
+      { number: 10, name: "Rangga Prakoso", position: "Gelandang", starter: true, photoVerified: true, idValid: true },
+      { number: 11, name: "Ilham Fauzan", position: "Penyerang", starter: true, photoVerified: true, idValid: false },
+      { number: 13, name: "Aldi Nugraha", position: "Kiper", starter: false, photoVerified: true, idValid: true },
+      { number: 15, name: "Rizal Hidayat", position: "Gelandang", starter: false, photoVerified: true, idValid: true },
+      { number: 18, name: "Deni Kurniawan", position: "Penyerang", starter: false, photoVerified: false, idValid: true },
+    ] },
+  ],
+};
+
+export const screeningDocs = [
+  { id: "SCR-0158", name: "Rafi Alfarizi", club: "SSB Garuda Muda", nik: true, nisn: true, birthCertificate: true, status: "pending" as const },
+  { id: "SCR-0162", name: "Dimas Putra", club: "Persib Junior", nik: true, nisn: false, birthCertificate: true, status: "revision" as const },
+  { id: "SCR-0167", name: "Fikri Ramadhan", club: "Bina Taruna Cimahi", nik: true, nisn: true, birthCertificate: true, status: "pending" as const },
+  { id: "SCR-0171", name: "Rangga Maulana", club: "SSB Pajajaran", nik: false, nisn: true, birthCertificate: true, status: "revision" as const },
+  { id: "SCR-0175", name: "Yoga Pratama", club: "Akademi Priangan", nik: true, nisn: true, birthCertificate: false, status: "pending" as const },
+];
+
+export const scoutProfiles = [
+  { name: "Rizky Pratama", club: "SSB Garuda Muda", age: 15, position: "Gelandang", foot: "Kanan", region: "Jawa Barat", potential: "A", goals: 9, assists: 7, status: "Pantauan utama", dimensions: { Teknik: 82, Taktik: 78, Fisik: 74, Mental: 86, Sosial: 88 }, recommendation: "Pantau pada laga berintensitas tinggi; visi bermain dan komunikasi menonjol.", note: "Scanning sebelum menerima bola konsisten. Perlu evaluasi pengambilan keputusan di sepertiga akhir." },
+  { name: "Bagas Wicaksono", club: "Persib Junior", age: 15, position: "Striker", foot: "Kiri", region: "Jawa Barat", potential: "A", goals: 12, assists: 3, status: "Pantauan utama", dimensions: { Teknik: 86, Taktik: 79, Fisik: 83, Mental: 80, Sosial: 74 }, recommendation: "Amati penyelesaian akhir saat menghadapi blok rendah.", note: "Akselerasi bagus, first touch masih perlu konsistensi." },
+  { name: "Fajar Nugraha", club: "Bina Taruna Cimahi", age: 14, position: "Bek", foot: "Kanan", region: "Jawa Barat", potential: "B", goals: 2, assists: 4, status: "Pantauan lanjutan", dimensions: { Teknik: 75, Taktik: 84, Fisik: 79, Mental: 82, Sosial: 80 }, recommendation: "Pantau transisi bertahan dan duel udara pada festival berikutnya.", note: "Antisipasi dan orientasi tubuh kuat; perlu melihat konsistensi umpan progresif." },
+  { name: "Daffa Ramadhan", club: "Akademi Priangan", age: 16, position: "Kiper", foot: "Kanan", region: "Jawa Barat", potential: "C", goals: 0, assists: 1, status: "Pantauan berkala", dimensions: { Teknik: 81, Taktik: 76, Fisik: 80, Mental: 78, Sosial: 85 }, recommendation: "Tinjau distribusi bola dan komunikasi lini belakang.", note: "Refleks baik, perlu meningkatkan keputusan saat membangun serangan." },
+];
+
+export const courses = [
+  { title: "Penyegaran Filanesia 2026", category: "Pengembangan Pelatih", date: "17–18 Des 2026", format: "Daring · 8 jam CPD", seats: "12 tempat tersisa", status: "Pendaftaran dibuka" },
+  { title: "Lisensi C Diploma AFC", category: "Lisensi Kepelatihan", date: "12 Jan–2 Feb 2027", format: "Bandung · 60 jam", seats: "Seleksi berkas", status: "Pendaftaran dibuka" },
+  { title: "Workshop Wasit Grassroots", category: "Perwasitan", date: "20 Des 2026", format: "Bandung · 6 jam CPD", seats: "24 tempat tersisa", status: "Pendaftaran dibuka" },
+];
+
+export const weeklyFixtures = [
+  { match: "SSB Garuda Muda vs Persib Junior", venue: "Stadion Arcamanik", kickoff: "Sabtu · 08:00", referee: "Hendra Wijaya", supervisor: "Asep Saepudin", status: "Siap" },
+  { match: "Bina Taruna Cimahi vs SSB Pajajaran", venue: "Lapangan Siliwangi", kickoff: "Sabtu · 10:30", referee: "Menunggu penugasan", supervisor: "Dedi Kurnia", status: "Perlu konfirmasi" },
+  { match: "Akademi Priangan vs SSB Garuda Muda", venue: "Stadion Arcamanik", kickoff: "Minggu · 08:00", referee: "Fajar Nugraha", supervisor: "Rina Puspita", status: "Siap" },
+  { match: "Persib Junior vs Bina Taruna Cimahi", venue: "Lapangan Lodaya", kickoff: "Minggu · 10:30", referee: "Menunggu penugasan", supervisor: "Asep Saepudin", status: "Siap" },
+  { match: "SSB Bintang Utara vs Akademi Priangan", venue: "Lapangan UPI", kickoff: "Sabtu · 13:00", referee: "Budi Haryanto", supervisor: "Rina Puspita", status: "Siap" },
+  { match: "SSB Pajajaran vs Persib Junior", venue: "Stadion Arcamanik", kickoff: "Sabtu · 15:30", referee: "Dedi Kurnia", supervisor: "Asep Saepudin", status: "Siap" },
+  { match: "Garuda Muda U-15 vs Bina Taruna Cimahi", venue: "Lapangan Siliwangi", kickoff: "Minggu · 13:00", referee: "Menunggu penugasan", supervisor: "Dedi Kurnia", status: "Perlu konfirmasi" },
+  { match: "Akademi Priangan vs SSB Bintang Utara", venue: "Lapangan Lodaya", kickoff: "Minggu · 15:30", referee: "Fajar Nugraha", supervisor: "Rina Puspita", status: "Siap" },
+];
+
+export const disciplineCases = [
+  { player: "Dimas Putra", club: "Persib Junior", yellowCards: 3, redCards: 0, sanction: "Akumulasi 1 kartu lagi" },
+  { player: "Raka Firmansyah", club: "SSB Pajajaran", yellowCards: 1, redCards: 1, sanction: "Skorsing 1 pertandingan" },
+];
+
+export const passportAffiliations = [
+  { date: "Jan 2025 – sekarang", club: "SSB Garuda Muda", level: "U-15 Elite", status: "Aktif" },
+  { date: "Agu 2022 – Des 2024", club: "SSB Bintang Utara", level: "U-12", status: "Riwayat terverifikasi" },
+  { date: "Agu 2024", club: "Football ID diterbitkan", level: "Registrasi nasional", status: "Terverifikasi" },
+];
+
+export const passportTournaments = [
+  { name: "Liga Grassroots Jawa Barat U-15", year: "2026", organizer: "Asprov PSSI Jawa Barat" },
+  { name: "Festival Sepakbola U-15 Bandung", year: "2025", organizer: "APSSI Kota Bandung" },
+  { name: "Piala Soeratin U-13 Jawa Barat", year: "2024", organizer: "PSSI Jawa Barat" },
 ];
 
 export const roster = [

@@ -1,18 +1,19 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Bell, Calendar, Check, ChevronsUpDown, Compass, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
+import { Bell, BookOpen, Calendar, Check, ChevronsUpDown, Compass, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
 import { useRole } from "./role-context";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout"; label: string; icon: typeof Home };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin"; label: string; icon: any };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
     { to: "/app", label: "Beranda", icon: Home },
     { to: "/app/football-id", label: "Football ID", icon: IdCard },
     { to: "/app/journey", label: "Journey", icon: RouteIcon },
+    { to: "/app/passport", label: "Paspor Pemain", icon: ShieldCheck },
     { to: "/app/discover", label: "Jelajah", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
   ],
@@ -27,7 +28,8 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app", label: "Dasbor", icon: Home },
     { to: "/app/team", label: "Tim & Absensi", icon: Users },
     { to: "/app/football-id", label: "KTA & Lisensi", icon: IdCard },
-    { to: "/app/discover", label: "Edukasi", icon: Compass },
+    { to: "/app/education", label: "Edukasi & Lisensi", icon: BookOpen },
+    { to: "/app/discover", label: "Jelajah", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
   ],
   academy: [
@@ -63,9 +65,22 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   scout: [
     { to: "/app/scout", label: "Talent Radar", icon: Compass },
-    { to: "/app", label: "Watchlist", icon: Home },
-    { to: "/app/discover", label: "Jadwal Pantauan", icon: Calendar },
+    { to: "/app", label: "Watchlist", icon: Users },
+    { to: "/app/discover", label: "Agenda Scouting", icon: Calendar },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
+  ],
+  club: [
+    { to: "/app", label: "Dasbor Klub", icon: Home },
+    { to: "/app/team", label: "Skuad & Tim", icon: Users },
+    { to: "/app/football-id", label: "Registrasi Pemain", icon: IdCard },
+    { to: "/app/discover", label: "Kompetisi", icon: Trophy },
+    { to: "/app/inbox", label: "Inbox", icon: Inbox },
+  ],
+  admin: [
+    { to: "/app/admin", label: "Konsol Admin", icon: ShieldCheck },
+    { to: "/app/review", label: "Audit Berkas", icon: ClipboardCheck },
+    { to: "/app", label: "Sistem Metrik", icon: Home },
+    { to: "/app/inbox", label: "Log Sistem", icon: Inbox },
   ],
 };
 

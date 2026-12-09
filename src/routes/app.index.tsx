@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDays, ClipboardCheck, MessageSquareQuote, Users } from "lucide-react";
+import { Activity, Building2, CalendarDays, ClipboardCheck, MessageSquareQuote, ShieldCheck, Trophy, Users } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
-import { applications, orgQueue, person, roles, roster, schedule, skills } from "@/lib/boladid-data";
+import { applications, orgQueue, person, refereeMatch, roles, roster, schedule, scoutProfiles, screeningDocs, skills, weeklyFixtures } from "@/lib/boladid-data";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Beranda — A-PSSI BoladID" }, { name: "description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:title", content: "Beranda — A-PSSI BoladID" }, { property: "og:description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -126,11 +126,78 @@ function GovHome({ kind }: { kind: "apssi" | "pssi" }) {
   );
 }
 
+function RefereeHome() {
+  return (
+    <>
+      <PageHeader title="Dasbor Wasit" subtitle={roles.referee.scope} actions={<Link to="/app/referee" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka lembar pertandingan</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Laga hari ini" value="1" hint="Penugasan aktif" /><Stat label="Berita acara terbuka" value="1" hint="Stadion Arcamanik" /><Stat label="Lisensi" value="C1 Nasional" hint="Aktif s.d. Des 2027" /></div>
+      <Panel title="Laga berikutnya" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
+        <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="font-display text-lg font-bold">{refereeMatch.home} vs {refereeMatch.away}</div><div className="mt-1 text-sm text-muted-foreground">{refereeMatch.venue} · Kickoff {refereeMatch.kickoff}</div><div className="mt-1 text-xs text-accent">{refereeMatch.period} · Menit {refereeMatch.minute}&apos;</div></div><Link to="/app/referee" className="rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Kelola DSP</Link></div>
+      </Panel>
+    </>
+  );
+}
+
+function CompetitionHome() {
+  const pending = screeningDocs.filter((document) => document.status === "pending" || document.status === "revision").length;
+  return (
+    <>
+      <PageHeader title="Dasbor Penyelenggara" subtitle={roles.competition.scope} actions={<Link to="/app/competition" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pusat turnamen</Link>} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Tim peserta" value="24" /><Stat label="Pemain lolos" value="432" /><Stat label="Laga pekan ini" value="8" /><Stat label="Antrean berkas" value={String(pending)} hint="Butuh keputusan" /></div>
+      <Panel title="Jadwal pekan ini" className="mt-6" action={<Trophy className="h-4 w-4 text-muted-foreground" />}>
+        <ul className="divide-y">{weeklyFixtures.slice(0, 3).map((fixture) => <li key={fixture.match} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-semibold">{fixture.match}</div><div className="text-xs text-muted-foreground">{fixture.kickoff} · {fixture.venue}</div></div><span className="text-xs font-medium text-muted-foreground">{fixture.status}</span></li>)}</ul>
+      </Panel>
+    </>
+  );
+}
+
+function ScoutHome() {
+  return (
+    <>
+      <PageHeader title="Watchlist Pemandu Bakat" subtitle={roles.scout.scope} actions={<Link to="/app/scout" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka Talent Radar</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Pantauan utama" value="2" hint="Prioritas A" /><Stat label="Agenda pekan ini" value="3" hint="Festival dan laga" /><Stat label="Prospek tersimpan" value={String(scoutProfiles.length)} /></div>
+      <Panel title="Prioritas pantauan" className="mt-6" action={<Users className="h-4 w-4 text-muted-foreground" />}>
+        <ul className="divide-y">{scoutProfiles.slice(0, 3).map((profile) => <li key={profile.name} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-semibold">{profile.name}</div><div className="text-xs text-muted-foreground">{profile.club} · {profile.position} · {profile.goals} gol / {profile.assists} assist</div></div><span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">Potensi {profile.potential}</span></li>)}</ul>
+      </Panel>
+    </>
+  );
+}
+
+function ClubHome() {
+  return (
+    <>
+      <PageHeader title="Akademi Elit Pro U-16" subtitle={roles.club.scope} actions={<Link to="/app/team" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Kelola skuad</Link>} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Pemain terdaftar" value="32" hint="U-16 Elite" /><Stat label="Pemain terverifikasi" value="29" /><Stat label="Pelatih berlisensi" value="4" /><Stat label="Kompetisi aktif" value="2" /></div>
+      <Panel title="Kesiapan administrasi skuad" className="mt-6" action={<Building2 className="h-4 w-4 text-muted-foreground" />}>
+        <p className="text-sm text-muted-foreground">29 dari 32 pemain memiliki Football ID aktif. Tiga berkas masih memerlukan verifikasi sebelum pendaftaran kompetisi.</p>
+        <Link to="/app/football-id" className="mt-4 inline-flex rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Tinjau registrasi pemain</Link>
+      </Panel>
+    </>
+  );
+}
+
+function AdminHome() {
+  return (
+    <>
+      <PageHeader title="Sistem Metrik Platform" subtitle={roles.admin.scope} actions={<Link to="/app/admin" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka Konsol Admin</Link>} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Pengguna" value="48.910" hint="Seluruh Indonesia" /><Stat label="Integrasi tersinkron" value="2 / 3" /><Stat label="Audit hari ini" value="1.284" /><Stat label="Ketersediaan" value="99,96%" hint="30 hari terakhir" /></div>
+      <Panel title="Kesehatan layanan" className="mt-6" action={<Activity className="h-4 w-4 text-muted-foreground" />}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-success" /> NIK Dukcapil dan KTA APSSI tersinkron</div><Link to="/app/admin" className="text-sm font-semibold text-accent">Tinjau integritas data</Link></div>
+      </Panel>
+    </>
+  );
+}
+
 function Dashboard() {
   const { role } = useRole();
   if (role === "parent") return <ParentHome />;
   if (role === "coach") return <CoachHome />;
   if (role === "academy") return <AcademyHome />;
   if (role === "apssi" || role === "pssi") return <GovHome kind={role} />;
+  if (role === "referee") return <RefereeHome />;
+  if (role === "competition") return <CompetitionHome />;
+  if (role === "scout") return <ScoutHome />;
+  if (role === "club") return <ClubHome />;
+  if (role === "admin") return <AdminHome />;
   return <PlayerHome />;
 }
