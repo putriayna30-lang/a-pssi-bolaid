@@ -17,11 +17,14 @@ import { Route as KompetisiRouteImport } from './routes/kompetisi'
 import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as VerifikasiRouteImport } from './routes/verifikasi'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as AppCompetitionRouteImport } from './routes/app.competition'
 import { Route as AppDiscoverRouteImport } from './routes/app.discover'
 import { Route as AppFootballIdRouteImport } from './routes/app.football-id'
 import { Route as AppInboxRouteImport } from './routes/app.inbox'
 import { Route as AppJourneyRouteImport } from './routes/app.journey'
+import { Route as AppRefereeRouteImport } from './routes/app.referee'
 import { Route as AppReviewRouteImport } from './routes/app.review'
+import { Route as AppScoutRouteImport } from './routes/app.scout'
 import { Route as AppTeamRouteImport } from './routes/app.team'
 
 const IndexRoute = IndexRouteImport.update({
@@ -64,6 +67,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCompetitionRoute = AppCompetitionRouteImport.update({
+  id: '/competition',
+  path: '/competition',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDiscoverRoute = AppDiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
@@ -84,9 +92,19 @@ const AppJourneyRoute = AppJourneyRouteImport.update({
   path: '/journey',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRefereeRoute = AppRefereeRouteImport.update({
+  id: '/referee',
+  path: '/referee',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReviewRoute = AppReviewRouteImport.update({
   id: '/review',
   path: '/review',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppScoutRoute = AppScoutRouteImport.update({
+  id: '/scout',
+  path: '/scout',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTeamRoute = AppTeamRouteImport.update({
@@ -103,11 +121,14 @@ export interface FileRoutesByFullPath {
   '/kompetisi': typeof KompetisiRoute
   '/masuk': typeof MasukRoute
   '/verifikasi': typeof VerifikasiRoute
+  '/app/competition': typeof AppCompetitionRoute
   '/app/discover': typeof AppDiscoverRoute
   '/app/football-id': typeof AppFootballIdRoute
   '/app/inbox': typeof AppInboxRoute
   '/app/journey': typeof AppJourneyRoute
+  '/app/referee': typeof AppRefereeRoute
   '/app/review': typeof AppReviewRoute
+  '/app/scout': typeof AppScoutRoute
   '/app/team': typeof AppTeamRoute
   '/app/': typeof AppIndexRoute
 }
@@ -118,11 +139,14 @@ export interface FileRoutesByTo {
   '/kompetisi': typeof KompetisiRoute
   '/masuk': typeof MasukRoute
   '/verifikasi': typeof VerifikasiRoute
+  '/app/competition': typeof AppCompetitionRoute
   '/app/discover': typeof AppDiscoverRoute
   '/app/football-id': typeof AppFootballIdRoute
   '/app/inbox': typeof AppInboxRoute
   '/app/journey': typeof AppJourneyRoute
+  '/app/referee': typeof AppRefereeRoute
   '/app/review': typeof AppReviewRoute
+  '/app/scout': typeof AppScoutRoute
   '/app/team': typeof AppTeamRoute
   '/app': typeof AppIndexRoute
 }
@@ -135,11 +159,14 @@ export interface FileRoutesById {
   '/kompetisi': typeof KompetisiRoute
   '/masuk': typeof MasukRoute
   '/verifikasi': typeof VerifikasiRoute
+  '/app/competition': typeof AppCompetitionRoute
   '/app/discover': typeof AppDiscoverRoute
   '/app/football-id': typeof AppFootballIdRoute
   '/app/inbox': typeof AppInboxRoute
   '/app/journey': typeof AppJourneyRoute
+  '/app/referee': typeof AppRefereeRoute
   '/app/review': typeof AppReviewRoute
+  '/app/scout': typeof AppScoutRoute
   '/app/team': typeof AppTeamRoute
   '/app/': typeof AppIndexRoute
 }
@@ -153,11 +180,14 @@ export interface FileRouteTypes {
     | '/kompetisi'
     | '/masuk'
     | '/verifikasi'
+    | '/app/competition'
     | '/app/discover'
     | '/app/football-id'
     | '/app/inbox'
     | '/app/journey'
+    | '/app/referee'
     | '/app/review'
+    | '/app/scout'
     | '/app/team'
     | '/app/'
   fileRoutesByTo: FileRoutesByTo
@@ -168,11 +198,14 @@ export interface FileRouteTypes {
     | '/kompetisi'
     | '/masuk'
     | '/verifikasi'
+    | '/app/competition'
     | '/app/discover'
     | '/app/football-id'
     | '/app/inbox'
     | '/app/journey'
+    | '/app/referee'
     | '/app/review'
+    | '/app/scout'
     | '/app/team'
     | '/app'
   id:
@@ -184,11 +217,14 @@ export interface FileRouteTypes {
     | '/kompetisi'
     | '/masuk'
     | '/verifikasi'
+    | '/app/competition'
     | '/app/discover'
     | '/app/football-id'
     | '/app/inbox'
     | '/app/journey'
+    | '/app/referee'
     | '/app/review'
+    | '/app/scout'
     | '/app/team'
     | '/app/'
   fileRoutesById: FileRoutesById
@@ -261,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/competition': {
+      id: '/app/competition'
+      path: '/competition'
+      fullPath: '/app/competition'
+      preLoaderRoute: typeof AppCompetitionRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/discover': {
       id: '/app/discover'
       path: '/discover'
@@ -289,11 +332,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJourneyRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/referee': {
+      id: '/app/referee'
+      path: '/referee'
+      fullPath: '/app/referee'
+      preLoaderRoute: typeof AppRefereeRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/review': {
       id: '/app/review'
       path: '/review'
       fullPath: '/app/review'
       preLoaderRoute: typeof AppReviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/scout': {
+      id: '/app/scout'
+      path: '/scout'
+      fullPath: '/app/scout'
+      preLoaderRoute: typeof AppScoutRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/team': {
@@ -307,21 +364,27 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppCompetitionRoute: typeof AppCompetitionRoute
   AppDiscoverRoute: typeof AppDiscoverRoute
   AppFootballIdRoute: typeof AppFootballIdRoute
   AppInboxRoute: typeof AppInboxRoute
   AppJourneyRoute: typeof AppJourneyRoute
+  AppRefereeRoute: typeof AppRefereeRoute
   AppReviewRoute: typeof AppReviewRoute
+  AppScoutRoute: typeof AppScoutRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCompetitionRoute: AppCompetitionRoute,
   AppDiscoverRoute: AppDiscoverRoute,
   AppFootballIdRoute: AppFootballIdRoute,
   AppInboxRoute: AppInboxRoute,
   AppJourneyRoute: AppJourneyRoute,
+  AppRefereeRoute: AppRefereeRoute,
   AppReviewRoute: AppReviewRoute,
+  AppScoutRoute: AppScoutRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
 }

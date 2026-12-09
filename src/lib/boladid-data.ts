@@ -1,12 +1,15 @@
-export type RoleKey = "player" | "parent" | "coach" | "academy" | "apssi" | "pssi";
+export type RoleKey = "player" | "parent" | "coach" | "academy" | "apssi" | "pssi" | "referee" | "competition" | "scout";
 
 export const roles: Record<RoleKey, { label: string; scope: string; group: string }> = {
   player: { label: "Pemain", scope: "Rizky Pratama · U-15", group: "Personal" },
   parent: { label: "Orang Tua / Wali", scope: "Wali dari 2 anak", group: "Personal" },
   coach: { label: "Pelatih", scope: "SSB Garuda Muda · Lisensi C AFC", group: "Personal" },
   academy: { label: "Akademi / SSB", scope: "SSB Garuda Muda, Bandung", group: "Organisasi" },
+  competition: { label: "Penyelenggara Kompetisi", scope: "Panpel Liga Grassroots Jabar U-15", group: "Organisasi" },
   apssi: { label: "APSSI", scope: "Pengurus Pusat · Reviewer", group: "Tata Kelola" },
   pssi: { label: "PSSI / Asprov", scope: "Asprov Jawa Barat", group: "Tata Kelola" },
+  referee: { label: "Wasit & Match Official", scope: "Wasit Lisensi C1 Nasional · Asprov Jabar", group: "Tata Kelola" },
+  scout: { label: "Pemandu Bakat (Scout)", scope: "Pemandu Bakat Independen & EPA", group: "Personal" },
 };
 
 export type Status = "verified" | "pending" | "revision" | "rejected" | "expired" | "draft";
@@ -79,6 +82,37 @@ export const standings = [
   { team: "Bina Taruna Cimahi", p: 9, w: 5, d: 1, l: 3, pts: 16 },
   { team: "SSB Pajajaran", p: 9, w: 3, d: 3, l: 3, pts: 12 },
   { team: "Akademi Priangan", p: 9, w: 2, d: 2, l: 5, pts: 8 },
+];
+
+export const refereeMatches = [
+  { home: "SSB Garuda Muda", away: "Persib Junior", venue: "Stadion Arcamanik", kickoff: "15:30", status: "Siap DSP" },
+];
+
+export const screeningQueue = [
+  { id: "SCR-0158", name: "Rafi Alfarizi", club: "SSB Garuda Muda", ageGroup: "U-15", nik: true, akta: true, nisn: false },
+  { id: "SCR-0162", name: "Dimas Putra", club: "Persib Junior", ageGroup: "U-15", nik: true, akta: false, nisn: true },
+  { id: "SCR-0167", name: "Fikri Ramadhan", club: "Bina Taruna Cimahi", ageGroup: "U-15", nik: true, akta: true, nisn: true },
+];
+
+export const scoutWatchlist = [
+  { name: "Rizky Pratama", club: "SSB Garuda Muda", position: "Gelandang", age: 15, potential: 5, foot: "Kanan", region: "Bandung", note: "Visi bermain kuat dan konsisten membuka ruang." },
+  { name: "Bagas Wicaksono", club: "Persib Junior", position: "Penyerang", age: 15, potential: 4, foot: "Kiri", region: "Bandung", note: "Akselerasi baik, perlu evaluasi penyelesaian akhir." },
+  { name: "Fajar Nugraha", club: "Bina Taruna Cimahi", position: "Bek", age: 14, potential: 4, foot: "Kanan", region: "Cimahi", note: "Antisipasi dan duel satu lawan satu menonjol." },
+  { name: "Daffa Ramadhan", club: "Akademi Priangan", position: "Kiper", age: 16, potential: 3, foot: "Kanan", region: "Bandung", note: "Distribusi bola berkembang; pantau komunikasi." },
+];
+
+export const competitionSchedule = [
+  { round: "Pekan 10", home: "SSB Garuda Muda", away: "Persib Junior", time: "Sabtu, 12 Des · 08:00", venue: "Stadion Arcamanik", referee: "Wasit terkonfirmasi", venueStatus: "Siap" },
+  { round: "Pekan 10", home: "Bina Taruna Cimahi", away: "SSB Pajajaran", time: "Sabtu, 12 Des · 10:30", venue: "Lapangan Siliwangi", referee: "Menunggu penugasan", venueStatus: "Perlu konfirmasi" },
+  { round: "Pekan 10", home: "Akademi Priangan", away: "SSB Garuda Muda", time: "Minggu, 13 Des · 08:00", venue: "Stadion Arcamanik", referee: "Wasit terkonfirmasi", venueStatus: "Siap" },
+];
+
+export const fairplayStandings = [
+  { team: "SSB Garuda Muda", pts: 22, yellow: 8, red: 0, fairplay: 34 },
+  { team: "Persib Junior", pts: 20, yellow: 11, red: 1, fairplay: 28 },
+  { team: "Bina Taruna Cimahi", pts: 16, yellow: 7, red: 0, fairplay: 31 },
+  { team: "SSB Pajajaran", pts: 12, yellow: 13, red: 2, fairplay: 20 },
+  { team: "Akademi Priangan", pts: 8, yellow: 5, red: 0, fairplay: 33 },
 ];
 
 export const roster = [

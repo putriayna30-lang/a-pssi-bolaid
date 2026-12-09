@@ -1,12 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Bell, Check, ChevronsUpDown, Compass, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Users, ClipboardCheck } from "lucide-react";
+import { Bell, Calendar, Check, ChevronsUpDown, Compass, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
 import { useRole } from "./role-context";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team"; label: string; icon: typeof Home };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout"; label: string; icon: typeof Home };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
@@ -47,6 +47,24 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app", label: "Dasbor", icon: Home },
     { to: "/app/review", label: "Verifikasi Organisasi", icon: ClipboardCheck },
     { to: "/app/discover", label: "Kompetisi", icon: Compass },
+    { to: "/app/inbox", label: "Inbox", icon: Inbox },
+  ],
+  referee: [
+    { to: "/app/referee", label: "Laga & DSP", icon: ClipboardCheck },
+    { to: "/app", label: "Dasbor Wasit", icon: Home },
+    { to: "/app/football-id", label: "Lisensi Wasit", icon: IdCard },
+    { to: "/app/inbox", label: "Penugasan", icon: Inbox },
+  ],
+  competition: [
+    { to: "/app/competition", label: "Pusat Turnamen", icon: Trophy },
+    { to: "/app/review", label: "Screening Tim", icon: ClipboardCheck },
+    { to: "/app", label: "Dasbor", icon: Home },
+    { to: "/app/inbox", label: "Inbox", icon: Inbox },
+  ],
+  scout: [
+    { to: "/app/scout", label: "Talent Radar", icon: Compass },
+    { to: "/app", label: "Watchlist", icon: Home },
+    { to: "/app/discover", label: "Jadwal Pantauan", icon: Calendar },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
   ],
 };
