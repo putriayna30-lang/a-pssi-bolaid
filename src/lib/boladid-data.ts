@@ -493,41 +493,41 @@ export const initialClubTransfers: ClubTransferRecord[] = [
 
 export interface SSBLegalProfile {
   name: string;
-  npsnOrRegNo: string;
-  association: string;
-  asprov: string;
-  accreditationLevel: "Bintang 1" | "Bintang 2" | "Bintang 3";
-  accreditationScore: number;
-  validUntil: string;
-  skKemenkumham: { number: string; date: string; verified: boolean };
-  rekomendasiAsprov: { number: string; verified: boolean };
-  npwpYayasan: { number: string; verified: boolean };
-  safeguardingPledge: { signed: boolean; signedDate: string };
-  checklist: { item: string; standard: string; achieved: boolean }[];
+  badgeLevel: "Bintang 1" | "Bintang 2" | "Bintang 3";
+  score: number;
+  skKemenkumham: string;
+  npwp: string;
+  asprovRec: string;
+  safeguardingPact: boolean;
+  documents: Array<{ name: string; number: string; status: "verified" | "pending" | "revision"; validUntil: string }>;
 }
 
 export interface SSBAgeGroup {
   id: string;
-  ku: "KU-10" | "KU-12" | "KU-14" | "KU-16" | "KU-18";
+  ku: "KU-10" | "KU-12" | "KU-14" | "KU-16";
   name: string;
   headCoach: string;
   coachLicense: string;
-  activeStudents: number;
-  maxCapacity: number;
+  coachKta: string;
+  enrolled: number;
+  capacity: number;
   coachRatio: string;
-  trainingDays: string;
   homeGround: string;
+  schedule: string;
 }
 
-export interface SSBInventoryItem {
+export interface SSBStudentTransfer {
   id: string;
-  name: string;
-  category: "Bola" | "Perlengkapan Lapangan" | "Medis & Safeguarding" | "Teknologi";
-  quantity: number;
-  unit: string;
-  condition: "Baik" | "Perlu Perbaikan" | "Habis";
-  lastChecked: string;
-  pic: string;
+  playerName: string;
+  footballId: string;
+  ageGroup: string;
+  type: "masuk" | "keluar";
+  otherClub: string;
+  date: string;
+  status: "verified" | "pending" | "revision";
+  guardianConsent: boolean;
+  compensation: string;
+  reason: string;
 }
 
 export interface SSBStaffMember {
@@ -535,99 +535,66 @@ export interface SSBStaffMember {
   name: string;
   role: string;
   license: string;
-  ktaApssi: string;
+  ktaNumber: string;
+  ktaStatus: "active" | "expired" | "renewal";
   safeguardingCertified: boolean;
-  phone: string;
+  assignedKU: string;
+}
+
+export interface SSBInventoryItem {
+  id: string;
+  name: string;
+  category: "Bola & Rompi" | "Peralatan Taktis" | "Medis & Keselamatan";
+  qty: number;
+  unit: string;
+  condition: "Baik" | "Perlu Perbaikan" | "Habis / Rusak";
+  location: string;
+  lastChecked: string;
 }
 
 export const ssbProfileData: SSBLegalProfile = {
   name: "SSB Garuda Muda Bandung",
-  npsnOrRegNo: "SSB-PSSI-JB-2023-088",
-  association: "Askot PSSI Kota Bandung",
-  asprov: "Asprov PSSI Jawa Barat",
-  accreditationLevel: "Bintang 2",
-  accreditationScore: 86,
-  validUntil: "31 Des 2027",
-  skKemenkumham: { number: "AHU-0019284.AH.01.07.2021", date: "14 Ags 2021", verified: true },
-  rekomendasiAsprov: { number: "421/REK-PSSI-JBR/XI/2023", verified: true },
-  npwpYayasan: { number: "02.481.992.8-428.000", verified: true },
-  safeguardingPledge: { signed: true, signedDate: "10 Jan 2026" },
-  checklist: [
-    { item: "Kurikulum Latihan", standard: "Mengadopsi Kurikulum Filanesia PSSI", achieved: true },
-    { item: "Kualifikasi Pelatih Kepala", standard: "Minimal Lisensi B AFC / Diploma PSSI", achieved: true },
-    { item: "Rasio Pelatih & Siswa", standard: "Maksimal 1 Pelatih : 15 Siswa", achieved: true },
-    { item: "Legalitas Badan Hukum", standard: "Akta Notaris & SK Kemenkumham Aktif", achieved: true },
-    { item: "Protokol Child Safeguarding", standard: "Pakta Integritas Perlindungan Anak & Rekam Medis", achieved: true },
-    { item: "Fasilitas Lapangan Standar", standard: "Lapangan Ukuran Penuh + Ruang Ganti Layak", achieved: false },
+  badgeLevel: "Bintang 2",
+  score: 88,
+  skKemenkumham: "AHU-0019284.AH.01.07.2021",
+  npwp: "84.920.194.2-429.000",
+  asprovRec: "042/REK-ASPROV-JBR/VII/2023",
+  safeguardingPact: true,
+  documents: [
+    { name: "SK Kemenkumham RI", number: "AHU-0019284.AH.01.07", status: "verified", validUntil: "Permanen" },
+    { name: "NPWP Lembaga Yayasan", number: "84.920.194.2-429", status: "verified", validUntil: "Aktif" },
+    { name: "Surat Afiliasi Asprov PSSI Jabar", number: "042/REK-ASPROV/23", status: "verified", validUntil: "31 Des 2026" },
+    { name: "Pakta Child Safeguarding PSSI", number: "CS-PSSI-2024-912", status: "verified", validUntil: "31 Des 2027" },
+    { name: "Sertifikasi Lapangan Arcamanik", number: "SL-JBR-8812", status: "verified", validUntil: "15 Agu 2027" },
   ],
 };
 
 export const ssbAgeGroupsData: SSBAgeGroup[] = [
-  {
-    id: "KU-10",
-    ku: "KU-10",
-    name: "Grassroots Fun Stage (U-10)",
-    headCoach: "Coach Rian Hidayat",
-    coachLicense: "Lisensi D PSSI",
-    activeStudents: 24,
-    maxCapacity: 30,
-    coachRatio: "1:12",
-    trainingDays: "Selasa & Sabtu (15:30 WIB)",
-    homeGround: "Lapangan Sintetis Lodaya",
-  },
-  {
-    id: "KU-12",
-    ku: "KU-12",
-    name: "Skill Acquisition Stage (U-12)",
-    headCoach: "Coach Yudi Guntara",
-    coachLicense: "Lisensi C AFC",
-    activeStudents: 28,
-    maxCapacity: 30,
-    coachRatio: "1:14",
-    trainingDays: "Rabu, Jumat & Minggu (16:00 WIB)",
-    homeGround: "Lapangan Lodaya & Sidolig",
-  },
-  {
-    id: "KU-14",
-    ku: "KU-14",
-    name: "Youth Development Stage (U-14)",
-    headCoach: "Coach Dimas Saputra",
-    coachLicense: "Lisensi B AFC",
-    activeStudents: 26,
-    maxCapacity: 28,
-    coachRatio: "1:13",
-    trainingDays: "Senin, Kamis & Sabtu (16:00 WIB)",
-    homeGround: "Stadion Sidolig Bandung",
-  },
-  {
-    id: "KU-16",
-    ku: "KU-16",
-    name: "Elite Performance Stage (U-16)",
-    headCoach: "Coach Asep Kurnaedi",
-    coachLicense: "Lisensi B AFC",
-    activeStudents: 22,
-    maxCapacity: 25,
-    coachRatio: "1:11",
-    trainingDays: "Senin s.d. Jumat (16:00 WIB)",
-    homeGround: "Stadion Arcamanik",
-  },
+  { id: "ku10", ku: "KU-10", name: "Garuda Muda U-10 Fun Grassroots", headCoach: "Coach Rudi Haryanto", coachLicense: "Lisensi D Nasional", coachKta: "KTA-APSSI-32-004812", enrolled: 22, capacity: 24, coachRatio: "1:11", homeGround: "Lapangan Sintetis Secapa AD", schedule: "Rabu & Sabtu, 15:30 WIB" },
+  { id: "ku12", ku: "KU-12", name: "Garuda Muda U-12 Development", headCoach: "Coach Deni Pratama", coachLicense: "Lisensi C PSSI", coachKta: "KTA-APSSI-32-005119", enrolled: 26, capacity: 28, coachRatio: "1:13", homeGround: "Stadion Arcamanik Sub B", schedule: "Selasa, Kamis, Sabtu, 15:30 WIB" },
+  { id: "ku14", ku: "KU-14", name: "Garuda Muda U-14 Youth Filanesia", headCoach: "Coach Hendra Wijaya", coachLicense: "Lisensi C AFC", coachKta: "KTA-APSSI-32-003920", enrolled: 24, capacity: 25, coachRatio: "1:12", homeGround: "Stadion Arcamanik Utama", schedule: "Senin, Rabu, Jumat, 16:00 WIB" },
+  { id: "ku16", ku: "KU-16", name: "Garuda Muda U-16 Elite Prep", headCoach: "Coach Bambang Sulaiman", coachLicense: "Lisensi B AFC", coachKta: "KTA-APSSI-32-001044", enrolled: 25, capacity: 26, coachRatio: "1:12", homeGround: "Stadion Arcamanik Utama", schedule: "Senin s.d. Jumat, 16:00 WIB" },
 ];
 
-export const ssbInventoryData: SSBInventoryItem[] = [
-  { id: "INV-01", name: "Bola Sepak Ukuran 4 (Grassroots U-10/U-12)", category: "Bola", quantity: 35, unit: "buah", condition: "Baik", lastChecked: "1 Des 2026", pic: "Coach Rian" },
-  { id: "INV-02", name: "Bola Sepak Ukuran 5 (Match Standard U-14/U-16)", category: "Bola", quantity: 40, unit: "buah", condition: "Baik", lastChecked: "1 Des 2026", pic: "Coach Dimas" },
-  { id: "INV-03", name: "Agility Cones & Marker (Set 50 pcs)", category: "Perlengkapan Lapangan", quantity: 8, unit: "set", condition: "Baik", lastChecked: "25 Nov 2026", pic: "Staf Perlengkapan" },
-  { id: "INV-04", name: "Speed Ladder 6 Meter", category: "Perlengkapan Lapangan", quantity: 6, unit: "unit", condition: "Baik", lastChecked: "25 Nov 2026", pic: "Staf Perlengkapan" },
-  { id: "INV-05", name: "Rompi Latihan 4 Warna (Merah/Kuning/Biru/Hijau)", category: "Perlengkapan Lapangan", quantity: 80, unit: "helai", condition: "Perlu Perbaikan", lastChecked: "28 Nov 2026", pic: "Staf Perlengkapan" },
-  { id: "INV-06", name: "Tas Medis Lapangan & First Aid Kit FIFA", category: "Medis & Safeguarding", quantity: 4, unit: "kit", condition: "Baik", lastChecked: "5 Des 2026", pic: "Tim Medis SSB" },
-  { id: "INV-07", name: "Defibrillator Portabel (AED Trainer)", category: "Medis & Safeguarding", quantity: 1, unit: "unit", condition: "Baik", lastChecked: "10 Nov 2026", pic: "Tim Medis SSB" },
-  { id: "INV-08", name: "Kamera Analisis Video Veo & Tripod 7m", category: "Teknologi", quantity: 1, unit: "unit", condition: "Baik", lastChecked: "2 Des 2026", pic: "Analis Taktik" },
+export const ssbTransfersData: SSBStudentTransfer[] = [
+  { id: "trf-1", playerName: "Rizky Pratama", footballId: "BID-3273-0815-2011", ageGroup: "KU-14", type: "keluar", otherClub: "Persib Bandung EPA U-14", date: "12 Des 2026", status: "verified", guardianConsent: true, compensation: "Rp 7.500.000", reason: "Promosi ke Elite Pro Academy (EPA)" },
+  { id: "trf-2", playerName: "Dimas Anggara", footballId: "BID-3273-0412-2013", ageGroup: "KU-12", type: "masuk", otherClub: "SSB Saswco Bandung", date: "05 Des 2026", status: "verified", guardianConsent: true, compensation: "Rp 1.200.000", reason: "Pindah domisili keluarga ke Bandung Timur" },
+  { id: "trf-3", playerName: "Faiz Ramadhan", footballId: "BID-3273-0919-2010", ageGroup: "KU-16", type: "keluar", otherClub: "ASIOP Academy Jakarta", date: "28 Nov 2026", status: "pending", guardianConsent: true, compensation: "Rp 5.000.000", reason: "Beasiswa pembinaan lanjutan" },
 ];
 
 export const ssbStaffData: SSBStaffMember[] = [
-  { id: "STF-01", name: "Coach Dimas Saputra", role: "Direktur Teknik & Pelatih U-14", license: "Lisensi B AFC", ktaApssi: "KTA-APSSI-32-004812", safeguardingCertified: true, phone: "0812-3456-7890" },
-  { id: "STF-02", name: "Coach Yudi Guntara", role: "Pelatih Kepala U-12", license: "Lisensi C AFC", ktaApssi: "KTA-APSSI-32-002194", safeguardingCertified: true, phone: "0813-8877-6655" },
-  { id: "STF-03", name: "Coach Rian Hidayat", role: "Pelatih Kepala U-10", license: "Lisensi D PSSI", ktaApssi: "KTA-APSSI-32-009102", safeguardingCertified: true, phone: "0821-1122-3344" },
-  { id: "STF-04", name: "dr. Hendra Pratama, Sp.KO", role: "Dokter Tim & Fisioterapis", license: "Medis Olahraga Kemenkes", ktaApssi: "MED-PSSI-2024-09", safeguardingCertified: true, phone: "0811-9988-7766" },
-  { id: "STF-05", name: "Dewi Lestari, S.Pd", role: "Administrator Akademi & Safeguarding Officer", license: "Sertifikasi Safeguarding PSSI", ktaApssi: "ADM-SSB-2025-11", safeguardingCertified: true, phone: "0856-7788-9900" },
+  { id: "stf-1", name: "Coach Hendra Wijaya", role: "Direktur Teknik & Head Coach U-14", license: "Lisensi C AFC", ktaNumber: "KTA-APSSI-32-003920", ktaStatus: "active", safeguardingCertified: true, assignedKU: "KU-14 & Supervisi Kurikulum" },
+  { id: "stf-2", name: "Coach Rudi Haryanto", role: "Pelatih Kepala KU-10", license: "Lisensi D Nasional", ktaNumber: "KTA-APSSI-32-004812", ktaStatus: "active", safeguardingCertified: true, assignedKU: "KU-10" },
+  { id: "stf-3", name: "Coach Deni Pratama", role: "Pelatih Kepala KU-12", license: "Lisensi C PSSI", ktaNumber: "KTA-APSSI-32-005119", ktaStatus: "active", safeguardingCertified: true, assignedKU: "KU-12" },
+  { id: "stf-4", name: "dr. Asep Suryana", role: "Fisioterapis & Tim Medis", license: "Sertifikasi Sports Physio", ktaNumber: "MED-PSSI-2023-019", ktaStatus: "active", safeguardingCertified: true, assignedKU: "Seluruh Kelompok Usia" },
+];
+
+export const ssbInventoryData: SSBInventoryItem[] = [
+  { id: "inv-1", name: "Bola Sepak No. 4 (FIFA Basic)", category: "Bola & Rompi", qty: 35, unit: "Buah", condition: "Baik", location: "Gudang Arcamanik Rak A", lastChecked: "08 Des 2026" },
+  { id: "inv-2", name: "Bola Sepak No. 5 (FIFA Quality)", category: "Bola & Rompi", qty: 30, unit: "Buah", condition: "Baik", location: "Gudang Arcamanik Rak A", lastChecked: "08 Des 2026" },
+  { id: "inv-3", name: "Rompi Latihan 4 Warna (Merah/Kuning/Biru/Hijau)", category: "Bola & Rompi", qty: 80, unit: "Pcs", condition: "Baik", location: "Gudang Rak B", lastChecked: "01 Des 2026" },
+  { id: "inv-4", name: "Agility Ladder & Cone Mangkok 50 pcs", category: "Peralatan Taktis", qty: 8, unit: "Set", condition: "Baik", location: "Loker Lapangan", lastChecked: "05 Des 2026" },
+  { id: "inv-5", name: "Manekin Free-kick Portabel", category: "Peralatan Taktis", qty: 4, unit: "Unit", condition: "Perlu Perbaikan", location: "Pinggir Lapangan Arcamanik", lastChecked: "02 Des 2026" },
+  { id: "inv-6", name: "Defibrilator Eksternal Otomatis (AED)", category: "Medis & Keselamatan", qty: 1, unit: "Unit", condition: "Baik", location: "Ruang Medis Lapangan", lastChecked: "09 Des 2026" },
+  { id: "inv-7", name: "Tas P3K Kit Lapangan & Cold Spray", category: "Medis & Keselamatan", qty: 3, unit: "Tas", condition: "Baik", location: "Bench Medis", lastChecked: "09 Des 2026" },
 ];

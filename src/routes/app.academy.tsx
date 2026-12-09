@@ -7,6 +7,7 @@ import {
   Calendar,
   CheckCircle2,
   FileCheck,
+  FileSpreadsheet,
   FileText,
   Package,
   Plus,
@@ -43,8 +44,10 @@ import {
   ssbInventoryData,
   ssbProfileData,
   ssbStaffData,
+  ssbTransfersData,
   type SSBAgeGroup,
   type SSBInventoryItem,
+  type SSBStudentTransfer,
 } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 
@@ -69,28 +72,38 @@ export const Route = createFileRoute("/app/academy")({
 type InventoryCategory = SSBInventoryItem["category"];
 
 const inventoryCategories: InventoryCategory[] = [
-  "Bola",
-  "Perlengkapan Lapangan",
-  "Medis & Safeguarding",
-  "Teknologi",
+  "Bola & Rompi",
+  "Peralatan Taktis",
+  "Medis & Keselamatan",
 ];
 
 function AcademyWorkspacePage() {
   const [activeTab, setActiveTab] = useState("legalitas");
   const [ageGroups] = useState<SSBAgeGroup[]>(ssbAgeGroupsData);
   const [inventory, setInventory] = useState<SSBInventoryItem[]>(ssbInventoryData);
+  const [transfers, setTransfers] = useState<SSBStudentTransfer[]>(ssbTransfersData);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [newTransfer, setNewTransfer] = useState({
+    playerName: "",
+    footballId: "",
+    ageGroup: "KU-14",
+    type: "keluar" as "masuk" | "keluar",
+    otherClub: "",
+    reason: "",
+    compensation: "Rp 5.000.000",
+  });
   const [newItemName, setNewItemName] = useState("");
-  const [newItemCategory, setNewItemCategory] = useState<InventoryCategory>("Bola");
+  const [newItemCategory, setNewItemCategory] = useState<InventoryCategory>("Bola & Rompi");
   const [newItemQty, setNewItemQty] = useState("10");
-  const [newItemUnit, setNewItemUnit] = useState("buah");
-  const [newItemPic, setNewItemPic] = useState("Coach Dimas");
+  const [newItemUnit, setNewItemUnit] = useState("Buah");
+  const [newItemLocation, setNewItemLocation] = useState("Gudang Arcamanik");
 
-  const totalStudents = ageGroups.reduce((total, group) => total + group.activeStudents, 0);
-  const totalCapacity = ageGroups.reduce((total, group) => total + group.maxCapacity, 0);
+  const totalStudents = ageGroups.reduce((total, group) => total + group.enrolled, 0);
+  const totalCapacity = ageGroups.reduce((total, group) => total + group.capacity, 0);
   const filteredInventory = inventory.filter((item) => {
     const query = searchTerm.trim().toLocaleLowerCase("id-ID");
     const matchesText =
@@ -103,7 +116,7 @@ function AcademyWorkspacePage() {
   const handleAddItem = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const quantity = Number(newItemQty);
-    if (!newItemName.trim() || !newItemPic.trim() || !Number.isInteger(quantity) || quantity < 1) {
+    if (!newItemName.trim() || !newItemLocation.trim() || !Number.isInteger(quantity) || quantity < 1) {
       toast.error("Lengkapi nama barang, jumlah, dan penanggung jawab dengan benar.");
       return;
     }
@@ -111,18 +124,44 @@ function AcademyWorkspacePage() {
       id: `INV-${Date.now().toString().slice(-4)}`,
       name: newItemName.trim(),
       category: newItemCategory,
-      quantity,
-      unit: newItemUnit.trim() || "unit",
+      qty: quantity,
+      unit: newItemUnit.trim() || "Unit",
       condition: "Baik",
+      location: newItemLocation.trim(),
       lastChecked: "Hari ini",
-      pic: newItemPic.trim(),
     };
     setInventory((current) => [item, ...current]);
     setIsAddItemModalOpen(false);
     setNewItemName("");
     setNewItemQty("10");
-    setNewItemPic("Coach Dimas");
+    setNewItemLocation("Gudang Arcamanik");
     toast.success("Barang inventaris berhasil ditambahkan.");
+  };
+
+  const handleCreateTransfer = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!newTransfer.playerName.trim() || !newTransfer.otherClub.trim()) {
+      toast.error("Lengkapi data pemain dan klub tujuan/asal.");
+      return;
+    }
+    setTransfers((current) => [{
+      id: `trf-${Date.now()}`,
+      playerName: newTransfer.playerName.trim(),
+      footballId: newTransfer.footballId.trim() || "BID-3273-TBD",
+      ageGroup: newTransfer.ageGroup,
+      type: newTransfer.type,
+      otherClub: newTransfer.otherClub.trim(),
+      date: "Hari ini",
+      status: "pending",
+      guardianConsent: true,
+      compensation: newTransfer.compensation,
+      reason: newTransfer.reason.trim() || "Mutasi pembinaan sepak bola",
+    }, ...current]);
+    setIsTransferModalOpen(false);
+    setNewTransfer({ playerName: "", footballId: "", ageGroup: "KU-14", type: "keluar", otherClub: "", reason: "", compensation: "Rp 5.000.000" });
+    toast.success("Permohonan mutasi berhasil diterbitkan", {
+      description: "Menunggu validasi surat rekomendasi dari Asprov PSSI Jawa Barat.",
+    });
   };
 
   const handleRequestUpgrade = () => {
@@ -134,10 +173,10 @@ function AcademyWorkspacePage() {
 
   const openAddItemDialog = () => {
     setNewItemName("");
-    setNewItemCategory("Bola");
+    setNewItemCategory("Bola & Rompi");
     setNewItemQty("10");
-    setNewItemUnit("buah");
-    setNewItemPic("Coach Dimas");
+    setNewItemUnit("Buah");
+    setNewItemLocation("Gudang Arcamanik");
     setIsAddItemModalOpen(true);
   };
 
@@ -145,7 +184,7 @@ function AcademyWorkspacePage() {
     <div className="space-y-6">
       <PageHeader
         title={ssbProfileData.name}
-        subtitle={`${ssbProfileData.npsnOrRegNo} · ${ssbProfileData.association} · ${ssbProfileData.asprov}`}
+        subtitle="Akademi Sepak Bola Terakreditasi PSSI · Bandung, Jawa Barat"
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Badge
@@ -153,8 +192,12 @@ function AcademyWorkspacePage() {
               className="gap-1.5 border-warning/30 bg-warning/15 px-3 py-1.5 text-gold-foreground"
             >
               <Award className="h-4 w-4" />
-              Akreditasi {ssbProfileData.accreditationLevel} PSSI
+              Akreditasi {ssbProfileData.badgeLevel} PSSI
             </Badge>
+            <Button size="sm" variant="outline" onClick={() => setIsTransferModalOpen(true)} className="gap-1.5">
+              <FileSpreadsheet />
+              Ajukan Mutasi Siswa
+            </Button>
             <Button size="sm" onClick={() => setIsUpgradeModalOpen(true)} className="gap-1.5">
               <Sparkles />
               Ajukan Bintang 3
@@ -176,7 +219,7 @@ function AcademyWorkspacePage() {
         />
         <Stat
           label="Skor Audit PSSI"
-          value={`${ssbProfileData.accreditationScore}/100`}
+          value={`${ssbProfileData.score}/100`}
           hint="Masa berlaku hingga 31 Des 2027"
         />
         <Stat
@@ -196,13 +239,13 @@ function AcademyWorkspacePage() {
             <Users className="h-4 w-4" />
             <span>Kelompok Usia ({ageGroups.length})</span>
           </TabsTrigger>
+          <TabsTrigger value="mutasi" className="gap-2">
+            <FileCheck className="h-4 w-4" />
+            <span>Mutasi ({transfers.length})</span>
+          </TabsTrigger>
           <TabsTrigger value="inventaris" className="gap-2">
             <Package className="h-4 w-4" />
-            <span>Inventaris & Sarana</span>
-          </TabsTrigger>
-          <TabsTrigger value="staf" className="gap-2">
-            <BadgeCheck className="h-4 w-4" />
-            <span>Staf & Lisensi</span>
+            <span>Staf & Sarana</span>
           </TabsTrigger>
         </TabsList>
 
@@ -214,27 +257,16 @@ function AcademyWorkspacePage() {
                 muda.
               </p>
               <div className="space-y-3">
-                <LegalDocument
-                  icon={FileCheck}
-                  title="SK Kemenkumham RI"
-                  detail={`Nomor: ${ssbProfileData.skKemenkumham.number} · Disahkan ${ssbProfileData.skKemenkumham.date}`}
-                  verified={ssbProfileData.skKemenkumham.verified}
-                  statusLabel="Terverifikasi"
-                />
-                <LegalDocument
-                  icon={FileCheck}
-                  title="Surat Rekomendasi Asprov PSSI"
-                  detail={`Nomor: ${ssbProfileData.rekomendasiAsprov.number} · ${ssbProfileData.asprov}`}
-                  verified={ssbProfileData.rekomendasiAsprov.verified}
-                  statusLabel="Aktif"
-                />
-                <LegalDocument
-                  icon={FileText}
-                  title="NPWP Yayasan / Badan Pengelola"
-                  detail={`Nomor: ${ssbProfileData.npwpYayasan.number}`}
-                  verified={ssbProfileData.npwpYayasan.verified}
-                  statusLabel="Valid"
-                />
+                {ssbProfileData.documents.slice(0, 3).map((document) => (
+                  <LegalDocument
+                    key={document.name}
+                    icon={FileCheck}
+                    title={document.name}
+                    detail={`Nomor: ${document.number}`}
+                    verified={document.status === "verified"}
+                    statusLabel="Terverifikasi"
+                  />
+                ))}
                 <div className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -245,20 +277,16 @@ function AcademyWorkspacePage() {
                       Komitmen perlindungan pemain dari kekerasan, pelecehan, dan penelantaran.
                     </p>
                     <p className="text-xs font-medium text-primary">
-                      {ssbProfileData.safeguardingPledge.signed
-                        ? `Ditandatangani ${ssbProfileData.safeguardingPledge.signedDate}`
-                        : "Belum ditandatangani"}
+                      {ssbProfileData.safeguardingPact ? "Pakta aktif dan terverifikasi" : "Belum ditandatangani"}
                     </p>
                   </div>
                   <Badge
-                    variant={ssbProfileData.safeguardingPledge.signed ? "secondary" : "outline"}
-                    className={
-                      ssbProfileData.safeguardingPledge.signed
-                        ? "shrink-0 border-success/20 bg-success/10 text-success"
-                        : "shrink-0 text-muted-foreground"
-                    }
+                    variant={ssbProfileData.safeguardingPact ? "secondary" : "outline"}
+                    className={ssbProfileData.safeguardingPact
+                      ? "shrink-0 border-success/20 bg-success/10 text-success"
+                      : "shrink-0 text-muted-foreground"}
                   >
-                    {ssbProfileData.safeguardingPledge.signed ? "Dipatuhi" : "Perlu Tindakan"}
+                    {ssbProfileData.safeguardingPact ? "Dipatuhi" : "Perlu Tindakan"}
                   </Badge>
                 </div>
               </div>
@@ -267,15 +295,15 @@ function AcademyWorkspacePage() {
             <Panel title="Indikator Akreditasi Bintang PSSI">
               <div className="mb-4 rounded-lg border bg-muted/30 p-4 text-center">
                 <div className="text-3xl font-black text-foreground">
-                  {ssbProfileData.accreditationScore}
+                  {ssbProfileData.score}
                   <span className="text-lg text-muted-foreground"> / 100</span>
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   Indeks Kepatuhan Standar SSB Indonesia
                 </div>
-                <Progress value={ssbProfileData.accreditationScore} className="mt-3 h-2" />
+                <Progress value={ssbProfileData.score} className="mt-3 h-2" />
                 <div className="mt-2 text-xs text-muted-foreground">
-                  Akreditasi berlaku hingga {ssbProfileData.validUntil}
+                  Akreditasi masa berlaku 31 Des 2027
                 </div>
               </div>
               <div className="space-y-3">
@@ -283,25 +311,20 @@ function AcademyWorkspacePage() {
                   Checklist Kelayakan Filanesia
                 </div>
                 <ul className="space-y-3">
-                  {ssbProfileData.checklist.map((item) => (
+                  {ssbProfileData.documents.map((document) => (
                     <li
-                      key={item.item}
+                      key={document.name}
                       className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
                     >
                       <div>
-                        <div className="text-sm font-semibold">{item.item}</div>
-                        <div className="text-xs text-muted-foreground">{item.standard}</div>
+                        <div className="text-sm font-semibold">{document.name}</div>
+                        <div className="text-xs text-muted-foreground">Berlaku sampai {document.validUntil}</div>
                       </div>
                       <Badge
-                        variant={item.achieved ? "secondary" : "outline"}
-                        className={cn(
-                          "shrink-0",
-                          item.achieved
-                            ? "border-success/20 bg-success/10 text-success"
-                            : "border-warning/30 bg-warning/15 text-gold-foreground",
-                        )}
+                        variant="secondary"
+                        className="shrink-0 border-success/20 bg-success/10 text-success"
                       >
-                        {item.achieved ? "Terpenuhi" : "Perlu Ditingkatkan"}
+                        Terverifikasi
                       </Badge>
                     </li>
                   ))}
@@ -332,7 +355,7 @@ function AcademyWorkspacePage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {ageGroups.map((group) => {
-              const capacity = Math.round((group.activeStudents / group.maxCapacity) * 100);
+              const capacity = Math.round((group.enrolled / group.capacity) * 100);
               return (
                 <Panel
                   key={group.id}
@@ -344,7 +367,7 @@ function AcademyWorkspacePage() {
                       <div className="mb-1.5 flex justify-between gap-3 text-xs">
                         <span className="text-muted-foreground">Kapasitas siswa</span>
                         <strong>
-                          {group.activeStudents} dari {group.maxCapacity} siswa · {capacity}%
+                          {group.enrolled} dari {group.capacity} siswa · {capacity}%
                         </strong>
                       </div>
                       <Progress value={capacity} className="h-2" />
@@ -363,7 +386,7 @@ function AcademyWorkspacePage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
                       <div className="flex items-center gap-1.5 text-muted-foreground">
                         <Calendar className="h-3.5 w-3.5" />
-                        {group.trainingDays}
+                        {group.schedule}
                       </div>
                       <Button
                         variant="ghost"
@@ -380,7 +403,59 @@ function AcademyWorkspacePage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="inventaris">
+        <TabsContent value="mutasi">
+          <Panel title="Log Histori & Pengajuan Mutasi Siswa">
+            <p className="mb-4 text-xs text-muted-foreground">
+              Setiap perpindahan pemain muda wajib menyertakan surat persetujuan wali dan persetujuan Asprov asal.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="border-b text-xs uppercase text-muted-foreground">
+                  <tr>
+                    <th className="pb-3 font-medium">Pemain & ID</th>
+                    <th className="pb-3 font-medium">Arah & Kelompok</th>
+                    <th className="pb-3 font-medium">Klub Terkait</th>
+                    <th className="pb-3 font-medium">Izin Wali</th>
+                    <th className="pb-3 text-right font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {transfers.map((transfer) => (
+                    <tr key={transfer.id}>
+                      <td className="py-3"><div className="font-semibold">{transfer.playerName}</div><div className="font-mono text-xs text-muted-foreground">{transfer.footballId}</div></td>
+                      <td className="py-3 text-xs">{transfer.type === "masuk" ? "Masuk" : "Keluar"} · {transfer.ageGroup}</td>
+                      <td className="py-3 text-xs font-medium">{transfer.otherClub}</td>
+                      <td className="py-3 text-xs text-success">{transfer.guardianConsent ? "Disetujui" : "Menunggu"}</td>
+                      <td className="py-3 text-right"><Badge variant="secondary">{transfer.status === "verified" ? "Terverifikasi" : transfer.status === "pending" ? "Menunggu" : "Perlu Perbaikan"}</Badge></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="inventaris" className="space-y-6">
+          <Panel title="Staf Pelatih & Tenaga Pendukung Akademi">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {ssbStaffData.map((staff) => (
+                <article key={staff.id} className="space-y-3 rounded-lg border bg-card p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div><h3 className="text-sm font-bold">{staff.name}</h3><div className="mt-0.5 text-xs font-medium text-primary">{staff.role}</div></div>
+                    <BadgeCheck className="h-4 w-4 shrink-0 text-success" />
+                  </div>
+                  <dl className="space-y-2 border-t pt-3 text-xs">
+                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Lisensi</dt><dd className="text-right font-semibold">{staff.license}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">KTA APSSI</dt><dd className="break-all text-right font-mono">{staff.ktaNumber}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Penugasan</dt><dd className="text-right font-medium">{staff.assignedKU}</dd></div>
+                  </dl>
+                  <Badge variant="secondary" className="border-success/20 bg-success/10 text-success">
+                    {staff.safeguardingCertified ? "Safeguarding Tersertifikasi" : "Safeguarding Perlu Dilengkapi"}
+                  </Badge>
+                </article>
+              ))}
+            </div>
+          </Panel>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative w-full sm:w-72">
@@ -438,7 +513,7 @@ function AcademyWorkspacePage() {
                         <Badge variant="secondary">{item.category}</Badge>
                       </td>
                       <td className="p-3.5 font-bold">
-                        {item.quantity} {item.unit}
+                        {item.qty} {item.unit}
                       </td>
                       <td className="p-3.5">
                         <Badge
@@ -455,7 +530,7 @@ function AcademyWorkspacePage() {
                         </Badge>
                       </td>
                       <td className="p-3.5 text-muted-foreground">{item.lastChecked}</td>
-                      <td className="p-3.5">{item.pic}</td>
+                      <td className="p-3.5">{item.location}</td>
                     </tr>
                   ))}
                   {filteredInventory.length === 0 && (
@@ -471,54 +546,43 @@ function AcademyWorkspacePage() {
           </Panel>
         </TabsContent>
 
-        <TabsContent value="staf">
-          <Panel title="Staf Pelatih & Tenaga Pendukung Akademi">
-            <p className="mb-4 text-xs text-muted-foreground">
-              Verifikasi lisensi kepelatihan, KTA APSSI, dan sertifikasi Perlindungan Anak.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {ssbStaffData.map((staff) => (
-                <article key={staff.id} className="space-y-3 rounded-lg border bg-card p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-bold">{staff.name}</h3>
-                      <div className="mt-0.5 text-xs font-medium text-primary">{staff.role}</div>
-                    </div>
-                    <BadgeCheck className="h-4 w-4 shrink-0 text-success" />
-                  </div>
-                  <dl className="space-y-2 border-t pt-3 text-xs">
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Lisensi</dt>
-                      <dd className="text-right font-semibold">{staff.license}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">KTA / Registrasi</dt>
-                      <dd className="break-all text-right font-mono">{staff.ktaApssi}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt className="text-muted-foreground">Telepon</dt>
-                      <dd className="font-medium">{staff.phone}</dd>
-                    </div>
-                  </dl>
-                  <Badge
-                    variant="secondary"
-                    className={cn(
-                      "border",
-                      staff.safeguardingCertified
-                        ? "border-success/20 bg-success/10 text-success"
-                        : "border-warning/30 bg-warning/15 text-gold-foreground",
-                    )}
-                  >
-                    {staff.safeguardingCertified
-                      ? "Tersertifikasi Perlindungan Anak"
-                      : "Sertifikasi Perlu Dilengkapi"}
-                  </Badge>
-                </article>
-              ))}
-            </div>
-          </Panel>
-        </TabsContent>
       </Tabs>
+
+      <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSpreadsheet className="h-5 w-5 text-accent" />
+              Penerbitan Berkas Mutasi Siswa
+            </DialogTitle>
+            <DialogDescription>Ajukan permohonan mutasi resmi ke sistem transfer A-PSSI.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateTransfer} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-xs font-semibold">
+                Jenis Mutasi
+                <Select value={newTransfer.type} onValueChange={(value) => setNewTransfer({ ...newTransfer, type: value as "masuk" | "keluar" })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="keluar">Mutasi Keluar</SelectItem><SelectItem value="masuk">Mutasi Masuk</SelectItem></SelectContent>
+                </Select>
+              </label>
+              <label className="grid gap-1.5 text-xs font-semibold">
+                Kelompok Usia
+                <Select value={newTransfer.ageGroup} onValueChange={(value) => setNewTransfer({ ...newTransfer, ageGroup: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{["KU-10", "KU-12", "KU-14", "KU-16"].map((ku) => <SelectItem key={ku} value={ku}>{ku}</SelectItem>)}</SelectContent>
+                </Select>
+              </label>
+            </div>
+            <label className="grid gap-1.5 text-xs font-semibold">Nama Lengkap Pemain<Input required value={newTransfer.playerName} onChange={(event) => setNewTransfer({ ...newTransfer, playerName: event.target.value })} placeholder="Contoh: Arkan Maulana" /></label>
+            <label className="grid gap-1.5 text-xs font-semibold">Football ID Pemain<Input value={newTransfer.footballId} onChange={(event) => setNewTransfer({ ...newTransfer, footballId: event.target.value })} placeholder="BID-3273-XXXX-2011" /></label>
+            <label className="grid gap-1.5 text-xs font-semibold">Klub / Akademi Terkait<Input required value={newTransfer.otherClub} onChange={(event) => setNewTransfer({ ...newTransfer, otherClub: event.target.value })} placeholder="Contoh: Persib Bandung EPA U-14" /></label>
+            <label className="grid gap-1.5 text-xs font-semibold">Kompensasi Pembinaan<Input value={newTransfer.compensation} onChange={(event) => setNewTransfer({ ...newTransfer, compensation: event.target.value })} /></label>
+            <label className="grid gap-1.5 text-xs font-semibold">Alasan Mutasi<textarea rows={2} value={newTransfer.reason} onChange={(event) => setNewTransfer({ ...newTransfer, reason: event.target.value })} className="rounded-md border bg-background px-3 py-2 text-xs" placeholder="Tuliskan alasan pemindahan pemain..." /></label>
+            <DialogFooter><Button type="button" variant="outline" onClick={() => setIsTransferModalOpen(false)}>Batal</Button><Button type="submit"><FileSpreadsheet />Terbitkan Permohonan Mutasi</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -627,12 +691,12 @@ function AcademyWorkspacePage() {
                   />
                 </label>
                 <label className="grid gap-1.5 text-sm font-medium">
-                  Penanggung Jawab
+                  Lokasi Penyimpanan
                   <Input
                     required
-                    value={newItemPic}
-                    onChange={(event) => setNewItemPic(event.target.value)}
-                    placeholder="Nama staf pengelola"
+                    value={newItemLocation}
+                    onChange={(event) => setNewItemLocation(event.target.value)}
+                    placeholder="Contoh: Gudang Lapangan Rak B"
                   />
                 </label>
               </div>

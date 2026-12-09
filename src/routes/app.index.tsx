@@ -99,7 +99,11 @@ function CoachHome() {
 function AcademyHome() {
   return (
     <>
-      <PageHeader title="SSB Garuda Muda" subtitle="Organisasi terverifikasi · Bandung" />
+      <PageHeader
+        title="SSB Garuda Muda"
+        subtitle="Organisasi terverifikasi · Bandung"
+        actions={<Link to="/app/academy" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pusat SSB & Legalitas</Link>}
+      />
       <div className="grid gap-4 sm:grid-cols-4"><Stat label="Pemain aktif" value="186" /><Stat label="Tim" value="9" /><Stat label="Pelatih" value="14" hint="12 ber-KTA APSSI" /><Stat label="Iuran terbayar" value="84%" hint="Desember" /></div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title="Permintaan afiliasi" action={<Link to="/app/review" className="text-sm font-semibold text-accent">Kelola</Link>}>
