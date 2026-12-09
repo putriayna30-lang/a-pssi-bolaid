@@ -17,6 +17,7 @@ import { Route as KompetisiRouteImport } from './routes/kompetisi'
 import { Route as MasukRouteImport } from './routes/masuk'
 import { Route as VerifikasiRouteImport } from './routes/verifikasi'
 import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as AppAcademyRouteImport } from './routes/app.academy'
 import { Route as AppAdminRouteImport } from './routes/app.admin'
 import { Route as AppClubRouteImport } from './routes/app.club'
 import { Route as AppCompetitionRouteImport } from './routes/app.competition'
@@ -70,6 +71,11 @@ const VerifikasiRoute = VerifikasiRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAcademyRoute = AppAcademyRouteImport.update({
+  id: '/academy',
+  path: '/academy',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAdminRoute = AppAdminRouteImport.update({
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/kompetisi': typeof KompetisiRoute
   '/masuk': typeof MasukRoute
   '/verifikasi': typeof VerifikasiRoute
+  '/app/academy': typeof AppAcademyRoute
   '/app/admin': typeof AppAdminRoute
   '/app/club': typeof AppClubRoute
   '/app/competition': typeof AppCompetitionRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/kompetisi': typeof KompetisiRoute
   '/masuk': typeof MasukRoute
   '/verifikasi': typeof VerifikasiRoute
+  '/app/academy': typeof AppAcademyRoute
   '/app/admin': typeof AppAdminRoute
   '/app/club': typeof AppClubRoute
   '/app/competition': typeof AppCompetitionRoute
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/kompetisi': typeof KompetisiRoute
   '/masuk': typeof MasukRoute
   '/verifikasi': typeof VerifikasiRoute
+  '/app/academy': typeof AppAcademyRoute
   '/app/admin': typeof AppAdminRoute
   '/app/club': typeof AppClubRoute
   '/app/competition': typeof AppCompetitionRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/kompetisi'
     | '/masuk'
     | '/verifikasi'
+    | '/app/academy'
     | '/app/admin'
     | '/app/club'
     | '/app/competition'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/kompetisi'
     | '/masuk'
     | '/verifikasi'
+    | '/app/academy'
     | '/app/admin'
     | '/app/club'
     | '/app/competition'
@@ -272,6 +283,7 @@ export interface FileRouteTypes {
     | '/kompetisi'
     | '/masuk'
     | '/verifikasi'
+    | '/app/academy'
     | '/app/admin'
     | '/app/club'
     | '/app/competition'
@@ -355,6 +367,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/app/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/academy': {
+      id: '/app/academy'
+      path: '/academy'
+      fullPath: '/app/academy'
+      preLoaderRoute: typeof AppAcademyRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/admin': {
@@ -459,6 +478,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAcademyRoute: typeof AppAcademyRoute
   AppAdminRoute: typeof AppAdminRoute
   AppClubRoute: typeof AppClubRoute
   AppCompetitionRoute: typeof AppCompetitionRoute
@@ -477,6 +497,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAcademyRoute: AppAcademyRoute,
   AppAdminRoute: AppAdminRoute,
   AppClubRoute: AppClubRoute,
   AppCompetitionRoute: AppCompetitionRoute,

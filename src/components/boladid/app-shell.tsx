@@ -1,13 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Bell, BookOpen, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
+import { Bell, BookOpen, Building2, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
 import { useRole } from "./role-context";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club"; label: string; icon: LucideIcon };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club" | "/app/academy"; label: string; icon: LucideIcon };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
@@ -37,6 +37,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/finance", label: "KTA & Keuangan", icon: CreditCard },
   ],
   academy: [
+    { to: "/app/academy", label: "Pusat SSB & Legalitas", icon: Building2 },
     { to: "/app", label: "Dasbor", icon: Home },
     { to: "/app/team", label: "Pemain & Tim", icon: Users },
     { to: "/app/review", label: "Permintaan", icon: ClipboardCheck },
