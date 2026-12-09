@@ -330,3 +330,163 @@ export const initialInvoices: Invoice[] = [
     items: [{ description: "Iuran Pelatihan Rutin Bulan November", qty: 1, price: 350000 }],
   },
 ];
+
+export type EPACategory = "U-16" | "U-18" | "U-20";
+
+export interface ClubPlayer {
+  id: string;
+  footballId: string;
+  name: string;
+  age: number;
+  category: EPACategory;
+  position: "GK" | "DF" | "MF" | "FW";
+  number: number;
+  originSsb: string;
+  contractType: "Beasiswa Penuh" | "Kontrak Semi-Pro" | "Magang EPA";
+  minutesPlayed: number;
+  matchesPlayed: number;
+  isHomegrown: boolean;
+  status: "active" | "injured" | "called_national_team";
+}
+
+export interface ClubTransferRecord {
+  id: string;
+  footballId: string;
+  playerName: string;
+  category: EPACategory;
+  fromSsb: string;
+  toClub: string;
+  requestDate: string;
+  trainingCompensation: number;
+  status: "pending_apssi" | "approved" | "rejected";
+  suratKeluarNo: string;
+}
+
+export const clubProfile = {
+  name: "Persib Bandung Pro Academy",
+  nickname: "Maung Ngora",
+  asprov: "PSSI Jawa Barat",
+  licenseGrade: "PSSI Pro Club Licensing 2026 - Grade A",
+  homeGround: "Stadion Sidolig / Gelora Bandung Lautan Api",
+  headOfAcademy: "Coach Budiman Yunus (Lisensi A AFC)",
+  totalPlayers: 68,
+  activeTransfers: 3,
+  homegrownRatio: "74%",
+};
+
+export const epaSquad: ClubPlayer[] = [
+  {
+    id: "CP-01",
+    footballId: "BID-3273-0815-2011",
+    name: "Rizky Pratama",
+    age: 15,
+    category: "U-16",
+    position: "FW",
+    number: 10,
+    originSsb: "SSB Garuda Muda Bandung",
+    contractType: "Beasiswa Penuh",
+    minutesPlayed: 720,
+    matchesPlayed: 9,
+    isHomegrown: true,
+    status: "active",
+  },
+  {
+    id: "CP-02",
+    footballId: "BID-3273-0102-2010",
+    name: "Ahmad Fajar Subagja",
+    age: 16,
+    category: "U-16",
+    position: "MF",
+    number: 8,
+    originSsb: "SSB UNI Bandung",
+    contractType: "Beasiswa Penuh",
+    minutesPlayed: 640,
+    matchesPlayed: 8,
+    isHomegrown: true,
+    status: "active",
+  },
+  {
+    id: "CP-03",
+    footballId: "BID-3171-0512-2009",
+    name: "Bagas Satria",
+    age: 17,
+    category: "U-18",
+    position: "DF",
+    number: 4,
+    originSsb: "SSB Asiop Jakarta",
+    contractType: "Kontrak Semi-Pro",
+    minutesPlayed: 990,
+    matchesPlayed: 11,
+    isHomegrown: false,
+    status: "called_national_team",
+  },
+  {
+    id: "CP-04",
+    footballId: "BID-3204-1120-2008",
+    name: "Dandi Maulana",
+    age: 18,
+    category: "U-18",
+    position: "GK",
+    number: 1,
+    originSsb: "SSB Saint Prima",
+    contractType: "Kontrak Semi-Pro",
+    minutesPlayed: 810,
+    matchesPlayed: 9,
+    isHomegrown: true,
+    status: "active",
+  },
+  {
+    id: "CP-05",
+    footballId: "BID-3273-0304-2006",
+    name: "Rafi Ramadhan",
+    age: 20,
+    category: "U-20",
+    position: "MF",
+    number: 6,
+    originSsb: "Diklat Persib",
+    contractType: "Kontrak Semi-Pro",
+    minutesPlayed: 1120,
+    matchesPlayed: 13,
+    isHomegrown: true,
+    status: "active",
+  },
+];
+
+export const initialClubTransfers: ClubTransferRecord[] = [
+  {
+    id: "TRF-2026-001",
+    footballId: "BID-3273-0815-2011",
+    playerName: "Rizky Pratama",
+    category: "U-16",
+    fromSsb: "SSB Garuda Muda Bandung",
+    toClub: "Persib Bandung Pro Academy",
+    requestDate: "28 Nov 2026",
+    trainingCompensation: 15000000,
+    status: "approved",
+    suratKeluarNo: "SK/SSB-GM/XI/2026/044",
+  },
+  {
+    id: "TRF-2026-002",
+    footballId: "BID-3204-0911-2010",
+    playerName: "Farhan Hakim",
+    category: "U-16",
+    fromSsb: "SSB Saswco Bandung",
+    toClub: "Persib Bandung Pro Academy",
+    requestDate: "4 Des 2026",
+    trainingCompensation: 12500000,
+    status: "pending_apssi",
+    suratKeluarNo: "SK/SAS/XII/2026/012",
+  },
+  {
+    id: "TRF-2026-003",
+    footballId: "BID-3374-0402-2008",
+    playerName: "Gilang Ramadhan",
+    category: "U-18",
+    fromSsb: "SSB Terang Bangsa Semarang",
+    toClub: "Persib Bandung Pro Academy",
+    requestDate: "1 Des 2026",
+    trainingCompensation: 22000000,
+    status: "pending_apssi",
+    suratKeluarNo: "SK/TB-SMG/XII/2026/089",
+  },
+];

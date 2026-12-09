@@ -7,7 +7,7 @@ import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
 import { useRole } from "./role-context";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance"; label: string; icon: LucideIcon };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club"; label: string; icon: LucideIcon };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
@@ -76,10 +76,11 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
   ],
   club: [
+    { to: "/app/club", label: "Pusat Klub & EPA", icon: Trophy },
     { to: "/app", label: "Dasbor Klub", icon: Home },
-    { to: "/app/team", label: "Skuad & Tim", icon: Users },
+    { to: "/app/team", label: "Skuad & Latihan", icon: Users },
     { to: "/app/football-id", label: "Registrasi Pemain", icon: IdCard },
-    { to: "/app/discover", label: "Kompetisi", icon: Trophy },
+    { to: "/app/finance", label: "Keuangan & Transfer", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
   ],
   admin: [
