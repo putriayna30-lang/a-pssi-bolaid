@@ -230,3 +230,103 @@ export const ktaRecords: Record<string, { name: string; number: string; license:
   "KTA-APSSI-32-004812": { name: "Dimas Saputra", number: "KTA-APSSI-32-004812", license: "Lisensi C AFC", region: "Jawa Barat", validUntil: "31 Des 2027", status: "verified" },
   "KTA-APSSI-31-001207": { name: "Siti Rahmawati", number: "KTA-APSSI-31-001207", license: "Lisensi B AFC", region: "DKI Jakarta", validUntil: "30 Nov 2026", status: "expired" },
 };
+
+export type InvoiceCategory = "iuran" | "kta" | "lisensi" | "kompetisi";
+export type InvoiceStatus = "pending" | "paid" | "overdue";
+
+export interface InvoiceItem {
+  description: string;
+  qty: number;
+  price: number;
+}
+
+export interface Invoice {
+  id: string;
+  title: string;
+  category: InvoiceCategory;
+  amount: number;
+  dueDate: string;
+  status: InvoiceStatus;
+  recipient: string;
+  biller: string;
+  paidAt?: string;
+  paymentMethod?: string;
+  receiptNo?: string;
+  items: InvoiceItem[];
+}
+
+export const initialInvoices: Invoice[] = [
+  {
+    id: "INV-2026-12-0081",
+    title: "Iuran Pembinaan Siswa Desember 2026",
+    category: "iuran",
+    amount: 350000,
+    dueDate: "15 Des 2026",
+    status: "pending",
+    recipient: "Rizky Pratama (KU-15)",
+    biller: "SSB Garuda Muda Bandung",
+    items: [
+      { description: "Iuran Pelatihan Rutin (12 Sesi)", qty: 1, price: 300000 },
+      { description: "Iuran Pemeliharaan Lapangan & Fasilitas", qty: 1, price: 50000 },
+    ],
+  },
+  {
+    id: "INV-2026-KTA-1102",
+    title: "Iuran Perpanjangan KTA & Asuransi Pelatih APSSI 2027",
+    category: "kta",
+    amount: 250000,
+    dueDate: "31 Des 2026",
+    status: "pending",
+    recipient: "Coach Dimas Saputra (Lisensi C AFC)",
+    biller: "Pengurus Pusat APSSI",
+    items: [
+      { description: "Iuran Tahunan Anggota APSSI Periode 2027", qty: 1, price: 150000 },
+      { description: "Premi Asuransi Kecelakaan Pelatih Lapangan", qty: 1, price: 100000 },
+    ],
+  },
+  {
+    id: "INV-2026-EDU-0914",
+    title: "Biaya Registrasi Workshop CPD Filanesia 2026",
+    category: "lisensi",
+    amount: 750000,
+    dueDate: "18 Des 2026",
+    status: "pending",
+    recipient: "Coach Dimas Saputra",
+    biller: "APSSI Training Center",
+    items: [
+      { description: "Akses Materi & Kurikulum Taktik Filanesia", qty: 1, price: 500000 },
+      { description: "Sertifikat Digital 8 Jam CPD", qty: 1, price: 250000 },
+    ],
+  },
+  {
+    id: "INV-2026-CMP-0318",
+    title: "Registrasi Tim Liga Grassroots Jabar U-15",
+    category: "kompetisi",
+    amount: 2500000,
+    dueDate: "1 Des 2026",
+    status: "paid",
+    paidAt: "1 Des 2026 · 14:22 WIB",
+    paymentMethod: "Mandiri Virtual Account",
+    receiptNo: "REC-2026-1201-9921",
+    recipient: "SSB Garuda Muda",
+    biller: "Panitia Pelaksana Liga Jabar",
+    items: [
+      { description: "Biaya Pendaftaran 1 Tim (22 Pemain)", qty: 1, price: 2000000 },
+      { description: "Deposit Kartu Disiplin & Fairplay", qty: 1, price: 500000 },
+    ],
+  },
+  {
+    id: "INV-2026-11-0042",
+    title: "Iuran Pembinaan Siswa November 2026",
+    category: "iuran",
+    amount: 350000,
+    dueDate: "15 Nov 2026",
+    status: "paid",
+    paidAt: "10 Nov 2026 · 09:15 WIB",
+    paymentMethod: "QRIS GPN",
+    receiptNo: "REC-2026-1110-3341",
+    recipient: "Rizky Pratama (KU-15)",
+    biller: "SSB Garuda Muda Bandung",
+    items: [{ description: "Iuran Pelatihan Rutin Bulan November", qty: 1, price: 350000 }],
+  },
+];

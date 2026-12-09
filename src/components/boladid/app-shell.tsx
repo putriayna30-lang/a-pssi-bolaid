@@ -1,12 +1,13 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Bell, BookOpen, Calendar, Check, ChevronsUpDown, Compass, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Bell, BookOpen, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
 import { useRole } from "./role-context";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin"; label: string; icon: any };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance"; label: string; icon: LucideIcon };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
@@ -16,6 +17,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/passport", label: "Paspor Pemain", icon: ShieldCheck },
     { to: "/app/discover", label: "Jelajah", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
+    { to: "/app/finance", label: "Tagihan Saya", icon: CreditCard },
   ],
   parent: [
     { to: "/app", label: "Beranda", icon: Home },
@@ -23,6 +25,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/inbox", label: "Persetujuan", icon: ShieldCheck },
     { to: "/app/discover", label: "Jelajah", icon: Compass },
     { to: "/app/football-id", label: "Football ID", icon: IdCard },
+    { to: "/app/finance", label: "Iuran & Tagihan", icon: CreditCard },
   ],
   coach: [
     { to: "/app", label: "Dasbor", icon: Home },
@@ -31,6 +34,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/education", label: "Edukasi & Lisensi", icon: BookOpen },
     { to: "/app/discover", label: "Jelajah", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
+    { to: "/app/finance", label: "KTA & Keuangan", icon: CreditCard },
   ],
   academy: [
     { to: "/app", label: "Dasbor", icon: Home },
@@ -38,6 +42,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/review", label: "Permintaan", icon: ClipboardCheck },
     { to: "/app/discover", label: "Kompetisi", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
+    { to: "/app/finance", label: "Keuangan & Iuran", icon: CreditCard },
   ],
   apssi: [
     { to: "/app", label: "Dasbor", icon: Home },
@@ -62,6 +67,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/review", label: "Screening Tim", icon: ClipboardCheck },
     { to: "/app", label: "Dasbor", icon: Home },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
+    { to: "/app/finance", label: "Biaya Pendaftaran", icon: CreditCard },
   ],
   scout: [
     { to: "/app/scout", label: "Talent Radar", icon: Compass },
@@ -81,6 +87,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/review", label: "Audit Berkas", icon: ClipboardCheck },
     { to: "/app", label: "Sistem Metrik", icon: Home },
     { to: "/app/inbox", label: "Log Sistem", icon: Inbox },
+    { to: "/app/finance", label: "Audit Transaksi", icon: CreditCard },
   ],
 };
 

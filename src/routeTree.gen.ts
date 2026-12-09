@@ -21,6 +21,7 @@ import { Route as AppAdminRouteImport } from './routes/app.admin'
 import { Route as AppCompetitionRouteImport } from './routes/app.competition'
 import { Route as AppDiscoverRouteImport } from './routes/app.discover'
 import { Route as AppEducationRouteImport } from './routes/app.education'
+import { Route as AppFinanceRouteImport } from './routes/app.finance'
 import { Route as AppFootballIdRouteImport } from './routes/app.football-id'
 import { Route as AppInboxRouteImport } from './routes/app.inbox'
 import { Route as AppJourneyRouteImport } from './routes/app.journey'
@@ -90,6 +91,11 @@ const AppEducationRoute = AppEducationRouteImport.update({
   path: '/education',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFinanceRoute = AppFinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFootballIdRoute = AppFootballIdRouteImport.update({
   id: '/football-id',
   path: '/football-id',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/app/competition': typeof AppCompetitionRoute
   '/app/discover': typeof AppDiscoverRoute
   '/app/education': typeof AppEducationRoute
+  '/app/finance': typeof AppFinanceRoute
   '/app/football-id': typeof AppFootballIdRoute
   '/app/inbox': typeof AppInboxRoute
   '/app/journey': typeof AppJourneyRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/app/competition': typeof AppCompetitionRoute
   '/app/discover': typeof AppDiscoverRoute
   '/app/education': typeof AppEducationRoute
+  '/app/finance': typeof AppFinanceRoute
   '/app/football-id': typeof AppFootballIdRoute
   '/app/inbox': typeof AppInboxRoute
   '/app/journey': typeof AppJourneyRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/app/competition': typeof AppCompetitionRoute
   '/app/discover': typeof AppDiscoverRoute
   '/app/education': typeof AppEducationRoute
+  '/app/finance': typeof AppFinanceRoute
   '/app/football-id': typeof AppFootballIdRoute
   '/app/inbox': typeof AppInboxRoute
   '/app/journey': typeof AppJourneyRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/app/competition'
     | '/app/discover'
     | '/app/education'
+    | '/app/finance'
     | '/app/football-id'
     | '/app/inbox'
     | '/app/journey'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/app/competition'
     | '/app/discover'
     | '/app/education'
+    | '/app/finance'
     | '/app/football-id'
     | '/app/inbox'
     | '/app/journey'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/app/competition'
     | '/app/discover'
     | '/app/education'
+    | '/app/finance'
     | '/app/football-id'
     | '/app/inbox'
     | '/app/journey'
@@ -361,6 +373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEducationRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/finance': {
+      id: '/app/finance'
+      path: '/finance'
+      fullPath: '/app/finance'
+      preLoaderRoute: typeof AppFinanceRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/football-id': {
       id: '/app/football-id'
       path: '/football-id'
@@ -425,6 +444,7 @@ interface AppRouteChildren {
   AppCompetitionRoute: typeof AppCompetitionRoute
   AppDiscoverRoute: typeof AppDiscoverRoute
   AppEducationRoute: typeof AppEducationRoute
+  AppFinanceRoute: typeof AppFinanceRoute
   AppFootballIdRoute: typeof AppFootballIdRoute
   AppInboxRoute: typeof AppInboxRoute
   AppJourneyRoute: typeof AppJourneyRoute
@@ -441,6 +461,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCompetitionRoute: AppCompetitionRoute,
   AppDiscoverRoute: AppDiscoverRoute,
   AppEducationRoute: AppEducationRoute,
+  AppFinanceRoute: AppFinanceRoute,
   AppFootballIdRoute: AppFootballIdRoute,
   AppInboxRoute: AppInboxRoute,
   AppJourneyRoute: AppJourneyRoute,
