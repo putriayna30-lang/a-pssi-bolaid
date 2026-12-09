@@ -47,12 +47,14 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   apssi: [
     { to: "/app", label: "Dasbor", icon: Home },
+    { to: "/app/education", label: "Direktori & Regulasi", icon: BookOpen },
     { to: "/app/review", label: "Review Anggota", icon: ClipboardCheck },
     { to: "/app/football-id", label: "Registry KTA", icon: IdCard },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
   ],
   pssi: [
     { to: "/app", label: "Dasbor", icon: Home },
+    { to: "/app/education", label: "Direktori & Regulasi", icon: BookOpen },
     { to: "/app/review", label: "Verifikasi Organisasi", icon: ClipboardCheck },
     { to: "/app/discover", label: "Kompetisi", icon: Compass },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
