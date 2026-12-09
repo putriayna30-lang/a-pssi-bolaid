@@ -10,33 +10,197 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AkademiRouteImport } from './routes/akademi'
+import { Route as AppRouteImport } from './routes/app'
+import { Route as DaftarRouteImport } from './routes/daftar'
+import { Route as KompetisiRouteImport } from './routes/kompetisi'
+import { Route as MasukRouteImport } from './routes/masuk'
+import { Route as VerifikasiRouteImport } from './routes/verifikasi'
+import { Route as AppIndexRouteImport } from './routes/app.index'
+import { Route as AppDiscoverRouteImport } from './routes/app.discover'
+import { Route as AppFootballIdRouteImport } from './routes/app.football-id'
+import { Route as AppInboxRouteImport } from './routes/app.inbox'
+import { Route as AppJourneyRouteImport } from './routes/app.journey'
+import { Route as AppReviewRouteImport } from './routes/app.review'
+import { Route as AppTeamRouteImport } from './routes/app.team'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AkademiRoute = AkademiRouteImport.update({
+  id: '/akademi',
+  path: '/akademi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DaftarRoute = DaftarRouteImport.update({
+  id: '/daftar',
+  path: '/daftar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KompetisiRoute = KompetisiRouteImport.update({
+  id: '/kompetisi',
+  path: '/kompetisi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MasukRoute = MasukRouteImport.update({
+  id: '/masuk',
+  path: '/masuk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifikasiRoute = VerifikasiRouteImport.update({
+  id: '/verifikasi',
+  path: '/verifikasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDiscoverRoute = AppDiscoverRouteImport.update({
+  id: '/discover',
+  path: '/discover',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFootballIdRoute = AppFootballIdRouteImport.update({
+  id: '/football-id',
+  path: '/football-id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppJourneyRoute = AppJourneyRouteImport.update({
+  id: '/journey',
+  path: '/journey',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReviewRoute = AppReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTeamRoute = AppTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/akademi': typeof AkademiRoute
+  '/app': typeof AppRouteWithChildren
+  '/daftar': typeof DaftarRoute
+  '/kompetisi': typeof KompetisiRoute
+  '/masuk': typeof MasukRoute
+  '/verifikasi': typeof VerifikasiRoute
+  '/app/discover': typeof AppDiscoverRoute
+  '/app/football-id': typeof AppFootballIdRoute
+  '/app/inbox': typeof AppInboxRoute
+  '/app/journey': typeof AppJourneyRoute
+  '/app/review': typeof AppReviewRoute
+  '/app/team': typeof AppTeamRoute
+  '/app/': typeof AppIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/akademi': typeof AkademiRoute
+  '/daftar': typeof DaftarRoute
+  '/kompetisi': typeof KompetisiRoute
+  '/masuk': typeof MasukRoute
+  '/verifikasi': typeof VerifikasiRoute
+  '/app/discover': typeof AppDiscoverRoute
+  '/app/football-id': typeof AppFootballIdRoute
+  '/app/inbox': typeof AppInboxRoute
+  '/app/journey': typeof AppJourneyRoute
+  '/app/review': typeof AppReviewRoute
+  '/app/team': typeof AppTeamRoute
+  '/app': typeof AppIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/akademi': typeof AkademiRoute
+  '/app': typeof AppRouteWithChildren
+  '/daftar': typeof DaftarRoute
+  '/kompetisi': typeof KompetisiRoute
+  '/masuk': typeof MasukRoute
+  '/verifikasi': typeof VerifikasiRoute
+  '/app/discover': typeof AppDiscoverRoute
+  '/app/football-id': typeof AppFootballIdRoute
+  '/app/inbox': typeof AppInboxRoute
+  '/app/journey': typeof AppJourneyRoute
+  '/app/review': typeof AppReviewRoute
+  '/app/team': typeof AppTeamRoute
+  '/app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/akademi'
+    | '/app'
+    | '/daftar'
+    | '/kompetisi'
+    | '/masuk'
+    | '/verifikasi'
+    | '/app/discover'
+    | '/app/football-id'
+    | '/app/inbox'
+    | '/app/journey'
+    | '/app/review'
+    | '/app/team'
+    | '/app/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/akademi'
+    | '/daftar'
+    | '/kompetisi'
+    | '/masuk'
+    | '/verifikasi'
+    | '/app/discover'
+    | '/app/football-id'
+    | '/app/inbox'
+    | '/app/journey'
+    | '/app/review'
+    | '/app/team'
+    | '/app'
+  id:
+    | '__root__'
+    | '/'
+    | '/akademi'
+    | '/app'
+    | '/daftar'
+    | '/kompetisi'
+    | '/masuk'
+    | '/verifikasi'
+    | '/app/discover'
+    | '/app/football-id'
+    | '/app/inbox'
+    | '/app/journey'
+    | '/app/review'
+    | '/app/team'
+    | '/app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AkademiRoute: typeof AkademiRoute
+  AppRoute: typeof AppRouteWithChildren
+  DaftarRoute: typeof DaftarRoute
+  KompetisiRoute: typeof KompetisiRoute
+  MasukRoute: typeof MasukRoute
+  VerifikasiRoute: typeof VerifikasiRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +212,130 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/akademi': {
+      id: '/akademi'
+      path: '/akademi'
+      fullPath: '/akademi'
+      preLoaderRoute: typeof AkademiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/daftar': {
+      id: '/daftar'
+      path: '/daftar'
+      fullPath: '/daftar'
+      preLoaderRoute: typeof DaftarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kompetisi': {
+      id: '/kompetisi'
+      path: '/kompetisi'
+      fullPath: '/kompetisi'
+      preLoaderRoute: typeof KompetisiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/masuk': {
+      id: '/masuk'
+      path: '/masuk'
+      fullPath: '/masuk'
+      preLoaderRoute: typeof MasukRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verifikasi': {
+      id: '/verifikasi'
+      path: '/verifikasi'
+      fullPath: '/verifikasi'
+      preLoaderRoute: typeof VerifikasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/': {
+      id: '/app/'
+      path: '/'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/discover': {
+      id: '/app/discover'
+      path: '/discover'
+      fullPath: '/app/discover'
+      preLoaderRoute: typeof AppDiscoverRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/football-id': {
+      id: '/app/football-id'
+      path: '/football-id'
+      fullPath: '/app/football-id'
+      preLoaderRoute: typeof AppFootballIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/inbox': {
+      id: '/app/inbox'
+      path: '/inbox'
+      fullPath: '/app/inbox'
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/journey': {
+      id: '/app/journey'
+      path: '/journey'
+      fullPath: '/app/journey'
+      preLoaderRoute: typeof AppJourneyRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/review': {
+      id: '/app/review'
+      path: '/review'
+      fullPath: '/app/review'
+      preLoaderRoute: typeof AppReviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/team': {
+      id: '/app/team'
+      path: '/team'
+      fullPath: '/app/team'
+      preLoaderRoute: typeof AppTeamRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppDiscoverRoute: typeof AppDiscoverRoute
+  AppFootballIdRoute: typeof AppFootballIdRoute
+  AppInboxRoute: typeof AppInboxRoute
+  AppJourneyRoute: typeof AppJourneyRoute
+  AppReviewRoute: typeof AppReviewRoute
+  AppTeamRoute: typeof AppTeamRoute
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppDiscoverRoute: AppDiscoverRoute,
+  AppFootballIdRoute: AppFootballIdRoute,
+  AppInboxRoute: AppInboxRoute,
+  AppJourneyRoute: AppJourneyRoute,
+  AppReviewRoute: AppReviewRoute,
+  AppTeamRoute: AppTeamRoute,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AkademiRoute: AkademiRoute,
+  AppRoute: AppRouteWithChildren,
+  DaftarRoute: DaftarRoute,
+  KompetisiRoute: KompetisiRoute,
+  MasukRoute: MasukRoute,
+  VerifikasiRoute: VerifikasiRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

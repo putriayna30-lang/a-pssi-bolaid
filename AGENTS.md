@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## A-PSSI BoladID prototype
+- UI-only prototype: all data is mock in src/lib/boladid-data.ts; no backend yet. Why: brief was UI/UX only.
+- Active role lives in RoleProvider (src/components/boladid/role-context.tsx); /app/* pages branch on it, nav per role in app-shell.tsx. Why: one identity, many workspaces.
+- Public pages wrap PublicShell; workspace pages live under /app layout (AppShell).
