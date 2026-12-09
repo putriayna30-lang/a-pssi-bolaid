@@ -598,3 +598,142 @@ export const ssbInventoryData: SSBInventoryItem[] = [
   { id: "inv-6", name: "Defibrilator Eksternal Otomatis (AED)", category: "Medis & Keselamatan", qty: 1, unit: "Unit", condition: "Baik", location: "Ruang Medis Lapangan", lastChecked: "09 Des 2026" },
   { id: "inv-7", name: "Tas P3K Kit Lapangan & Cold Spray", category: "Medis & Keselamatan", qty: 3, unit: "Tas", condition: "Baik", location: "Bench Medis", lastChecked: "09 Des 2026" },
 ];
+
+export type FilanesiaPillar = "Teknik" | "Taktik" | "Fisik" | "Mental" | "Sosial";
+
+export interface FilanesiaAssessment {
+  pillar: FilanesiaPillar;
+  score: number;
+  benchmark: number;
+  subParams: { name: string; score: number; note: string }[];
+}
+
+export interface PlayerMatchLog {
+  id: string;
+  date: string;
+  competition: string;
+  matchDay: string;
+  opponent: string;
+  result: "win" | "draw" | "loss";
+  scoreText: string;
+  role: "Starter" | "Pengganti";
+  minutesPlayed: number;
+  goals: number;
+  assists: number;
+  yellowCards: number;
+  redCards: number;
+  rating: number;
+  refereeBAP: string;
+  stadium: string;
+  veoVideoUrl?: string;
+  events: { minute: number; type: "goal" | "assist" | "yellow_card" | "sub"; player: string; desc: string }[];
+  lineup: { number: number; name: string; pos: string; isUser?: boolean }[];
+}
+
+export interface PlayerGoalItem {
+  id: string;
+  title: string;
+  pillar: FilanesiaPillar;
+  targetDate: string;
+  status: "active" | "completed";
+  progressPercent: number;
+  coachFeedback?: string;
+}
+
+export interface PlayerTrophyItem {
+  id: string;
+  title: string;
+  competition: string;
+  year: string;
+  category: "Gelar Tim" | "Penghargaan Individu";
+  organizer: string;
+  certificateNo: string;
+  isOfficial: boolean;
+}
+
+export interface CoachEvaluationNote {
+  id: string;
+  date: string;
+  coachName: string;
+  license: string;
+  topic: string;
+  notes: string;
+  homeworkDrill: string;
+}
+
+export const playerFilanesiaRadarData: FilanesiaAssessment[] = [
+  { pillar: "Teknik", score: 82, benchmark: 74, subParams: [
+    { name: "First Touch & Kontrol Bola", score: 85, note: "Penerimaan bola terarah sangat baik di bawah tekanan." },
+    { name: "Akurasi Umpan Pendek & Sedang", score: 84, note: "Akurasi 88% pada sepertiga akhir lapangan." },
+    { name: "Dribbling & Ball Protection", score: 78, note: "Mampu melindungi bola dengan postur tubuh seimbang." },
+    { name: "Penyelesaian Akhir (Finishing)", score: 81, note: "Penempatan bola akurat menggunakan kedua kaki." },
+  ] },
+  { pillar: "Taktik", score: 75, benchmark: 70, subParams: [
+    { name: "Scanning Lapangan (Vision)", score: 78, note: "Mulai rutin memeriksa bahu sebelum menerima umpan." },
+    { name: "Penempatan Posisi (Positioning)", score: 76, note: "Mengisi celah half-space secara tepat waktu." },
+    { name: "Transisi Menyerang ke Bertahan", score: 71, note: "Perlu meningkatkan kecepatan pressing balik saat kehilangan bola." },
+  ] },
+  { pillar: "Fisik", score: 70, benchmark: 72, subParams: [
+    { name: "Sprint 30 Meter", score: 76, note: "Catatan waktu 4.38 detik (kategori baik)." },
+    { name: "Kelincahan (Agility T-Test)", score: 74, note: "Perubahan arah cepat dan stabil." },
+    { name: "Daya Tahan Aerobik (Beep Test)", score: 65, note: "Level 11.2, tingkatkan kapasitas VO₂ Max ke level 12." },
+    { name: "Kekuatan Inti & Keseimbangan", score: 68, note: "Stabil saat kontak fisik satu lawan satu." },
+  ] },
+  { pillar: "Mental", score: 84, benchmark: 73, subParams: [
+    { name: "Ketahanan di Bawah Tekanan", score: 85, note: "Tetap tenang saat tim tertinggal skor." },
+    { name: "Fokus & Konsentrasi Laga", score: 83, note: "Disiplin menjaga instruksi formasi selama 70 menit." },
+    { name: "Fighting Spirit & Agresivitas Positif", score: 84, note: "Semangat juang tinggi tanpa memicu pelanggaran kotor." },
+  ] },
+  { pillar: "Sosial", score: 88, benchmark: 75, subParams: [
+    { name: "Komunikasi Antar Lini", score: 86, note: "Vokal mengarahkan rekan pemain sayap." },
+    { name: "Respek terhadap Wasit & Lawan", score: 92, note: "Zero kartu akibat protes; teladan fairplay di tim." },
+    { name: "Kedisiplinan & Ketepatan Waktu", score: 87, note: "Tingkat kehadiran latihan 96% selalu tepat waktu." },
+  ] },
+];
+
+export const playerQuarterlyTrends = [
+  { quarter: "Kuartal 1 (Mei 2026)", overallScore: 68.5, coach: "Coach Dimas Saputra", status: "Kenaikan Fase KU-14 ke U-15" },
+  { quarter: "Kuartal 2 (Agu 2026)", overallScore: 72.0, coach: "Coach Dimas Saputra", status: "Pemain Inti Tim U-15" },
+  { quarter: "Kuartal 3 (Nov 2026)", overallScore: 76.2, coach: "Coach Dimas Saputra", status: "Performa Unggulan Liga Jabar" },
+];
+
+export const playerCoachNotesList: CoachEvaluationNote[] = [
+  { id: "NOTE-001", date: "28 November 2026", coachName: "Coach Dimas Saputra", license: "Lisensi B AFC", topic: "Evaluasi Pasca Laga vs Persib Junior U-15", notes: "Visi bermain Rizky sangat matang. Dua assist tercipta dari kejelian scanning ruang antar bek. Catatan perbaikan: saat transisi bertahan, jangan terpaku melihat bola, segera tutup jalur umpan nomor 8 lawan.", homeworkDrill: "Latihan scanning 2 kali sebelum menerima bola pantul di tembok (3 set x 50 sentuhan/hari)." },
+  { id: "NOTE-002", date: "14 Oktober 2026", coachName: "Coach Hendro Kartiko", license: "Pelatih Fisik Lisensi C AFC", topic: "Hasil Tes Fisik Berkala Kuartal 3", notes: "Kecepatan akselerasi 10m pertama meningkat pesat. Daya tahan kardio aerobik masih perlu ditingkatkan agar konsisten menekan hingga menit 70.", homeworkDrill: "Interval run 150m (tempo 75%) jeda istirahat aktif 30 detik (sebanyak 8 repetisi, 2 kali seminggu)." },
+];
+
+export const playerMatchLogsData: PlayerMatchLog[] = [
+  { id: "MATCH-2026-001", date: "05 Des 2026", competition: "Liga Grassroots Jawa Barat U-15", matchDay: "Pekan 8", opponent: "Persib Junior U-15", result: "win", scoreText: "3 - 1", role: "Starter", minutesPlayed: 65, goals: 1, assists: 2, yellowCards: 0, redCards: 0, rating: 8.9, refereeBAP: "BAP-WASIT-JB-2026-1182", stadium: "Stadion Arcamanik, Bandung", veoVideoUrl: "https://veo.co/matches/garudamuda-vs-persib-u15", events: [
+    { minute: 14, type: "assist", player: "Rizky Pratama", desc: "Umpan terobosan akurat ke Bagas Wicaksono" },
+    { minute: 38, type: "goal", player: "Rizky Pratama", desc: "Tendangan mendatar menyusur tanah kaki kanan" },
+    { minute: 52, type: "assist", player: "Rizky Pratama", desc: "Sepak pojok melengkung disundul Fajar Maulana" },
+    { minute: 65, type: "sub", player: "Rizky Pratama", desc: "Digantikan Aldi Firmansyah" },
+  ], lineup: [
+    { number: 1, name: "Satria Pratama", pos: "Kiper" }, { number: 4, name: "Reza Anugrah", pos: "Bek Tengah" },
+    { number: 5, name: "Fajar Maulana", pos: "Bek Tengah" }, { number: 8, name: "Ardan Fauzi", pos: "Gelandang Bertahan" },
+    { number: 10, name: "Rizky Pratama", pos: "Gelandang Serang", isUser: true }, { number: 9, name: "Bagas Wicaksono", pos: "Penyerang Depan" },
+  ] },
+  { id: "MATCH-2026-002", date: "28 Nov 2026", competition: "Liga Grassroots Jawa Barat U-15", matchDay: "Pekan 7", opponent: "SSB UNI Bandung U-15", result: "draw", scoreText: "1 - 1", role: "Starter", minutesPlayed: 70, goals: 0, assists: 1, yellowCards: 1, redCards: 0, rating: 7.8, refereeBAP: "BAP-WASIT-JB-2026-1140", stadium: "Lapangan Lodaya, Bandung", events: [
+    { minute: 31, type: "assist", player: "Rizky Pratama", desc: "Crossing silang ke tiang jauh" },
+    { minute: 58, type: "yellow_card", player: "Rizky Pratama", desc: "Pelanggaran taktis menghentikan counter attack" },
+  ], lineup: [
+    { number: 1, name: "Satria Pratama", pos: "Kiper" }, { number: 10, name: "Rizky Pratama", pos: "Gelandang Serang", isUser: true },
+    { number: 9, name: "Bagas Wicaksono", pos: "Penyerang Depan" },
+  ] },
+  { id: "MATCH-2026-003", date: "21 Nov 2026", competition: "Liga Grassroots Jawa Barat U-15", matchDay: "Pekan 6", opponent: "Akademi Cimahi United U-15", result: "win", scoreText: "4 - 0", role: "Starter", minutesPlayed: 55, goals: 2, assists: 0, yellowCards: 0, redCards: 0, rating: 8.7, refereeBAP: "BAP-WASIT-JB-2026-1092", stadium: "Stadion Sangkuriang, Cimahi", events: [
+    { minute: 19, type: "goal", player: "Rizky Pratama", desc: "Tendangan bebas melengkung sudut gawang" },
+    { minute: 44, type: "goal", player: "Rizky Pratama", desc: "Rebound bola muntah kiper lawan" },
+  ], lineup: [{ number: 10, name: "Rizky Pratama", pos: "Gelandang Serang", isUser: true }] },
+];
+
+export const playerTrophiesList: PlayerTrophyItem[] = [
+  { id: "TRP-001", title: "Pencetak Gol Terbanyak (Top Scorer)", competition: "Festival Sepakbola Pelajar U-15 Bandung Raya 2026", year: "2026", category: "Penghargaan Individu", organizer: "APSSI Kota Bandung", certificateNo: "SERT-APSSI-BDG-2026-089", isOfficial: true },
+  { id: "TRP-002", title: "Pemain Terbaik Bulan Oktober", competition: "Liga Grassroots Jawa Barat Seri II", year: "2026", category: "Penghargaan Individu", organizer: "Asprov PSSI Jawa Barat", certificateNo: "SERT-PSSI-JBR-2026-112", isOfficial: true },
+  { id: "TRP-003", title: "Juara 2 (Runner-Up) Kejuaraan Provinsi", competition: "Piala Menpora Grassroots Cup Jawa Barat U-14", year: "2025", category: "Gelar Tim", organizer: "Kemenpora RI & PSSI Jabar", certificateNo: "SERT-KMNP-2025-0441", isOfficial: true },
+];
+
+export const initialPlayerGoals: PlayerGoalItem[] = [
+  { id: "GOAL-001", title: "Scanning frekuensi minimal 2x sebelum menerima umpan terobosan", pillar: "Taktik", targetDate: "31 Des 2026", status: "active", progressPercent: 70, coachFeedback: "Coach Dimas: Sudah terlihat kemajuan signifikan saat uji tanding." },
+  { id: "GOAL-002", title: "Meningkatkan daya tahan aerobik Beep Test mencapai Level 12.0", pillar: "Fisik", targetDate: "15 Jan 2027", status: "active", progressPercent: 50, coachFeedback: "Coach Hendro: Jaga konsistensi interval run mingguan." },
+  { id: "GOAL-003", title: "Sprint 30m di bawah 4.40 detik", pillar: "Fisik", targetDate: "15 Nov 2026", status: "completed", progressPercent: 100, coachFeedback: "Tercapai: 4.38 detik tercatat pada tes fisik Nov 2026." },
+];
