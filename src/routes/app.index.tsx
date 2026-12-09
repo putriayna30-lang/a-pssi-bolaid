@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
@@ -147,25 +149,98 @@ function PlayerHome() {
 }
 
 function ParentHome() {
-  const kids = [{ name: "Rizky Pratama", team: "U-15 Elite · SSB Garuda Muda", att: 96 }, { name: "Nadia Pratama", team: "U-10 Putri · SSB Garuda Muda", att: 88 }];
+  const [kids, setKids] = useState([
+    { id: "rizky", name: "Rizky Pratama", team: "U-15 Elite · SSB Garuda Muda", att: 96, nik: "3273011501110001", nisn: "0115240196", verified: true },
+    { id: "nadia", name: "Nadia Pratama", team: "U-10 Putri · SSB Garuda Muda", att: 88, nik: "3273012201170002", nisn: "0175098412", verified: true },
+  ]);
+  const [activeChildId, setActiveChildId] = useState("rizky");
+  const [isLinkChildOpen, setIsLinkChildOpen] = useState(false);
+  const [isConsentOpen, setIsConsentOpen] = useState(false);
+  const [linkName, setLinkName] = useState("");
+  const [linkNik, setLinkNik] = useState("");
+  const [linkNisn, setLinkNisn] = useState("");
+  const [linkDoc, setLinkDoc] = useState("");
+  const [consents, setConsents] = useState({
+    emergencyMedical: true,
+    matchPhoto: true,
+    verifiedScout: false,
+    awayTrip: false,
+  });
+
+  const activeChild = kids.find((kid) => kid.id === activeChildId) ?? kids[0];
+
+  const linkNewChild = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!linkName.trim() || !/^\d{16}$/.test(linkNik) || !/^\d{10}$/.test(linkNisn) || !linkDoc) {
+      toast.error("Verifikasi Data Anak Belum Lengkap", { description: "Periksa nama, NIK 16 digit, NISN 10 digit, dan berkas KK/Akta." });
+      return;
+    }
+    const newKid = {
+      id: `child-${Date.now()}`,
+      name: linkName.trim(),
+      team: "Menunggu Konfirmasi SSB",
+      att: 0,
+      nik: linkNik,
+      nisn: linkNisn,
+      verified: false,
+    };
+    setKids((current) => [...current, newKid]);
+    setActiveChildId(newKid.id);
+    setLinkName("");
+    setLinkNik("");
+    setLinkNisn("");
+    setLinkDoc("");
+    setIsLinkChildOpen(false);
+    toast.success("Permohonan Tautan Anak Berhasil Dikirim", { description: "Berkas akan divalidasi melalui Dukcapil, data SSB, dan persetujuan wali." });
+  };
+
+  const saveConsents = () => {
+    setIsConsentOpen(false);
+    toast.success("Preferensi Safeguarding & PDP Disimpan", { description: "Persetujuan ini hanya berlaku untuk profil anak yang sedang aktif." });
+  };
+
   return (
     <>
-      <PageHeader title="Ringkasan Keluarga" subtitle="Akses wali terverifikasi untuk 2 anak" />
+      <PageHeader
+        title="Ruang Kerja Orang Tua / Wali"
+        subtitle="Safeguarding anak & persetujuan konsensus terverifikasi"
+        actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setIsLinkChildOpen(true)} className="min-h-11 gap-2"><Users className="h-4 w-4" />Tautkan Anak Baru</Button><Button onClick={() => setIsConsentOpen(true)} className="min-h-11 gap-2"><ShieldCheck className="h-4 w-4 text-gold" />Pusat Konsensus</Button></div>}
+      />
+
+      <Panel title="Pilih Anak Aktif" className="mb-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="w-full sm:max-w-md"><Label>Profil Anak</Label><Select value={activeChildId} onValueChange={setActiveChildId}><SelectTrigger className="mt-1.5 min-h-11"><SelectValue /></SelectTrigger><SelectContent>{kids.map((kid) => <SelectItem key={kid.id} value={kid.id}>{kid.name} · {kid.team}</SelectItem>)}</SelectContent></Select></div>
+          <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs"><ShieldCheck className="h-4 w-4 text-success" />{activeChild.verified ? "Identitas Terverifikasi" : "Menunggu Verifikasi"}</div>
+        </div>
+      </Panel>
+
       <div className="grid gap-4 md:grid-cols-2">
-        {kids.map((k) => (
-          <Panel key={k.name}>
-            <div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-full bg-primary font-display font-bold text-gold">{k.name.split(" ").map((w) => w[0]).join("")}</div>
-              <div><div className="font-display font-bold">{k.name}</div><div className="text-xs text-muted-foreground">{k.team}</div></div></div>
-            <div className="mt-4 text-sm">Kehadiran {k.att}%</div><Progress value={k.att} className="mt-1" />
-          </Panel>
+        {kids.map((kid) => (
+          <button key={kid.id} type="button" onClick={() => setActiveChildId(kid.id)} className={`min-h-32 text-left ${activeChildId === kid.id ? "" : ""}`}>
+            <Panel className={activeChildId === kid.id ? "border-primary/50 bg-primary/5" : "hover:border-primary/30"}>
+              <div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-full bg-primary font-display font-bold text-gold">{kid.name.split(" ").map((word) => word[0]).join("").slice(0, 2)}</div><div className="min-w-0"><div className="font-display font-bold">{kid.name}</div><div className="text-xs text-muted-foreground">{kid.team}</div></div></div>
+              <div className="mt-4 text-sm">Kehadiran {kid.att}%</div><Progress value={kid.att} className="mt-1" />
+              <div className="mt-3 flex items-center gap-1 text-xs text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-success" />NIK & NISN {kid.verified ? "terverifikasi" : "menunggu review"}</div>
+            </Panel>
+          </button>
         ))}
       </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Schedule />
-        <Panel title="Menunggu persetujuan Anda" action={<Link to="/app/inbox" className="text-sm font-semibold text-accent">Buka</Link>}>
-          <ul className="space-y-3 text-sm"><li className="rounded-lg border p-3">Publikasi foto pertandingan · <span className="text-muted-foreground">Rizky</span></li><li className="rounded-lg border p-3">Undangan seleksi Asprov Jabar · <span className="text-muted-foreground">Rizky</span></li></ul>
+        <Panel title="Menunggu Persetujuan Anda" action={<Link to="/app/inbox" className="text-sm font-semibold text-accent">Buka Inbox</Link>}>
+          <ul className="space-y-3 text-sm"><li className="rounded-lg border p-3"><div className="font-semibold">Publikasi foto pertandingan</div><div className="text-xs text-muted-foreground">{activeChild.name} · Menunggu persetujuan wali</div></li><li className="rounded-lg border p-3"><div className="font-semibold">Undangan seleksi Asprov Jabar</div><div className="text-xs text-muted-foreground">{activeChild.name} · Butuh konfirmasi</div></li></ul>
         </Panel>
       </div>
+
+      <Dialog open={isLinkChildOpen} onOpenChange={setIsLinkChildOpen}><DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><UserCheck className="h-5 w-5 text-primary" />Tautkan Profil Anak Baru</DialogTitle><DialogDescription>Verifikasi identitas anak melalui data Dukcapil dan SSB sebelum akun terhubung.</DialogDescription></DialogHeader><form onSubmit={linkNewChild} className="space-y-4"><div className="space-y-1.5"><Label htmlFor="linkName">Nama Lengkap Sesuai Akta</Label><Input id="linkName" value={linkName} onChange={(event) => setLinkName(event.target.value)} placeholder="Contoh: Satria Pratama" required /></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="linkNik">NIK Anak</Label><Input id="linkNik" inputMode="numeric" maxLength={16} value={linkNik} onChange={(event) => setLinkNik(event.target.value.replace(/\D/g, ""))} placeholder="16 digit" required /></div><div className="space-y-1.5"><Label htmlFor="linkNisn">NISN Anak</Label><Input id="linkNisn" inputMode="numeric" maxLength={10} value={linkNisn} onChange={(event) => setLinkNisn(event.target.value.replace(/\D/g, ""))} placeholder="10 digit" required /></div></div><div className="space-y-1.5"><Label>KK / Akta Kelahiran</Label><button type="button" onClick={() => setLinkDoc("KK_Satria_Pratama.pdf")} className="flex min-h-11 w-full items-center justify-between rounded-md border border-dashed px-3 text-xs"><span className="truncate text-muted-foreground">{linkDoc || "Unggah PDF atau foto dokumen"}</span><Upload className="h-4 w-4 shrink-0" /></button><p className="text-[11px] text-muted-foreground">Unggah hanya dokumen milik anak. Berkas dienkripsi dan dilindungi UU PDP 27/2022.</p></div><DialogFooter><Button type="button" variant="outline" onClick={() => setIsLinkChildOpen(false)}>Batal</Button><Button type="submit">Ajukan Verifikasi</Button></DialogFooter></form></DialogContent></Dialog>
+
+      <Dialog open={isConsentOpen} onOpenChange={setIsConsentOpen}><DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" />Pusat Konsensus & Safeguarding</DialogTitle><DialogDescription>Pengaturan persetujuan khusus untuk {activeChild.name}. Dapat ditinjau atau dicabut kapan saja.</DialogDescription></DialogHeader><div className="space-y-3">{[
+        { key: "emergencyMedical" as const, title: "Izin Medis Darurat", description: "Memungkinkan tim medis memberikan pertolongan pertama dalam situasi darurat.", icon: AlertCircle },
+        { key: "matchPhoto" as const, title: "Hak Siar Dokumentasi Pertandingan", description: "Memenuhi persetujuan publikasi foto/video laga untuk kanal resmi PSSI dan APSSI.", icon: Camera },
+        { key: "verifiedScout" as const, title: "Peninjauan Agen / Pemandu Bakat Terverifikasi", description: "Memungkinkan agen dan pemandu bakat berlisensi mengakses data pembinaan terbatas.", icon: UserCheck },
+        { key: "awayTrip" as const, title: "Izin Laga Tandang Luar Kota", description: "Mengizinkan perjalanan, akomodasi, dan pertandingan tandang yang disetujui SSB.", icon: MapPin },
+      ].map((item) => { const Icon = item.icon; return <div key={item.key} className="flex items-start justify-between gap-4 rounded-lg border p-3.5"><div className="flex gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><div><div className="text-sm font-semibold">{item.title}</div><div className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.description}</div></div></div><Switch checked={consents[item.key]} onCheckedChange={(checked) => setConsents((current) => ({ ...current, [item.key]: checked }))} aria-label={item.title} /></div>; })}</div><div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground"><strong className="text-primary">Standar perlindungan:</strong> Child Safeguarding PSSI, minimisasi data, hak akses terbatas, dan pemrosesan sesuai UU PDP 27/2022.</div><DialogFooter><Button variant="outline" onClick={() => setIsConsentOpen(false)}>Batal</Button><Button onClick={saveConsents}>Simpan Persetujuan</Button></DialogFooter></DialogContent></Dialog>
     </>
   );
 }
