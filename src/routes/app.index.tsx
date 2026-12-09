@@ -1,5 +1,12 @@
+import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Activity, Building2, CalendarDays, ClipboardCheck, MessageSquareQuote, ShieldCheck, Trophy, Users } from "lucide-react";
+import { Activity, AlertCircle, Building2, CalendarDays, Camera, CheckCircle2, ChevronRight, Clock, FileText, MapPin, MessageSquareQuote, Navigation, QrCode, ShieldCheck, Shirt, Sparkles, Trophy, Upload, UserCheck, Users, ClipboardCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
@@ -10,17 +17,69 @@ export const Route = createFileRoute("/app/")({
   component: Dashboard,
 });
 
+interface TrainingSession {
+  id: string;
+  day: string;
+  dateStr: string;
+  time: string;
+  title: string;
+  type: "Latihan" | "Pertandingan";
+  place: string;
+  address: string;
+  gpsCoords: string;
+  coach: string;
+  focus: string;
+  dresscode: string;
+  mandatoryGear: string[];
+  weather: string;
+  drills: { time: string; activity: string; category: string }[];
+  checkinCode: string;
+  status: "Belum Check-in" | "Hadir" | "Izin";
+}
+
+const initialSessions: TrainingSession[] = [
+  { id: "SES-2026-1210", day: "Hari ini", dateStr: "Kamis, 10 Des 2026", time: "15.30 - 17.30 WIB", title: "Latihan Taktik — Transisi Positif Filanesia", type: "Latihan", place: "Lap. Siliwangi, Bandung", address: "Jl. Lombok No. 10, Merdeka, Sumur Bandung", gpsCoords: "-6.9147, 107.6186", coach: "Coach Dimas Saputra (Lisensi B PSSI / KTA-APSSI-32-004812)", focus: "Sirkulasi cepat dan counter-pressing", dresscode: "Rompi Merah Latihan A-PSSI, Celana Pendek Hitam, Kaos Kaki Putih", mandatoryGear: ["Sepatu Pul FG", "Shin Guard Wajib", "Tumbler Air Minum 1.5L", "Buku Catatan Taktik"], weather: "28°C Cerah Berawan", drills: [
+    { time: "15.30 - 15.45", activity: "Pemanasan Dinamis & Rondo 4v2", category: "Pemanasan" },
+    { time: "15.45 - 16.15", activity: "Sirkulasi Diamond & Ruang Antar Lini", category: "Teknik & Taktik" },
+    { time: "16.15 - 17.00", activity: "Game Situasional 8v8 Transisi", category: "Game Realistis" },
+    { time: "17.00 - 17.15", activity: "Cool-down dan Evaluasi Tim", category: "Penutup" },
+  ], checkinCode: "SIL-815", status: "Belum Check-in" },
+  { id: "SES-2026-1212", day: "Sab, 12 Des", dateStr: "Sabtu, 12 Des 2026", time: "08.00 - 10.30 WIB", title: "Liga Grassroots Jabar U-15 · vs Persib Junior", type: "Pertandingan", place: "Stadion Arcamanik, Bandung", address: "Jl. Pacuan Kuda No. 120, Arcamanik", gpsCoords: "-6.9112, 107.6743", coach: "Coach Dimas Saputra & Tim Analis", focus: "Pekan 8 Liga Resmi PSSI", dresscode: "Jersey Tanding Utama Putih-Biru, Shin Guard Resmi, Football ID", mandatoryGear: ["Sepatu Lapangan", "Peralatan Medis Personal", "QR / Kartu Football ID"], weather: "26°C Cerah", drills: [
+    { time: "07.00 - 07.30", activity: "Screening DSP Digital", category: "Administrasi" },
+    { time: "07.30 - 07.50", activity: "Pemanasan dan Briefing Strategi", category: "Aktivasi" },
+    { time: "08.00 - 09.30", activity: "Pertandingan 2 x 35 Menit", category: "Pertandingan Resmi" },
+  ], checkinCode: "ARC-120", status: "Belum Check-in" },
+  { id: "SES-2026-1214", day: "Sen, 14 Des", dateStr: "Senin, 14 Des 2026", time: "15.30 - 17.00 WIB", title: "Latihan Fisik, Agility, & Daya Tahan Aerobik", type: "Latihan", place: "Lap. Siliwangi, Bandung", address: "Jl. Lombok No. 10, Merdeka, Sumur Bandung", gpsCoords: "-6.9147, 107.6186", coach: "Coach Hendra (Lisensi C)", focus: "Kelincahan dan daya tahan kardio", dresscode: "Kaos Latihan Abu-Abu, Celana Pendek Hitam", mandatoryGear: ["Sepatu Running", "Sepatu Pul FG", "Handuk Kecil", "Tumbler Isotonik"], weather: "29°C Berawan", drills: [
+    { time: "15.30 - 15.50", activity: "Mobilitas Sendi & Aktivasi Otot Inti", category: "Pemanasan" },
+    { time: "15.50 - 16.30", activity: "Agility Ladder & Shuttle Run", category: "Fisik" },
+    { time: "16.30 - 17.00", activity: "Possession Fun Game", category: "Penutup" },
+  ], checkinCode: "SIL-816", status: "Belum Check-in" },
+];
+
 function Schedule() {
   return (
     <Panel title="Jadwal mendatang" action={<CalendarDays className="h-4 w-4 text-muted-foreground" />}>
       <ul className="space-y-3">
-        {schedule.map((s) => (
-          <li key={s.title} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3">
-            <div className="rounded-lg bg-secondary py-2 text-center"><div className="text-[10px] font-semibold uppercase text-muted-foreground">{s.day}</div><div className="font-display font-extrabold">{s.time}</div></div>
-            <div className="min-w-0"><div className="truncate font-semibold">{s.title}</div><div className="text-xs text-muted-foreground">{s.type} · {s.place}</div></div>
+        {schedule.map((item) => (
+          <li key={item.title} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3">
+            <div className="rounded-lg bg-secondary py-2 text-center"><div className="text-[10px] font-semibold uppercase text-muted-foreground">{item.day}</div><div className="font-display font-extrabold">{item.time}</div></div>
+            <div className="min-w-0"><div className="truncate font-semibold">{item.title}</div><div className="text-xs text-muted-foreground">{item.type} · {item.place}</div></div>
           </li>
         ))}
       </ul>
+    </Panel>
+  );
+}
+
+function ScheduleWidget({ sessions, onOpenDetail }: { sessions: TrainingSession[]; onOpenDetail: (session: TrainingSession) => void }) {
+  return (
+    <Panel title="Kalender & Jadwal Latihan" action={<CalendarDays className="h-4 w-4 text-muted-foreground" />}>
+      <ul className="space-y-3">{sessions.map((session) => (
+        <li key={session.id} onClick={() => onOpenDetail(session)} className="group flex cursor-pointer items-center justify-between rounded-lg border border-transparent p-2 transition-colors hover:border-border hover:bg-secondary/40">
+          <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3"><div className="rounded-lg bg-secondary py-2 text-center"><div className="text-[10px] font-semibold uppercase text-muted-foreground">{session.day}</div><div className="font-display text-sm font-extrabold">{session.time.split(" ")[0]}</div></div><div className="min-w-0"><div className="truncate font-semibold group-hover:text-primary">{session.title}</div><div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground"><MapPin className="h-3 w-3" /><span className="truncate">{session.place}</span><span className={session.status === "Hadir" ? "text-success" : session.status === "Izin" ? "text-gold-foreground" : ""}>· {session.status}</span></div></div></div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </li>
+      ))}</ul>
     </Panel>
   );
 }
@@ -38,22 +97,52 @@ function Skills() {
 }
 
 function PlayerHome() {
+  const [sessions, setSessions] = useState<TrainingSession[]>(initialSessions);
+  const [selectedSession, setSelectedSession] = useState<TrainingSession | null>(null);
+  const [isCheckinOpen, setIsCheckinOpen] = useState(false);
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
+  const [manualCode, setManualCode] = useState("");
+  const activeSession = sessions[0];
+  const [leaveCategory, setLeaveCategory] = useState("sakit");
+  const [leaveReason, setLeaveReason] = useState("");
+  const [leaveSessionId, setLeaveSessionId] = useState(activeSession.id);
+  const [returnDate, setReturnDate] = useState("2026-12-14");
+  const [fileName, setFileName] = useState<string | null>(null);
+
+  const handleCheckin = () => {
+    setSessions((current) => current.map((session) => session.id === activeSession.id ? { ...session, status: "Hadir" } : session));
+    setIsCheckinOpen(false);
+    toast.success("Presensi Berhasil Diverifikasi!", { description: `${person.name} (${person.footballId}) tercatat HADIR di ${activeSession.place}. Disiplin +10 Poin.` });
+  };
+
+  const submitManualCode = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (manualCode.trim().toUpperCase() === activeSession.checkinCode) handleCheckin();
+    else toast.error("Kode Presensi Tidak Sesuai", { description: `Masukkan kode sesi pelatih, misalnya ${activeSession.checkinCode}.` });
+  };
+
   return (
     <>
-      <PageHeader title={`Halo, ${person.name.split(" ")[0]}!`} subtitle={`${person.team} · ${person.org}`} />
-      <div className="grid gap-4 sm:grid-cols-4">
-        <Stat label="Kehadiran" value="96%" hint="30 hari terakhir" /><Stat label="Pertandingan" value="14" hint="Musim ini" />
-        <Stat label="Gol" value="9" hint="+2 bulan ini" /><Stat label="Rating" value="7.8" hint="Rata-rata" />
-      </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <Schedule />
-        <Panel title="Feedback terbaru" action={<MessageSquareQuote className="h-4 w-4 text-muted-foreground" />}>
-          <blockquote className="text-sm">"Visi umpan sudah sangat baik. Fokus berikutnya: scanning sebelum menerima bola dan kecepatan transisi bertahan."</blockquote>
-          <div className="mt-3 text-xs text-muted-foreground">Coach Dimas Saputra · 2 hari lalu</div>
-        </Panel>
-      </div>
+      <PageHeader title={`Halo, ${person.name.split(" ")[0]}!`} subtitle={`${person.team} · ${person.org} · No. Punggung 10`} actions={<div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={() => setIsLeaveOpen(true)} className="gap-2"><FileText className="h-4 w-4" />Ajukan Izin / Sakit</Button><Button size="sm" onClick={() => setIsCheckinOpen(true)} className="gap-2"><QrCode className="h-4 w-4 text-gold" />Check-in Lapangan</Button></div>} />
+
+      {activeSession && (
+        <div className="relative mb-6 overflow-hidden rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-0.5 text-xs font-bold text-primary"><Clock className="h-3.5 w-3.5" />Sesi Latihan Hari Ini</span><span className="text-xs text-muted-foreground">Pukul {activeSession.time}</span></div><h3 className="font-display text-lg font-bold">{activeSession.title}</h3><p className="flex items-center gap-2 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5 text-accent" />{activeSession.place} · {activeSession.coach}</p></div>
+            <div className="flex flex-wrap items-center gap-2">{activeSession.status === "Hadir" ? <div className="flex items-center gap-2 rounded-lg bg-success/15 px-3 py-2 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" />Presensi Terverifikasi</div> : activeSession.status === "Izin" ? <div className="flex items-center gap-2 rounded-lg bg-warning/15 px-3 py-2 text-sm font-semibold text-gold-foreground"><AlertCircle className="h-4 w-4" />Izin Tercatat</div> : <Button onClick={() => setIsCheckinOpen(true)}><Camera className="mr-2 h-4 w-4 text-gold" />Scan QR Sekarang</Button>}<Button variant="outline" size="sm" onClick={() => setSelectedSession(activeSession)}>Detail Sesi</Button></div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-4"><Stat label="Kehadiran Latihan" value="96%" hint="24 hadir / 1 izin" /><Stat label="Pertandingan Resmi" value="14" hint="Musim kompetisi 2026" /><Stat label="Gol / Assist" value="9 / 6" hint="Kontribusi bulan ini" /><Stat label="Indeks Filanesia" value="76.2" hint="Evaluasi kuartal 4" /></div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]"><ScheduleWidget sessions={sessions} onOpenDetail={setSelectedSession} /><Panel title="Catatan Evaluasi Pelatih" action={<MessageSquareQuote className="h-4 w-4 text-muted-foreground" />}><blockquote className="rounded-lg border-l-4 border-accent bg-secondary/30 p-3 text-sm italic">"Visi umpan terobosan dan ketenangan saat menerima bola sangat baik. Fokus: kecepatan scanning dan disiplin transisi bertahan."</blockquote><div className="mt-3 flex justify-between text-xs text-muted-foreground"><span>Coach Dimas Saputra</span><span>2 hari lalu</span></div><Link to="/app/journey" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline">Buka Pusat Perjalanan Pemain <ChevronRight className="h-3 w-3" /></Link></Panel></div>
       <div className="mt-6"><Skills /></div>
-    </>
+
+      <Dialog open={isCheckinOpen} onOpenChange={setIsCheckinOpen}><DialogContent className="max-h-[90vh] max-w-md overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><QrCode className="h-5 w-5 text-primary" />Check-in Presensi Lapangan</DialogTitle><DialogDescription>Arahkan kamera ke QR Code pelatih atau masukkan kode sesi manual.</DialogDescription></DialogHeader><div className="space-y-4"><div className="relative flex h-60 w-full flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-primary/40 bg-muted"><div className="absolute inset-4 rounded-lg border border-primary/30" /><Camera className="h-10 w-10 text-muted-foreground" /><p className="mt-2 text-xs text-muted-foreground">Mencari QR Code Sesi...</p><div className="absolute bottom-2 left-3 right-3 flex items-center justify-between rounded-md bg-card px-2 py-1 text-[11px"><span className="flex items-center gap-1 text-success"><CheckCircle2 className="h-3 w-3" />GPS: Radius Lapangan 12m</span><span className="text-muted-foreground">A-PSSI GeoLock</span></div></div><Button type="button" onClick={handleCheckin} className="w-full"><Sparkles className="mr-2 h-4 w-4 text-gold" />Simulasikan QR Terdeteksi</Button><div className="text-center text-xs text-muted-foreground">Atau masukkan kode PIN sesi manual</div><form onSubmit={submitManualCode} className="space-y-2"><Label htmlFor="manualCode">Kode Sesi Pelatih</Label><div className="flex gap-2"><Input id="manualCode" placeholder={activeSession.checkinCode} value={manualCode} onChange={(event) => setManualCode(event.target.value)} className="font-mono uppercase" /><Button type="submit" variant="secondary">Verifikasi</Button></div></form></div><DialogFooter><div className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-success" />ID: {person.footballId}</div></DialogFooter></DialogContent></Dialog>
+
+      <Dialog open={isLeaveOpen} onOpenChange={setIsLeaveOpen}><DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-accent" />Formulir Pengajuan Izin / Sakit</DialogTitle><DialogDescription>Permohonan akan diteruskan ke pelatih dan membutuhkan konfirmasi wali.</DialogDescription></DialogHeader><form onSubmit={(event) => { event.preventDefault(); if (!leaveReason.trim()) { toast.error("Alasan Izin Wajib Diisi"); return; } setSessions((current) => current.map((session) => session.id === leaveSessionId ? { ...session, status: "Izin" } : session)); setIsLeaveOpen(false); toast.success("Pengajuan Izin Dikirim ke Pelatih & Wali", { description: "Permohonan masuk antrean konfirmasi wali sesuai perlindungan anak PSSI." }); }} className="space-y-4"><div className="space-y-1.5"><Label>Sesi Latihan / Pertandingan</Label><select value={leaveSessionId} onChange={(event) => setLeaveSessionId(event.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="">Pilih sesi</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.dateStr} · {session.title}</option>)}</select></div><div className="space-y-1.5"><Label>Kategori Alasan</Label><div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{[{ key: "sakit", label: "Sakit Medis" }, { key: "cedera", label: "Cedera Olahraga" }, { key: "sekolah", label: "Akademik / Ujian" }].map((item) => <button key={item.key} type="button" onClick={() => setLeaveCategory(item.key)} className={`min-h-11 rounded-lg border p-2 text-xs ${leaveCategory === item.key ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{item.label}</button>)}</div></div><div className="space-y-1.5"><Label htmlFor="leaveReason">Keterangan & Gejala / Keperluan</Label><Textarea id="leaveReason" rows={3} value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} placeholder="Contoh: Mengalami demam dan disarankan istirahat dokter." /></div><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="returnDate">Estimasi Kembali</Label><Input id="returnDate" type="date" value={returnDate} onChange={(event) => setReturnDate(event.target.value)} /></div><div className="space-y-1.5"><Label>Surat Dokter / Bukti</Label><button type="button" onClick={() => setFileName("Surat_Keterangan_Dokter.pdf")} className="flex h-11 w-full items-center justify-between rounded-md border border-dashed px-3 text-xs"><span className="truncate text-muted-foreground">{fileName ?? "Pilih PDF / Foto"}</span><Upload className="h-4 w-4" /></button></div></div><div className="rounded-lg border border-gold/30 bg-warning/10 p-3 text-xs text-gold-foreground"><div className="flex gap-2"><AlertCircle className="h-4 w-4 shrink-0" />Permohonan akan memicu konfirmasi di akun wali sesuai regulasi safeguarding.</div></div><DialogFooter><Button type="button" variant="outline" onClick={() => setIsLeaveOpen(false)}>Batal</Button><Button type="submit">Kirim Permohonan Izin</Button></DialogFooter></form></DialogContent></Dialog>
+
+      {selectedSession && (<Dialog open onOpenChange={(open) => !open && setSelectedSession(null)}><DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto"><DialogHeader><div className="flex items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">{selectedSession.type}</span><span className="text-xs text-muted-foreground">{selectedSession.dateStr}</span></div><DialogTitle>{selectedSession.title}</DialogTitle><DialogDescription className="flex items-center gap-2"><Clock className="h-3.5 w-3.5" />{selectedSession.time} · {selectedSession.weather}</DialogDescription></DialogHeader><div className="space-y-5"><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><UserCheck className="h-4 w-4 text-primary" />Pelatih Penanggung Jawab</div><div className="mt-1 text-sm font-semibold">{selectedSession.coach}</div></div><div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><MapPin className="h-4 w-4 text-accent" />Lokasi Lapangan</div><div className="mt-1 text-sm font-semibold">{selectedSession.place}</div><div className="text-xs text-muted-foreground">{selectedSession.address}</div><div className="mt-2 flex items-center gap-2"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px]">GPS: {selectedSession.gpsCoords}</span><a href={`https://maps.google.com/?q=${selectedSession.gpsCoords}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent"><Navigation className="h-3 w-3" />Buka Maps</a></div></div></div><div className="rounded-lg border border-primary/20 bg-primary/5 p-4"><h4 className="flex items-center gap-2 text-sm font-bold text-primary"><Shirt className="h-4 w-4" />Seragam & Perlengkapan Wajib</h4><p className="mt-1 text-xs text-muted-foreground"><strong>Dresscode:</strong> {selectedSession.dresscode}</p><div className="mt-3 flex flex-wrap gap-2">{selectedSession.mandatoryGear.map((gear) => <span key={gear} className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs"><CheckCircle2 className="h-3 w-3 text-success" />{gear}</span>)}</div></div><div><h4 className="mb-2.5 text-sm font-bold">Rencana Latihan 90 Menit (Filanesia)</h4><div className="space-y-2">{selectedSession.drills.map((drill) => <div key={drill.time} className="flex items-start justify-between rounded-lg border p-3 text-xs"><div><div className="font-semibold">{drill.activity}</div><div className="text-[11px] text-muted-foreground">Kategori: {drill.category}</div></div><span className="rounded bg-secondary px-2 py-1 font-mono">{drill.time}</span></div>)}</div></div></div><DialogFooter><div className="mr-auto text-xs">Kode Presensi: <strong className="font-mono">{selectedSession.checkinCode}</strong></div><Button variant="outline" onClick={() => setSelectedSession(null)}>Tutup</Button>{selectedSession.status === "Belum Check-in" && <Button onClick={() => { setSelectedSession(null); setIsCheckinOpen(true); }}><QrCode className="mr-2 h-4 w-4 text-gold" />Check-in Sesi Ini</Button>}</DialogFooter></DialogContent></Dialog>)}</>
   );
 }
 
