@@ -173,11 +173,50 @@ function getGroupColor(group: string) {
 }
 
 function ContextSwitcher({ dark = false }: { dark?: boolean }) {
-  const { role, setRole, logout } = useRole();
+  const { role, setRole, assignedRoles, logout } = useRole();
   const navigate = useNavigate();
   const groups = ["Personal", "Organisasi", "Tata Kelola"];
+  const allowedRoleEntries = (Object.keys(roles) as RoleKey[]).filter((key) => assignedRoles.includes(key));
   const currentRole = roles[role];
   const groupDotColor = getGroupColor(currentRole.group);
+  const handleLogout = () => {
+    void logout()
+      .catch((error) => console.warn("[Auth] Logout gagal:", error))
+      .finally(() => navigate({ to: "/" }));
+  };
+
+  if (allowedRoleEntries.length <= 1) {
+    return (
+      <div className="flex items-center gap-2">
+        <div
+          className={
+            dark
+              ? "flex min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-sidebar-accent px-3 py-2 text-sidebar-accent-foreground"
+              : "flex min-w-0 items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-sm"
+          }
+        >
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${groupDotColor}`} />
+          <div className="min-w-0 flex-1">
+            <div className={dark ? "text-[10px] font-semibold uppercase tracking-wider text-sidebar-primary" : "text-[10px] font-semibold uppercase tracking-wider text-primary"}>
+              Peran Aktif
+            </div>
+            <div className="truncate text-xs font-semibold text-foreground dark:text-sidebar-accent-foreground">
+              {currentRole.label} <span className="font-normal opacity-60">· {currentRole.scope}</span>
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-label="Keluar dari Ekosistem"
+          title="Keluar dari Ekosistem"
+          onClick={handleLogout}
+          className={dark ? "rounded-lg p-2 text-sidebar-foreground hover:bg-sidebar-accent" : "rounded-lg border p-2 text-muted-foreground hover:bg-muted"}
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <DropdownMenu>
@@ -202,15 +241,17 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
       <DropdownMenuContent className="w-80" align="start">
         <DropdownMenuLabel className="text-xs font-bold text-muted-foreground">Pilih Lingkup Kerja & Peran</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {groups.map((g) => (
-          <div key={g}>
-            <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span className={`h-1.5 w-1.5 rounded-full ${getGroupColor(g)}`} />
-              {g}
-            </div>
-            {(Object.keys(roles) as RoleKey[])
-              .filter((k) => roles[k].group === g)
-              .map((k) => (
+        {groups.map((g) => {
+          const groupRoles = allowedRoleEntries.filter((key) => roles[key].group === g);
+          if (groupRoles.length === 0) return null;
+
+          return (
+            <div key={g}>
+              <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className={`h-1.5 w-1.5 rounded-full ${getGroupColor(g)}`} />
+                {g}
+              </div>
+              {groupRoles.map((k) => (
                 <DropdownMenuItem
                   key={k}
                   onClick={() => {
@@ -226,9 +267,10 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
                   {k === role && <Check className="mt-1 h-4 w-4 text-emerald-600 shrink-0" />}
                 </DropdownMenuItem>
               ))}
-            <DropdownMenuSeparator />
-          </div>
-        ))}
+              <DropdownMenuSeparator />
+            </div>
+          );
+        })}
         <DropdownMenuItem asChild>
           <Link to="/app/settings" className="flex items-center gap-2 py-2 cursor-pointer">
             <Settings className="h-4 w-4 text-muted-foreground" /> Pengaturan & Keamanan Akun
@@ -239,9 +281,7 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
             to="/"
             onClick={(event) => {
               event.preventDefault();
-              void logout()
-                .catch((error) => console.warn("[Auth] Logout gagal:", error))
-                .finally(() => navigate({ to: "/" }));
+              handleLogout();
             }}
             className="flex items-center gap-2 py-2 text-destructive cursor-pointer"
           >

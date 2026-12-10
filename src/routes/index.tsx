@@ -120,7 +120,7 @@ function Home() {
         <p className="mx-auto mt-2 max-w-xl text-muted-foreground">Daftar dalam beberapa menit. Data anak dilindungi sejak desain.</p>
         <div className="mt-6 flex justify-center gap-3">
           <Link to="/daftar" className="rounded-lg bg-accent px-5 py-3 font-semibold text-accent-foreground">Daftar sekarang</Link>
-          <Link to="/app" className="rounded-lg border px-5 py-3 font-semibold">Lihat demo workspace</Link>
+          <Link to="/app" className="rounded-lg border px-5 py-3 font-semibold">Buka Workspace</Link>
         </div>
       </section>
     </PublicShell>

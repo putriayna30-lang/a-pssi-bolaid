@@ -59,39 +59,38 @@ function Page() {
 
     setIsLoading(true);
 
-    if (identifier.includes("@")) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: identifier.trim(),
-          password,
+    try {
+      const credentials = identifier.includes("@")
+        ? { email: identifier.trim(), password }
+        : { phone: identifier.trim(), password };
+      const { data, error } = await supabase.auth.signInWithPassword(credentials);
+
+      if (error) {
+        toast.error("Gagal Masuk", {
+          description: error.message || "Email atau kata sandi tidak sesuai.",
         });
-
-        if (error) {
-          console.warn("[Auth] Login cloud gagal, masuk mode simulasi:", error.message);
-          toast.success("Masuk dalam Mode Simulasi", {
-            description: "Membuka ruang kerja BoladID...",
-          });
-          void navigate({ to: "/app" });
-          setIsLoading(false);
-          return;
-        }
-
-        if (data.session) {
-          toast.success("Berhasil masuk akun Supabase", {
-            description: `Selamat datang kembali, ${data.user.email}!`,
-          });
-          void navigate({ to: "/app" });
-          setIsLoading(false);
-          return;
-        }
-      } catch (error) {
-        console.warn("[Auth] Network error:", error);
+        return;
       }
-    }
 
-    toast.success("Berhasil masuk ke akun", { description: "Membuka ruang kerja BoladID..." });
-    void navigate({ to: "/app" });
-    setIsLoading(false);
+      if (!data.session) {
+        toast.error("Gagal Masuk", {
+          description: "Sesi masuk tidak dapat dikonfirmasi. Silakan coba lagi.",
+        });
+        return;
+      }
+
+      toast.success("Berhasil masuk akun Supabase", {
+        description: `Selamat datang kembali, ${data.user.email ?? identifier.trim()}!`,
+      });
+      void navigate({ to: "/app" });
+    } catch (error) {
+      toast.error("Gagal Masuk", {
+        description:
+          error instanceof Error ? error.message : "Tidak dapat terhubung ke layanan masuk.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleResetComplete = (event: FormEvent<HTMLFormElement>) => {
