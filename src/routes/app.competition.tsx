@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -12,9 +12,11 @@ import {
   Play,
   Plus,
   Printer,
+  Radio,
   ShieldAlert,
   Trophy,
   Users,
+  Wifi,
 } from "lucide-react";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { disciplineCases, komdisRegistryData, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 const meta = "Pengelolaan kompetisi, screening kelayakan usia, live matchday operator, penugasan wasit, dan disiplin fairplay.";
 
@@ -138,6 +141,39 @@ function Page() {
   const [opDetail, setOpDetail] = useState("");
   const [opCardType, setOpCardType] = useState<"yellow" | "red">("yellow");
 
+  const [isRealtimeActive, setIsRealtimeActive] = useState(false);
+
+  useEffect(() => {
+    const channel = supabase.channel("match-live-operator", {
+      config: { broadcast: { self: false } },
+    });
+
+    channel
+      .on("broadcast", { event: "new_incident" }, ({ payload }) => {
+        const incident = payload as MatchIncident;
+        setIncidents((current) => {
+          if (current.some((item) => item.id === incident.id)) return current;
+          return [incident, ...current];
+        });
+        if (incident.type === "goal") {
+          if (incident.team === "home") setHomeScore((value) => value + 1);
+          else setAwayScore((value) => value + 1);
+        }
+        toast.info(`Realtime: ${incident.playerName} (${incident.team === "home" ? "Garuda Muda" : "Saint Prima"}) - ${incident.detail}`);
+      })
+      .on("broadcast", { event: "score_sync" }, ({ payload }) => {
+        if (typeof payload.home === "number") setHomeScore(payload.home);
+        if (typeof payload.away === "number") setAwayScore(payload.away);
+      })
+      .subscribe((status) => {
+        setIsRealtimeActive(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   const [isBapOpen, setIsBapOpen] = useState(false);
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
@@ -196,6 +232,22 @@ function Page() {
       detail: opDetail || (incidentType === "goal" ? "Gol dicetak melalui permainan terbuka" : incidentType === "sub" ? "Pergantian pemain taktis" : "Pelanggaran taktis"),
     };
     setIncidents((current) => [incident, ...current]);
+
+    const broadcastChannel = supabase.channel("match-live-operator");
+    void broadcastChannel.send({
+      type: "broadcast",
+      event: "new_incident",
+      payload: incident,
+    });
+    if (incidentType === "goal") {
+      const nextHome = opTeam === "home" ? homeScore + 1 : homeScore;
+      const nextAway = opTeam === "away" ? awayScore + 1 : awayScore;
+      void broadcastChannel.send({
+        type: "broadcast",
+        event: "score_sync",
+        payload: { home: nextHome, away: nextAway },
+      });
+    }
 
     if (incidentType === "goal") toast.success(`Gol dicatat untuk ${opTeam === "home" ? "Garuda Muda" : "Saint Prima"} pada menit ${opMinute}'`);
     if (incidentType === "yellow" || incidentType === "red") toast.warning(`Kartu ${incidentType === "yellow" ? "kuning" : "merah"} diberikan kepada ${opPlayer}`);
@@ -260,7 +312,7 @@ function Page() {
             action={<Badge className="bg-success text-primary-foreground">Sedang Berlangsung · {matchHalf} ({matchMinute}') </Badge>}
           >
             <div className="rounded-xl border bg-secondary/20 p-4 text-center sm:p-6">
-              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Grup B · Match #14 · Durasi Standar 2 x 35 Menit</div>
+              <div className="flex items-center justify-between gap-3"><div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Grup B · Match #14 · Durasi Standar 2 x 35 Menit</div>{isRealtimeActive ? <Badge variant="outline" className="gap-1.5 border-emerald-500/40 bg-emerald-500/10 py-1 text-emerald-600 dark:text-emerald-400"><Radio className="h-3 w-3 animate-pulse text-emerald-500" />Live Sync Supabase Aktif</Badge> : <Badge variant="outline" className="gap-1.5 border-amber-500/40 bg-amber-500/10 py-1 text-amber-600 dark:text-amber-400"><Wifi className="h-3 w-3 text-amber-500" />Mode Lokal / Standalone</Badge>}</div>
               <div className="mt-4 grid grid-cols-3 items-center gap-3">
                 <div className="text-right"><h3 className="font-display text-lg font-black sm:text-2xl">SSB Garuda Muda U-15</h3><p className="text-xs text-muted-foreground">Tuan Rumah</p></div>
                 <div><div className="font-display text-5xl font-black text-primary sm:text-6xl">{homeScore} - {awayScore}</div><Badge variant="secondary" className="mt-2"><Clock className="mr-1 h-3.5 w-3.5" />Menit {matchMinute}' ({matchHalf})</Badge></div>
