@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { disciplineCases, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
+import { disciplineCases, komdisRegistryData, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 
 const meta = "Pengelolaan kompetisi, screening kelayakan usia, live matchday operator, penugasan wasit, dan disiplin fairplay.";
@@ -114,6 +114,7 @@ const initialAssignments: MatchOfficialAssignment[] = [
 
 function Page() {
   const [activeTab, setActiveTab] = useState("matchday");
+  const [komdisEntityFilter, setKomdisEntityFilter] = useState("Semua");
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [inspectingPlayer, setInspectingPlayer] = useState<(typeof screeningDocs)[number] | null>(null);
   const [ageDiscrepancy, setAgeDiscrepancy] = useState(false);
@@ -341,14 +342,23 @@ function Page() {
         </TabsContent>
 
         <TabsContent value="discipline" className="space-y-6">
+          <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" /><div><div className="font-semibold text-destructive">Peringatan Penangguhan untuk Penyusunan DSP</div><p className="mt-1 text-xs text-muted-foreground">Raka Firmansyah memiliki kartu merah aktif dan wajib dikeluarkan dari daftar susunan pemain hingga masa skorsing berakhir.</p></div></div>
+
           <Panel title="Disiplin, Akumulasi Kartu & Sanksi Resmi" action={<ShieldAlert className="h-4 w-4 text-muted-foreground" />}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left text-sm">
-                <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="pb-3 pr-4">Pemain / SSB</th><th className="px-3 pb-3 text-center">Kuning</th><th className="px-3 pb-3 text-center">Merah</th><th className="px-3 pb-3">Keputusan Komdis PSSI</th></tr></thead>
-                <tbody className="divide-y">{disciplineCases.map((item) => <tr key={item.player}><td className="py-3 pr-4"><div className="font-semibold">{item.player}</div><div className="text-xs text-muted-foreground">{item.club}</div></td><td className="px-3 py-3 text-center font-bold text-warning">{item.yellowCards}</td><td className="px-3 py-3 text-center font-bold text-destructive">{item.redCards}</td><td className="px-3 py-3"><Badge variant="outline" className="border-accent text-accent">{item.sanction}</Badge></td></tr>)}</tbody>
+                <thead className="border-b text-xs text-muted-foreground"><tr><th className="pb-3 pr-4">Pemain / SSB</th><th className="px-3 pb-3 text-center">Kartu kuning</th><th className="px-3 pb-3 text-center">Kartu merah</th><th className="px-3 pb-3 text-center">Hasil akumulasi</th><th className="px-3 pb-3">Keputusan Komdis PSSI</th></tr></thead>
+                <tbody className="divide-y">{disciplineCases.map((item) => {
+                  const suspensionMatches = Math.floor(item.yellowCards / 2) + item.redCards * 2;
+                  return <tr key={item.player}><td className="py-3 pr-4"><div className="font-semibold">{item.player}</div><div className="text-xs text-muted-foreground">{item.club}</div></td><td className="px-3 py-3 text-center font-bold text-warning">{item.yellowCards}</td><td className="px-3 py-3 text-center font-bold text-destructive">{item.redCards}</td><td className="px-3 py-3 text-center"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${suspensionMatches > 0 ? "bg-destructive/10 text-destructive" : "bg-success/15 text-success"}`}>{suspensionMatches > 0 ? `Skorsing ${suspensionMatches} laga` : "Tidak diskors"}</span></td><td className="px-3 py-3"><Badge variant="outline" className="border-accent text-accent">{item.sanction}</Badge></td></tr>;
+                })}</tbody>
               </table>
             </div>
-            <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">Aturan fairplay: 2 kartu kuning beruntun = larangan 1 pertandingan. 1 kartu merah langsung = larangan minimal 2 pertandingan + denda disiplin SSB Rp 250.000.</p>
+            <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">Kalkulator fairplay: setiap 2 kartu kuning menghasilkan penangguhan 1 laga; kartu merah langsung dihitung paling sedikit 2 laga skorsing.</p>
+          </Panel>
+
+          <Panel title="Registri Putusan Komisi Disiplin PSSI" action={<Select value={komdisEntityFilter} onValueChange={setKomdisEntityFilter}><SelectTrigger className="h-9 w-36 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Semua">Semua entitas</SelectItem><SelectItem value="Pemain">Pemain</SelectItem><SelectItem value="Klub">Klub</SelectItem><SelectItem value="Ofisial">Ofisial</SelectItem></SelectContent></Select>}>
+            <div className="space-y-3">{komdisRegistryData.filter((decision) => komdisEntityFilter === "Semua" || decision.entityType === komdisEntityFilter).map((decision) => <div key={decision.skNumber} className="rounded-lg border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="font-mono text-xs text-muted-foreground">{decision.skNumber}</div><div className="mt-1 font-semibold">{decision.respondent}</div><div className="mt-1 text-xs text-muted-foreground">{decision.date} · {decision.entityType}</div></div><Badge variant="outline" className={decision.status === "Masa Banding" ? "border-warning text-warning" : "border-primary text-primary"}>{decision.status}</Badge></div><div className="mt-3 grid gap-3 text-xs sm:grid-cols-2"><div><span className="text-muted-foreground">Pelanggaran</span><p className="mt-1 font-medium">{decision.violation}</p></div><div><span className="text-muted-foreground">Sanksi</span><p className="mt-1 font-medium">{decision.sanction}</p></div><div><span className="text-muted-foreground">Denda</span><p className="mt-1 font-medium">{decision.fineAmount}</p></div><div><span className="text-muted-foreground">Batas banding</span><p className="mt-1 font-medium">{decision.appealDeadline}</p></div></div><Button variant="outline" size="sm" className="mt-4 gap-2" onClick={() => toast.success(`Salinan PDF ${decision.skNumber} siap dicetak atau disimpan.`)}><Printer className="h-3.5 w-3.5" />Unduh salinan PDF SK</Button></div>)}</div>
           </Panel>
         </TabsContent>
       </Tabs>

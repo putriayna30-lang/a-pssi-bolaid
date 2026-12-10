@@ -737,3 +737,86 @@ export const initialPlayerGoals: PlayerGoalItem[] = [
   { id: "GOAL-002", title: "Meningkatkan daya tahan aerobik Beep Test mencapai Level 12.0", pillar: "Fisik", targetDate: "15 Jan 2027", status: "active", progressPercent: 50, coachFeedback: "Coach Hendro: Jaga konsistensi interval run mingguan." },
   { id: "GOAL-003", title: "Sprint 30m di bawah 4.40 detik", pillar: "Fisik", targetDate: "15 Nov 2026", status: "completed", progressPercent: 100, coachFeedback: "Tercapai: 4.38 detik tercatat pada tes fisik Nov 2026." },
 ];
+
+export interface ChildRecord {
+  id: string;
+  name: string;
+  footballId: string;
+  category: string;
+  team: string;
+  dob: string;
+  att: number;
+  verified: boolean;
+  photoUrl?: string;
+  consents: {
+    emergencyMedical: boolean;
+    matchPhoto: boolean;
+    verifiedScout: boolean;
+    awayTrip: boolean;
+  };
+}
+
+export const parentKidsList: ChildRecord[] = [
+  {
+    id: "child-1",
+    name: "Rizky Pratama",
+    footballId: "BID-3273-0815-2011",
+    category: "KU-15 (Competitive)",
+    team: "SSB Garuda Muda U-15",
+    dob: "15 Agustus 2011",
+    att: 96,
+    verified: true,
+    consents: { emergencyMedical: true, matchPhoto: true, verifiedScout: true, awayTrip: true },
+  },
+  {
+    id: "child-2",
+    name: "Satria Pratama",
+    footballId: "BID-3273-2204-2016",
+    category: "KU-10 (Grassroots)",
+    team: "SSB Garuda Muda KU-10",
+    dob: "22 April 2016",
+    att: 90,
+    verified: true,
+    consents: { emergencyMedical: true, matchPhoto: false, verifiedScout: false, awayTrip: false },
+  },
+];
+
+export interface ConsentAuditItem {
+  id: string;
+  childName: string;
+  consentType: string;
+  grantedDate: string;
+  guardianName: string;
+  status: "active" | "revoked";
+  revokedDate?: string;
+  revocationReason?: string;
+  digitalFingerprint: string;
+}
+
+export const initialConsentAudits: ConsentAuditItem[] = [
+  { id: "PDP-2026-0815-01", childName: "Rizky Pratama", consentType: "Izin Medis Darurat & Pertolongan Pertama", grantedDate: "10 Januari 2026 · 09:30 WIB", guardianName: "Bambang Pratama (Ayah Kandung)", status: "active", digitalFingerprint: "SHA256:7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069" },
+  { id: "PDP-2026-0815-02", childName: "Rizky Pratama", consentType: "Hak Siar Dokumentasi & Live Streaming Kompetisi", grantedDate: "12 Januari 2026 · 14:15 WIB", guardianName: "Bambang Pratama (Ayah Kandung)", status: "active", digitalFingerprint: "SHA256:5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8" },
+  { id: "PDP-2026-2204-01", childName: "Satria Pratama", consentType: "Hak Siar Dokumentasi Pertandingan Publik", grantedDate: "05 Februari 2026 · 10:00 WIB", guardianName: "Bambang Pratama (Ayah Kandung)", status: "revoked", revokedDate: "20 Februari 2026 · 16:40 WIB", revocationReason: "Permintaan perlindungan privasi anak di bawah umur 12 tahun.", digitalFingerprint: "SHA256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a" },
+];
+
+export const publicPlayerRecords: Record<string, { name: string; footballId: string; birthYear: string; category: string; club: string; region: string; status: "verified" | "pending"; pssiVerifiedDate: string }> = {
+  "BID-3273-0815-2011": { name: "Rizky Pratama", footballId: "BID-3273-0815-2011", birthYear: "2011 (KU-15)", category: "Pemain Kompetisi Muda", club: "SSB Garuda Muda Bandung", region: "Kota Bandung, Jawa Barat", status: "verified", pssiVerifiedDate: "15 Januari 2026" },
+  "BID-3273-2204-2016": { name: "Satria Pratama", footballId: "BID-3273-2204-2016", birthYear: "2016 (KU-10)", category: "Grassroots Foundation", club: "SSB Garuda Muda Bandung", region: "Kota Bandung, Jawa Barat", status: "verified", pssiVerifiedDate: "02 Februari 2026" },
+};
+
+export interface KomdisDecision {
+  skNumber: string;
+  date: string;
+  respondent: string;
+  entityType: "Pemain" | "Klub" | "Ofisial";
+  violation: string;
+  sanction: string;
+  fineAmount: string;
+  appealDeadline: string;
+  status: "Berkekuatan Hukum Tetap" | "Masa Banding";
+}
+
+export const komdisRegistryData: KomdisDecision[] = [
+  { skNumber: "SK-KOMDIS/014/ASPROV-JBR/XI/2026", date: "28 November 2026", respondent: "Fajar Pratama (Bina Sentra)", entityType: "Pemain", violation: "Tindakan tidak sportif kartu merah langsung (menjegal dari belakang)", sanction: "Larangan bermain 2 pertandingan resmi kompetisi PSSI", fineAmount: "Rp 500.000,-", appealDeadline: "05 Desember 2026", status: "Berkekuatan Hukum Tetap" },
+  { skNumber: "SK-KOMDIS/015/ASPROV-JBR/XII/2026", date: "04 Desember 2026", respondent: "SSB Putra Panjalu U-15", entityType: "Klub", violation: "Memainkan pemain tanpa verifikasi keabsahan dokumen Dapodik", sanction: "Diskualifikasi dari turnamen & denda pembinaan", fineAmount: "Rp 2.500.000,-", appealDeadline: "12 Desember 2026", status: "Masa Banding" },
+];

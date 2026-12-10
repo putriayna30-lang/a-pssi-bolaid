@@ -13,7 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
 import { useFieldResilience } from "@/components/boladid/field-resilience";
-import { applications, orgQueue, person, refereeMatch, roles, roster, schedule, scoutProfiles, screeningDocs, skills, weeklyFixtures } from "@/lib/boladid-data";
+import { applications, initialConsentAudits, orgQueue, parentKidsList, person, refereeMatch, roles, roster, schedule, scoutProfiles, screeningDocs, skills, weeklyFixtures, type ChildRecord, type ConsentAuditItem } from "@/lib/boladid-data";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Beranda — A-PSSI BoladID" }, { name: "description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:title", content: "Beranda — A-PSSI BoladID" }, { property: "og:description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -158,25 +158,27 @@ function PlayerHome() {
 }
 
 function ParentHome() {
-  const [kids, setKids] = useState([
-    { id: "rizky", name: "Rizky Pratama", team: "U-15 Elite · SSB Garuda Muda", att: 96, nik: "3273011501110001", nisn: "0115240196", verified: true },
-    { id: "nadia", name: "Nadia Pratama", team: "U-10 Putri · SSB Garuda Muda", att: 88, nik: "3273012201170002", nisn: "0175098412", verified: true },
-  ]);
-  const [activeChildId, setActiveChildId] = useState("rizky");
+  const [kids, setKids] = useState<ChildRecord[]>(parentKidsList);
+  const [activeChildId, setActiveChildId] = useState(parentKidsList[0]?.id ?? "");
   const [isLinkChildOpen, setIsLinkChildOpen] = useState(false);
   const [isConsentOpen, setIsConsentOpen] = useState(false);
   const [linkName, setLinkName] = useState("");
   const [linkNik, setLinkNik] = useState("");
   const [linkNisn, setLinkNisn] = useState("");
   const [linkDoc, setLinkDoc] = useState("");
-  const [consents, setConsents] = useState({
-    emergencyMedical: true,
-    matchPhoto: true,
-    verifiedScout: false,
-    awayTrip: false,
-  });
+  const [consents, setConsents] = useState(parentKidsList[0]?.consents ?? { emergencyMedical: false, matchPhoto: false, verifiedScout: false, awayTrip: false });
+  const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [consentAudits, setConsentAudits] = useState<ConsentAuditItem[]>(initialConsentAudits);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [revocationReason, setRevocationReason] = useState("");
 
   const activeChild = kids.find((kid) => kid.id === activeChildId) ?? kids[0];
+
+  const selectChild = (childId: string) => {
+    setActiveChildId(childId);
+    const selected = kids.find((kid) => kid.id === childId);
+    if (selected) setConsents(selected.consents);
+  };
 
   const linkNewChild = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -184,14 +186,16 @@ function ParentHome() {
       toast.error("Verifikasi Data Anak Belum Lengkap", { description: "Periksa nama, NIK 16 digit, NISN 10 digit, dan berkas KK/Akta." });
       return;
     }
-    const newKid = {
+    const newKid: ChildRecord = {
       id: `child-${Date.now()}`,
       name: linkName.trim(),
+      footballId: `BID-NEW-${linkNisn}`,
+      category: "Menunggu Verifikasi",
       team: "Menunggu Konfirmasi SSB",
+      dob: "Belum diverifikasi",
       att: 0,
-      nik: linkNik,
-      nisn: linkNisn,
       verified: false,
+      consents: { emergencyMedical: false, matchPhoto: false, verifiedScout: false, awayTrip: false },
     };
     setKids((current) => [...current, newKid]);
     setActiveChildId(newKid.id);
@@ -204,8 +208,20 @@ function ParentHome() {
   };
 
   const saveConsents = () => {
+    setKids((current) => current.map((kid) => kid.id === activeChild.id ? { ...kid, consents } : kid));
     setIsConsentOpen(false);
-    toast.success("Preferensi Safeguarding & PDP Disimpan", { description: "Persetujuan ini hanya berlaku untuk profil anak yang sedang aktif." });
+    toast.success("Preferensi Safeguarding & PDP Disimpan", { description: "Persetujuan hanya berlaku untuk profil anak yang sedang aktif." });
+  };
+
+  const revokeConsent = (item: ConsentAuditItem) => {
+    if (!revocationReason.trim()) {
+      toast.error("Alasan pencabutan izin wajib diisi.");
+      return;
+    }
+    setConsentAudits((current) => current.map((audit) => audit.id === item.id ? { ...audit, status: "revoked", revokedDate: "10 Desember 2026 · 15:20 WIB", revocationReason: revocationReason.trim() } : audit));
+    setRevokingId(null);
+    setRevocationReason("");
+    toast.success("Izin berhasil dicabut", { description: "Status publikasi dan jejak audit telah diperbarui." });
   };
 
   if (!activeChild) return <PageHeader title="Belum ada profil anak" />;
@@ -215,19 +231,19 @@ function ParentHome() {
       <PageHeader
         title="Ruang Kerja Orang Tua / Wali"
         subtitle="Safeguarding anak & persetujuan konsensus terverifikasi"
-        actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setIsLinkChildOpen(true)} className="min-h-11 gap-2"><Users className="h-4 w-4" />Tautkan Anak Baru</Button><Button onClick={() => setIsConsentOpen(true)} className="min-h-11 gap-2"><ShieldCheck className="h-4 w-4 text-gold" />Pusat Konsensus</Button></div>}
+        actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setIsLinkChildOpen(true)} className="min-h-11 gap-2"><Users className="h-4 w-4" />Tautkan Anak Baru</Button><Button variant="outline" onClick={() => setIsAuditOpen(true)} className="min-h-11 gap-2"><ShieldCheck className="h-4 w-4 text-primary" />Audit & Penarikan Konsensus (UU PDP)</Button><Button onClick={() => setIsConsentOpen(true)} className="min-h-11 gap-2"><ShieldCheck className="h-4 w-4 text-gold" />Pusat Konsensus</Button></div>}
       />
 
       <Panel title="Pilih Anak Aktif" className="mb-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="w-full sm:max-w-md"><Label>Profil Anak</Label><Select value={activeChildId} onValueChange={setActiveChildId}><SelectTrigger className="mt-1.5 min-h-11"><SelectValue /></SelectTrigger><SelectContent>{kids.map((kid) => <SelectItem key={kid.id} value={kid.id}>{kid.name} · {kid.team}</SelectItem>)}</SelectContent></Select></div>
+          <div className="w-full sm:max-w-md"><Label>Profil Anak</Label><Select value={activeChildId} onValueChange={selectChild}><SelectTrigger className="mt-1.5 min-h-11"><SelectValue /></SelectTrigger><SelectContent>{kids.map((kid) => <SelectItem key={kid.id} value={kid.id}>{kid.name} · {kid.team}</SelectItem>)}</SelectContent></Select></div>
           <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs"><ShieldCheck className="h-4 w-4 text-success" />{activeChild.verified ? "Identitas Terverifikasi" : "Menunggu Verifikasi"}</div>
         </div>
       </Panel>
 
       <div className="grid gap-4 md:grid-cols-2">
         {kids.map((kid) => (
-          <button key={kid.id} type="button" onClick={() => setActiveChildId(kid.id)} className={`min-h-32 text-left ${activeChildId === kid.id ? "" : ""}`}>
+          <button key={kid.id} type="button" onClick={() => selectChild(kid.id)} className="min-h-32 text-left">
             <Panel className={activeChildId === kid.id ? "border-primary/50 bg-primary/5" : "hover:border-primary/30"}>
               <div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-full bg-primary font-display font-bold text-gold">{kid.name.split(" ").map((word) => word[0]).join("").slice(0, 2)}</div><div className="min-w-0"><div className="font-display font-bold">{kid.name}</div><div className="text-xs text-muted-foreground">{kid.team}</div></div></div>
               <div className="mt-4 text-sm">Kehadiran {kid.att}%</div><Progress value={kid.att} className="mt-1" />
@@ -252,6 +268,8 @@ function ParentHome() {
         { key: "verifiedScout" as const, title: "Peninjauan Agen / Pemandu Bakat Terverifikasi", description: "Memungkinkan agen dan pemandu bakat berlisensi mengakses data pembinaan terbatas.", icon: UserCheck },
         { key: "awayTrip" as const, title: "Izin Laga Tandang Luar Kota", description: "Mengizinkan perjalanan, akomodasi, dan pertandingan tandang yang disetujui SSB.", icon: MapPin },
       ].map((item) => { const Icon = item.icon; return <div key={item.key} className="flex items-start justify-between gap-4 rounded-lg border p-3.5"><div className="flex gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" /><div><div className="text-sm font-semibold">{item.title}</div><div className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.description}</div></div></div><Switch checked={consents[item.key]} onCheckedChange={(checked) => setConsents((current) => ({ ...current, [item.key]: checked }))} aria-label={item.title} /></div>; })}</div><div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground"><strong className="text-primary">Standar perlindungan:</strong> Child Safeguarding PSSI, minimisasi data, hak akses terbatas, dan pemrosesan sesuai UU PDP 27/2022.</div><DialogFooter><Button variant="outline" onClick={() => setIsConsentOpen(false)}>Batal</Button><Button onClick={saveConsents}>Simpan Persetujuan</Button></DialogFooter></DialogContent></Dialog>
+
+      <Dialog open={isAuditOpen} onOpenChange={setIsAuditOpen}><DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" />Audit Persetujuan UU PDP</DialogTitle><DialogDescription>Jejak pemberian dan pencabutan persetujuan bagi profil anak yang terhubung.</DialogDescription></DialogHeader><div className="space-y-3">{consentAudits.filter((item) => item.childName === activeChild.name).map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="font-semibold">{item.consentType}</div><div className="mt-1 text-xs text-muted-foreground">{item.id} · {item.guardianName}</div></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.status === "active" ? "bg-success/15 text-success" : "bg-destructive/10 text-destructive"}`}>{item.status === "active" ? "Aktif" : "Dicabut"}</span></div><dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2"><div><dt className="text-muted-foreground">Tanggal persetujuan</dt><dd className="mt-0.5 font-medium">{item.grantedDate}</dd></div>{item.revokedDate && <div><dt className="text-muted-foreground">Tanggal pencabutan</dt><dd className="mt-0.5 font-medium">{item.revokedDate}</dd></div>}</dl>{item.revocationReason && <p className="mt-2 rounded-md bg-muted p-2 text-xs">Alasan pencabutan: {item.revocationReason}</p>}<p className="mt-3 break-all font-mono text-[10px] text-muted-foreground">{item.digitalFingerprint}</p>{item.status === "active" && (revokingId === item.id ? <div className="mt-3 space-y-2 border-t pt-3"><p className="text-xs font-medium">Apakah Anda yakin ingin mencabut izin hak siar media untuk anak ini? Foto dan nama anak tidak akan lagi dimuat di galeri publik turnamen.</p><Textarea value={revocationReason} onChange={(event) => setRevocationReason(event.target.value)} placeholder="Tuliskan alasan pencabutan yang resmi" /><div className="flex justify-end gap-2"><Button variant="outline" size="sm" onClick={() => { setRevokingId(null); setRevocationReason(""); }}>Batalkan</Button><Button variant="destructive" size="sm" onClick={() => revokeConsent(item)}>Cabut Izin</Button></div></div> : <Button variant="outline" size="sm" className="mt-3 border-destructive text-destructive" onClick={() => setRevokingId(item.id)}>Cabut Izin</Button>)}</div>)}</div><DialogFooter><Button onClick={() => setIsAuditOpen(false)}>Tutup Audit</Button></DialogFooter></DialogContent></Dialog>
     </>
   );
 }
