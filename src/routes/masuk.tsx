@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
@@ -33,6 +33,7 @@ function Page() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingForgot, setIsLoadingForgot] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<"request" | "otp" | "reset">("request");
@@ -49,6 +50,22 @@ function Page() {
     setNewPassword("");
     setConfirmPassword("");
   };
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setIsForgotOpen(true);
+        setForgotStep("reset");
+      }
+    });
+
+    if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") {
+      setIsForgotOpen(true);
+      setForgotStep("reset");
+    }
+
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -93,7 +110,7 @@ function Page() {
     }
   };
 
-  const handleResetComplete = (event: FormEvent<HTMLFormElement>) => {
+  const handleResetComplete = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (newPassword.length < 8) {
       toast.error("Kata sandi baru minimal 8 karakter.");
@@ -103,8 +120,55 @@ function Page() {
       toast.error("Konfirmasi kata sandi tidak cocok.");
       return;
     }
-    toast.success("Kata sandi berhasil diperbarui. Silakan masuk.");
-    resetForgotFlow();
+
+    setIsLoadingForgot(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        toast.error("Gagal Memperbarui Kata Sandi", { description: error.message });
+        return;
+      }
+
+      toast.success("Kata sandi berhasil diperbarui. Silakan masuk.");
+      resetForgotFlow();
+    } catch (error) {
+      toast.error("Gagal Memperbarui Kata Sandi", {
+        description: error instanceof Error ? error.message : "Terjadi kesalahan jaringan.",
+      });
+    } finally {
+      setIsLoadingForgot(false);
+    }
+  };
+
+  const handleForgotRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!forgotContact.trim() || !forgotContact.includes("@")) {
+      toast.error("Harap masukkan alamat email yang valid.");
+      return;
+    }
+
+    setIsLoadingForgot(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotContact.trim(), {
+        redirectTo: `${window.location.origin}/masuk`,
+      });
+
+      if (error) {
+        toast.error("Gagal Mengirim Tautan", {
+          description: error.message || "Email tidak ditemukan atau terjadi kendala sistem.",
+        });
+        return;
+      }
+
+      toast.success("Tautan Pemulihan Terkirim!", {
+        description: `Instruksi pembaruan kata sandi telah dikirim ke ${forgotContact.trim()}. Periksa kotak masuk atau spam Anda.`,
+      });
+      resetForgotFlow();
+    } catch {
+      toast.error("Terjadi kendala saat mengirim email pemulihan.");
+    } finally {
+      setIsLoadingForgot(false);
+    }
   };
 
   return (
@@ -196,7 +260,7 @@ function Page() {
             </DialogTitle>
             <DialogDescription>
               {forgotStep === "request" &&
-                "Masukkan nomor ponsel atau email terdaftar untuk menerima kode OTP pemulihan."}
+                "Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi."}
               {forgotStep === "otp" &&
                 `Masukkan kode OTP 6 digit yang dikirimkan ke ${forgotContact}.`}
               {forgotStep === "reset" &&
@@ -204,32 +268,31 @@ function Page() {
             </DialogDescription>
           </DialogHeader>
           {forgotStep === "request" && (
-            <div className="space-y-3">
+            <form onSubmit={handleForgotRequest} className="space-y-3">
               <label htmlFor="reset-contact" className="block text-sm font-medium">
-                Nomor ponsel atau email terdaftar
+                Email terdaftar
               </label>
               <input
                 id="reset-contact"
+                type="email"
+                required
+                autoComplete="email"
                 autoFocus
                 className={inputCls}
                 value={forgotContact}
                 onChange={(event) => setForgotContact(event.target.value)}
-                placeholder="08123456789 atau email@domain.com"
+                placeholder="email@domain.com"
               />
               <DialogFooter>
                 <button
-                  type="button"
-                  disabled={forgotContact.trim().length < 5}
-                  onClick={() => {
-                    toast.info(`Kode reset dikirimkan ke ${forgotContact.trim()}`);
-                    setForgotStep("otp");
-                  }}
+                  type="submit"
+                  disabled={isLoadingForgot}
                   className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Kirim Kode Reset
+                  {isLoadingForgot ? "Mengirim tautan..." : "Kirim Tautan Pemulihan"}
                 </button>
               </DialogFooter>
-            </div>
+            </form>
           )}
           {forgotStep === "otp" && (
             <div className="space-y-3">
@@ -301,9 +364,10 @@ function Page() {
               <DialogFooter>
                 <button
                   type="submit"
+                  disabled={isLoadingForgot}
                   className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground"
                 >
-                  Simpan Kata Sandi
+                  {isLoadingForgot ? "Menyimpan..." : "Simpan Kata Sandi"}
                 </button>
               </DialogFooter>
             </form>

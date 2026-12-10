@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
 import { useRole } from "@/components/boladid/role-context";
+import { supabase } from "@/integrations/supabase/client";
 import type { RoleKey } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 
@@ -94,12 +95,14 @@ function Page() {
   const [step, setStep] = useState(0);
   const [pick, setPick] = useState<RoleKey>("player");
   const [roleExtraData, setRoleExtraData] = useState("");
-  const { setRole } = useRole();
+  const { refreshRoles } = useRole();
   const navigate = useNavigate();
   const next = () => setStep((s) => Math.min(s + 1, steps.length - 1));
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [otp, setOtp] = useState("");
   const [otpChannel, setOtpChannel] = useState<"whatsapp" | "sms">("whatsapp");
   const [timer, setTimer] = useState(60);
@@ -166,11 +169,85 @@ function Page() {
       );
       return;
     }
-    setRole(pick);
     toast.success(
       `Peran ${roleOptions.find((role) => role.key === pick)?.label} berhasil didaftarkan.`,
     );
     next();
+  };
+
+  const handleCompleteRegistration = async () => {
+    if (!email.trim() || !password) {
+      toast.error("Data akun tidak lengkap. Silakan periksa kembali email dan kata sandi.");
+      setStep(0);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            registration_role: pick,
+          },
+        },
+      });
+
+      if (authError) {
+        toast.error("Pendaftaran Akun Gagal", {
+          description: authError.message || "Terjadi kendala saat mendaftarkan akun.",
+        });
+        return;
+      }
+
+      const user = authData.user;
+      if (user && authData.session) {
+        const { error: profileError } = await supabase.from("profiles").upsert({
+          user_id: user.id,
+          full_name: fullName.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+        });
+        if (profileError) {
+          console.warn("[Register] Gagal menyimpan profil:", profileError.message);
+        }
+
+        const { error: roleError } = await supabase.from("user_roles").upsert(
+          {
+            user_id: user.id,
+            role: pick,
+            is_active: true,
+          },
+          { onConflict: "user_id,role" },
+        );
+        if (roleError) {
+          console.warn("[Register] Gagal menetapkan peran:", roleError.message);
+        } else if (authData.session) {
+          await refreshRoles(pick);
+        }
+      }
+
+      if (authData.session) {
+        toast.success("Football ID & Akun Berhasil Didaftarkan!", {
+          description: `Selamat datang di ruang kerja resmi A-PSSI BoladID, ${fullName}!`,
+        });
+        void navigate({ to: "/app" });
+      } else {
+        toast.success("Pendaftaran Berhasil!", {
+          description: "Silakan masuk dengan email dan kata sandi yang baru Anda buat.",
+        });
+        void navigate({ to: "/masuk" });
+      }
+    } catch (err) {
+      toast.error("Gagal Menyelesaikan Pendaftaran", {
+        description: err instanceof Error ? err.message : "Terjadi kesalahan jaringan.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const passwordStrength = [
@@ -216,6 +293,18 @@ function Page() {
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
               placeholder="Contoh: Rizky Pratama"
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Alamat email aktif
+            <input
+              required
+              type="email"
+              autoComplete="email"
+              className={inputCls + " mt-1.5"}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="nama@email.com"
             />
           </label>
           <label className="block text-sm font-medium">
@@ -623,13 +712,12 @@ function Page() {
             Dokumen pendukung peran dapat dilengkapi dari ruang kerja Anda.
           </p>
           <button
-            onClick={() => {
-              setRole(pick);
-              void navigate({ to: "/app" });
-            }}
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleCompleteRegistration}
             className="w-full rounded-lg bg-accent py-3 font-semibold text-accent-foreground hover:bg-accent/90"
           >
-            Masuk ke Ruang Kerja Saya
+            {isSubmitting ? "Mendaftarkan ke Database..." : "Masuk ke Ruang Kerja Saya"}
           </button>
         </div>
       )}

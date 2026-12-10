@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { RoleKey } from "@/lib/boladid-data";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface RoleContextType {
   role: RoleKey;
   setRole: (r: RoleKey) => void;
+  refreshRoles: (preferredRole?: RoleKey) => Promise<void>;
   assignedRoles: RoleKey[];
   isLoadingRoles: boolean;
   userEmail: string | null;
@@ -15,6 +16,7 @@ interface RoleContextType {
 const Ctx = createContext<RoleContextType>({
   role: "player",
   setRole: () => {},
+  refreshRoles: async () => {},
   assignedRoles: [],
   isLoadingRoles: true,
   userEmail: null,
@@ -26,13 +28,13 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   const [assignedRoles, setAssignedRoles] = useState<RoleKey[]>([]);
   const [isLoadingRoles, setIsLoadingRoles] = useState(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const rolesRequestId = useRef(0);
 
   useEffect(() => {
     let active = true;
-    let requestId = 0;
 
     const syncSession = async (session: Session | null) => {
-      const currentRequestId = ++requestId;
+      const currentRequestId = ++rolesRequestId.current;
       setUserEmail(session?.user.email ?? null);
 
       if (!session) {
@@ -55,7 +57,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
         rolesFromDb = [];
       }
 
-      if (!active || currentRequestId !== requestId) return;
+      if (!active || currentRequestId !== rolesRequestId.current) return;
 
       const nextRoles: RoleKey[] = rolesFromDb.length > 0 ? rolesFromDb : ["player"];
       setAssignedRoles(nextRoles);
@@ -84,6 +86,45 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const refreshRoles = async (preferredRole?: RoleKey) => {
+    const currentRequestId = ++rolesRequestId.current;
+    setIsLoadingRoles(true);
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const session = sessionData.session;
+      setUserEmail(session?.user.email ?? null);
+
+      if (!session) {
+        setAssignedRoles([]);
+        setRoleState("player");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", session.user.id)
+        .eq("is_active", true);
+
+      if (currentRequestId !== rolesRequestId.current) return;
+
+      const rolesFromDb = error ? [] : (data ?? []).map((row) => row.role as RoleKey);
+      setAssignedRoles(rolesFromDb.length > 0 ? rolesFromDb : ["player"]);
+      setRoleState((currentRole) => {
+        if (preferredRole && rolesFromDb.includes(preferredRole)) return preferredRole;
+        if (rolesFromDb.includes(currentRole)) return currentRole;
+        return rolesFromDb[0] ?? "player";
+      });
+    } catch {
+      if (currentRequestId !== rolesRequestId.current) return;
+      setAssignedRoles(["player"]);
+      setRoleState("player");
+    } finally {
+      if (currentRequestId === rolesRequestId.current) setIsLoadingRoles(false);
+    }
+  };
+
   const setRole = (r: RoleKey) => {
     if (!assignedRoles.includes(r)) return;
     setRoleState(r);
@@ -98,7 +139,9 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ role, setRole, assignedRoles, isLoadingRoles, userEmail, logout }}>
+    <Ctx.Provider
+      value={{ role, setRole, refreshRoles, assignedRoles, isLoadingRoles, userEmail, logout }}
+    >
       {children}
     </Ctx.Provider>
   );
