@@ -32,6 +32,7 @@ import { Route as AppPassportRouteImport } from './routes/app.passport'
 import { Route as AppRefereeRouteImport } from './routes/app.referee'
 import { Route as AppReviewRouteImport } from './routes/app.review'
 import { Route as AppScoutRouteImport } from './routes/app.scout'
+import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as AppTeamRouteImport } from './routes/app.team'
 
 const IndexRoute = IndexRouteImport.update({
@@ -149,6 +150,11 @@ const AppScoutRoute = AppScoutRouteImport.update({
   path: '/scout',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTeamRoute = AppTeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/app/referee': typeof AppRefereeRoute
   '/app/review': typeof AppReviewRoute
   '/app/scout': typeof AppScoutRoute
+  '/app/settings': typeof AppSettingsRoute
   '/app/team': typeof AppTeamRoute
   '/app/': typeof AppIndexRoute
 }
@@ -203,6 +210,7 @@ export interface FileRoutesByTo {
   '/app/referee': typeof AppRefereeRoute
   '/app/review': typeof AppReviewRoute
   '/app/scout': typeof AppScoutRoute
+  '/app/settings': typeof AppSettingsRoute
   '/app/team': typeof AppTeamRoute
   '/app': typeof AppIndexRoute
 }
@@ -230,6 +238,7 @@ export interface FileRoutesById {
   '/app/referee': typeof AppRefereeRoute
   '/app/review': typeof AppReviewRoute
   '/app/scout': typeof AppScoutRoute
+  '/app/settings': typeof AppSettingsRoute
   '/app/team': typeof AppTeamRoute
   '/app/': typeof AppIndexRoute
 }
@@ -258,6 +267,7 @@ export interface FileRouteTypes {
     | '/app/referee'
     | '/app/review'
     | '/app/scout'
+    | '/app/settings'
     | '/app/team'
     | '/app/'
   fileRoutesByTo: FileRoutesByTo
@@ -283,6 +293,7 @@ export interface FileRouteTypes {
     | '/app/referee'
     | '/app/review'
     | '/app/scout'
+    | '/app/settings'
     | '/app/team'
     | '/app'
   id:
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/app/referee'
     | '/app/review'
     | '/app/scout'
+    | '/app/settings'
     | '/app/team'
     | '/app/'
   fileRoutesById: FileRoutesById
@@ -486,6 +498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppScoutRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/settings': {
+      id: '/app/settings'
+      path: '/settings'
+      fullPath: '/app/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/team': {
       id: '/app/team'
       path: '/team'
@@ -512,6 +531,7 @@ interface AppRouteChildren {
   AppRefereeRoute: typeof AppRefereeRoute
   AppReviewRoute: typeof AppReviewRoute
   AppScoutRoute: typeof AppScoutRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
 }
@@ -532,6 +552,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRefereeRoute: AppRefereeRoute,
   AppReviewRoute: AppReviewRoute,
   AppScoutRoute: AppScoutRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
 }

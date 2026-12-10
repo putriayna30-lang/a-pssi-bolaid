@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import {
   Award,
   BadgeCheck,
+  BookOpen,
   Building2,
   Calendar,
   CheckCircle2,
@@ -41,11 +42,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ssbAgeGroupsData,
+  ssbCurriculumsData,
   ssbInventoryData,
   ssbProfileData,
   ssbStaffData,
   ssbTransfersData,
   type SSBAgeGroup,
+  type SSBCurriculumItem,
   type SSBInventoryItem,
   type SSBStudentTransfer,
 } from "@/lib/boladid-data";
@@ -87,6 +90,7 @@ function AcademyWorkspacePage() {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [selectedCurriculum, setSelectedCurriculum] = useState<SSBCurriculumItem | null>(null);
   const [newTransfer, setNewTransfer] = useState({
     playerName: "",
     footballId: "",
@@ -230,7 +234,7 @@ function AcademyWorkspacePage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-5">
           <TabsTrigger value="legalitas" className="gap-2">
             <ShieldCheck className="h-4 w-4" />
             <span>Legalitas & Akreditasi</span>
@@ -242,6 +246,10 @@ function AcademyWorkspacePage() {
           <TabsTrigger value="mutasi" className="gap-2">
             <FileCheck className="h-4 w-4" />
             <span>Mutasi ({transfers.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="kurikulum" className="gap-2">
+            <BookOpen className="h-4 w-4" />
+            <span>Kurikulum Filanesia</span>
           </TabsTrigger>
           <TabsTrigger value="inventaris" className="gap-2">
             <Package className="h-4 w-4" />
@@ -435,6 +443,31 @@ function AcademyWorkspacePage() {
           </Panel>
         </TabsContent>
 
+        <TabsContent value="kurikulum" className="space-y-6">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {ssbCurriculumsData.map((curriculum) => (
+              <Panel key={curriculum.id} title={curriculum.title}>
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary">{curriculum.ageCategory}</Badge>
+                    <Badge className="bg-success/15 text-success">{curriculum.accreditationLevel}</Badge>
+                    {curriculum.approvedByAsprov && <Badge variant="outline">Disetujui Asprov</Badge>}
+                  </div>
+                  <p className="text-sm text-muted-foreground">{curriculum.documentSummary}</p>
+                  <dl className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3 text-xs">
+                    <div><dt className="text-muted-foreground">Durasi</dt><dd className="mt-1 font-bold">{curriculum.durationWeeks} minggu</dd></div>
+                    <div><dt className="text-muted-foreground">Sesi</dt><dd className="mt-1 font-bold">{curriculum.sessionsCount} sesi</dd></div>
+                    <div><dt className="text-muted-foreground">Fokus</dt><dd className="mt-1 font-bold">{curriculum.focus}</dd></div>
+                  </dl>
+                  <Button variant="outline" onClick={() => setSelectedCurriculum(curriculum)} className="gap-2">
+                    <FileText className="h-4 w-4" /> Lihat Silabus Lengkap (Viewer PDF)
+                  </Button>
+                </div>
+              </Panel>
+            ))}
+          </div>
+        </TabsContent>
+
         <TabsContent value="inventaris" className="space-y-6">
           <Panel title="Staf Pelatih & Tenaga Pendukung Akademi">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -547,6 +580,27 @@ function AcademyWorkspacePage() {
         </TabsContent>
 
       </Tabs>
+
+      <Dialog open={selectedCurriculum !== null} onOpenChange={(open) => !open && setSelectedCurriculum(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{selectedCurriculum?.title}</DialogTitle>
+            <DialogDescription>{selectedCurriculum?.documentSummary}</DialogDescription>
+          </DialogHeader>
+          {selectedCurriculum && (
+            <div className="space-y-3">
+              {selectedCurriculum.phases.map((phase, index) => (
+                <div key={phase.name} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[56px_1fr_70px]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">{index + 1}</div>
+                  <div><div className="font-semibold">{phase.name}</div><p className="mt-1 text-xs text-muted-foreground">{phase.objective}</p></div>
+                  <div className="text-right text-sm font-bold">{phase.minutes} menit</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <DialogFooter><Button onClick={() => setSelectedCurriculum(null)}>Tutup Viewer Silabus</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={isTransferModalOpen} onOpenChange={setIsTransferModalOpen}>
         <DialogContent className="sm:max-w-lg">

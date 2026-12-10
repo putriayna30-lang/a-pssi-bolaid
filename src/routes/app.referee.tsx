@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, CheckCircle2, ClipboardCheck, Flag, MapPin, Send, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ClipboardCheck, Download, Flag, MapPin, Send, ShieldCheck, XCircle } from "lucide-react";
 import { PageHeader, Panel, StatusBadge } from "@/components/boladid/ui-bits";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,6 +68,20 @@ function Page() {
     toast.success("Berita acara ditandatangani", { description: `Disahkan oleh ${signatureName.trim()} · ${incidents.length} insiden tercatat.` });
   };
 
+  const handleExportC01Form = () => {
+    const content = `BERITA ACARA PERTANDINGAN (FORMULIR C-01)\nKOMITE WASIT PSSI\nNomor ST: ${appointments[0]?.letterNumber ?? "ST-WASIT/088"}\nLaga: ${match.home} vs ${match.away}\nSkor Akhir: ${match.homeScore} - ${match.awayScore}\nWasit Utama: ${match.referee}\nTotal Insiden: ${incidents.length}\nStatus: Sah Ditandatangani Secara Digital`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `Formulir_C01_${match.home}_vs_${match.away}.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    toast.success("Salinan Formulir C-01 resmi berhasil diunduh");
+  };
+
   return <>
     <PageHeader title="Operasional Wasit & Perangkat Laga" subtitle="Konfirmasi surat tugas Asprov, geofence stadion, digital match sheet, dan screening DSP." />
     <Tabs defaultValue="live-match" className="space-y-6"><TabsList className="grid w-full max-w-md grid-cols-2"><TabsTrigger value="live-match">Laga Aktif & DSP</TabsTrigger><TabsTrigger value="appointments">Surat Tugas & Kehadiran</TabsTrigger></TabsList>
@@ -78,7 +92,7 @@ function Page() {
 
           <Panel title="Screening Daftar Susunan Pemain (DSP)"><Tabs defaultValue="team-0"><TabsList className="grid w-full grid-cols-2"><TabsTrigger value="team-0">{match.lineups[0]?.team ?? "Tim Kandang"}</TabsTrigger><TabsTrigger value="team-1">{match.lineups[1]?.team ?? "Tim Tamu"}</TabsTrigger></TabsList>{match.lineups.map((lineup, index) => <TabsContent key={lineup.team} value={`team-${index}`}><div className="overflow-x-auto"><table className="w-full min-w-[500px] text-left text-xs"><thead className="border-b uppercase text-muted-foreground"><tr><th className="py-2 pr-2">No.</th><th className="py-2 pr-2">Pemain</th><th className="py-2 pr-2">Status</th><th className="py-2 pr-2">Wajah</th><th className="py-2">Football ID</th></tr></thead><tbody className="divide-y">{lineup.players.map((player) => { const key = `${lineup.team}-${player.number}`; const photoValid = photoChecks[key] ?? player.photoVerified; return <tr key={key}><td className="py-2.5 pr-2 font-bold">{player.number}</td><td className="py-2.5 pr-2"><div className="font-semibold">{player.name}</div><div className="text-muted-foreground">{player.position}</div></td><td className="py-2.5 pr-2">{player.starter ? "Inti" : "Cadangan"}</td><td className="py-2.5 pr-2"><button type="button" onClick={() => setPhotoChecks((current) => ({ ...current, [key]: !photoValid }))} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] ${photoValid ? "border-success/30 bg-success/10 text-success" : "text-muted-foreground hover:bg-secondary"}`}><Check className="h-3 w-3" />{photoValid ? "Cocok" : "Periksa"}</button></td><td className="py-2.5">{player.idValid ? <StatusBadge status="verified" /> : <StatusBadge status="revision" />}</td></tr>; })}</tbody></table></div></TabsContent>)}</Tabs></Panel>
 
-          <Panel title="Riwayat Log Insiden Pertandingan" className="lg:col-span-2" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>{incidents.length ? <ol className="divide-y">{incidents.map((incident, index) => <li key={`${incident.description}-${index}`} className="flex gap-3 py-2.5 text-sm"><span className="shrink-0 font-semibold text-accent">{incident.minute}&apos;</span><span>{incident.description}</span></li>)}</ol> : <p className="py-3 text-sm text-muted-foreground">Belum ada insiden tercatat.</p>}<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-xs text-muted-foreground">{incidents.length} insiden tercatat · {closed ? `Disahkan ${signatureName}` : "Belum ditutup"}</span><Button disabled={closed} onClick={() => setSignatureOpen(true)}>{closed ? "Berita Acara Ditutup & Sah" : "Tutup Berita Acara Pertandingan (BAP)"}</Button></div></Panel>
+          <Panel title="Riwayat Log Insiden Pertandingan" className="lg:col-span-2" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>{incidents.length ? <ol className="divide-y">{incidents.map((incident, index) => <li key={`${incident.description}-${index}`} className="flex gap-3 py-2.5 text-sm"><span className="shrink-0 font-semibold text-accent">{incident.minute}&apos;</span><span>{incident.description}</span></li>)}</ol> : <p className="py-3 text-sm text-muted-foreground">Belum ada insiden tercatat.</p>}<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-xs text-muted-foreground">{incidents.length} insiden tercatat · {closed ? `Disahkan ${signatureName}` : "Belum ditutup"}</span><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={handleExportC01Form} className="gap-2"><Download className="h-4 w-4" /> Unduh Formulir C-01 (BAP)</Button><Button disabled={closed} onClick={() => setSignatureOpen(true)}>{closed ? "Berita Acara Ditutup & Sah" : "Tutup Berita Acara Pertandingan (BAP)"}</Button></div></div></Panel>
         </div>
       </TabsContent>
 

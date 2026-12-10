@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Bell, BookOpen, Building2, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Sparkles, Trophy, Users, ClipboardCheck } from "lucide-react";
+import { BarChart3, Bell, BookOpen, Building2, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, Settings, ShieldCheck, Sparkles, Trophy, Users, ClipboardCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
@@ -9,7 +9,7 @@ import { useRole } from "./role-context";
 import { GlobalSearchTrigger } from "./global-search";
 import { FieldConnectionBar } from "./field-resilience";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club" | "/app/academy" | "/app/analytics"; label: string; icon: LucideIcon };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club" | "/app/academy" | "/app/analytics" | "/app/settings"; label: string; icon: LucideIcon };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
@@ -147,6 +147,9 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
             <DropdownMenuSeparator />
           </div>
         ))}
+        <DropdownMenuItem asChild>
+          <Link to="/app/settings" className="flex items-center gap-2"><Settings className="h-4 w-4" /> Pengaturan &amp; Keamanan</Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/"><LogOut className="h-4 w-4" /> Keluar</Link>
         </DropdownMenuItem>

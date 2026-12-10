@@ -839,6 +839,56 @@ export interface CompetitionDetailData {
   topScorers: Array<{ rank: number; name: string; team: string; goals: number }>;
 }
 
+export interface SSBCurriculumItem {
+  id: string;
+  title: string;
+  ageCategory: string;
+  focus: string;
+  durationWeeks: number;
+  accreditationLevel: "Bintang 1" | "Bintang 2" | "Bintang 3";
+  sessionsCount: number;
+  approvedByAsprov: boolean;
+  documentSummary: string;
+  phases: Array<{ name: string; minutes: number; objective: string }>;
+}
+
+export const ssbCurriculumsData: SSBCurriculumItem[] = [
+  {
+    id: "CURR-KU10-2026",
+    title: "Kurikulum Grassroots: Kegembiraan & Penguasaan Bola Dasar",
+    ageCategory: "KU-10 (Grassroots)",
+    focus: "Ball mastery, 1v1 play, dan penanaman nilai fair play",
+    durationWeeks: 16,
+    accreditationLevel: "Bintang 3",
+    sessionsCount: 48,
+    approvedByAsprov: true,
+    documentSummary: "Silabus 4 fase berstandar Filanesia dengan bola nomor 4 dan lapangan 50x35m. Menekankan sentuhan bola maksimal tanpa tekanan hasil pertandingan.",
+    phases: [
+      { name: "Pemanasan Bermain (Fun Games)", minutes: 15, objective: "Aktivasi koordinasi fisik dan kelincahan dengan bola" },
+      { name: "Penguasaan Teknik 1v1", minutes: 25, objective: "Dribbling dua arah dan keberanian duel individu" },
+      { name: "Permainan Lapangan Kecil (SSG 4v4)", minutes: 35, objective: "Pengambilan keputusan mandiri tanpa intervensi keras" },
+      { name: "Refleksi & Fun Shooting", minutes: 15, objective: "Pendinginan dan penanaman disiplin sportif" },
+    ],
+  },
+  {
+    id: "CURR-KU15-2026",
+    title: "Kurikulum Pengembangan Taktikal: 3 Momen Filanesia",
+    ageCategory: "KU-15 (Youth Development)",
+    focus: "Transisi menyerang-bertahan, position play, dan pressing terstruktur",
+    durationWeeks: 24,
+    accreditationLevel: "Bintang 3",
+    sessionsCount: 72,
+    approvedByAsprov: true,
+    documentSummary: "Pedoman latihan taktis kelompok berstandar FIFA & PSSI Youth Development. Dilengkapi modul pencegahan cedera Peak Height Velocity (PHV).",
+    phases: [
+      { name: "Pemanasan Dinamis & Rondo 5v2", minutes: 15, objective: "Pemanasan neuromuskular dan sirkulasi bola cepat satu-dua sentuhan" },
+      { name: "Position Play (Build-up dari Bawah)", minutes: 25, objective: "Pembongkaran blok pertahanan lawan melalui kiper dan pivot" },
+      { name: "Game Taktikal 8v8 + 2 Netral", minutes: 35, objective: "Simulasi transisi kilat setelah kehilangan penguasaan bola" },
+      { name: "Regenerasi Otot & Diskusi Video", minutes: 15, objective: "Peregangan statis dan pemahaman taktik kelompok" },
+    ],
+  },
+];
+
 export const publicCompetitionDetail: CompetitionDetailData = {
   id: "CMP-JBR-2026-01",
   name: "Liga Grassroots Jawa Barat U-15",
