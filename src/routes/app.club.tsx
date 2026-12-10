@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   ArrowRightLeft,
@@ -41,8 +41,10 @@ import {
   epaSquad,
   initialClubTransfers,
   type ClubTransferRecord,
+  type ClubPlayer,
   type EPACategory,
 } from "@/lib/boladid-data";
+import { fetchClubWorkspaceData } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta = "Manajemen skuad Elite Pro Academy, kepatuhan homegrown, dan mutasi pemain dari SSB.";
@@ -80,6 +82,9 @@ function formatIDR(value: number) {
 }
 
 function ClubWorkspacePage() {
+  const [profile, setProfile] = useState(clubProfile);
+  const [squad, setSquad] = useState<ClubPlayer[]>(epaSquad);
+  const [hasCloudData, setHasCloudData] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | EPACategory>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [transfers, setTransfers] = useState<ClubTransferRecord[]>(initialClubTransfers);
@@ -93,7 +98,15 @@ function ClubWorkspacePage() {
     compensation: "15000000",
   });
 
-  const filteredSquad = epaSquad.filter((player) => {
+  useEffect(() => {
+    void fetchClubWorkspaceData().then((res) => {
+      setProfile(res.profile);
+      setSquad(res.squad);
+      setHasCloudData(res.hasCloudData);
+    });
+  }, []);
+
+  const filteredSquad = squad.filter((player) => {
     const matchesCategory = selectedCategory === "ALL" || player.category === selectedCategory;
     const query = searchQuery.trim().toLocaleLowerCase("id-ID");
     const matchesSearch =
@@ -137,7 +150,7 @@ function ClubWorkspacePage() {
       playerName: formData.playerName.trim(),
       category: formData.category,
       fromSsb: formData.fromSsb.trim(),
-      toClub: clubProfile.name,
+      toClub: profile.name,
       requestDate: "Hari ini",
       trainingCompensation: compensation,
       status: "pending_apssi",
@@ -155,14 +168,18 @@ function ClubWorkspacePage() {
   const activeTransfers = transfers.filter(
     (transfer) => transfer.status === "pending_apssi",
   ).length;
-  const homegrownCount = epaSquad.filter((player) => player.isHomegrown).length;
+  const homegrownCount = squad.filter((player) => player.isHomegrown).length;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={clubProfile.name}
-        subtitle={`${clubProfile.nickname} · ${clubProfile.asprov} · ${clubProfile.licenseGrade} · ${clubProfile.homeGround}`}
+        title={profile.name}
+        subtitle={`${profile.nickname} · ${profile.asprov} · ${profile.licenseGrade} · ${profile.homeGround}`}
         actions={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+          <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
+            {hasCloudData ? "Cloud Terkoneksi" : "Mode Mock Lokal"}
+          </Badge>
           <Button
             onClick={() => setIsTransferDialogOpen(true)}
             className="bg-primary text-primary-foreground"
@@ -170,6 +187,7 @@ function ClubWorkspacePage() {
             <PlusCircle />
             Ajukan Mutasi Pemain Masuk
           </Button>
+          </div>
         }
       />
 
@@ -299,12 +317,12 @@ function ClubWorkspacePage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Total Atlet EPA"
-          value={String(clubProfile.totalPlayers)}
+          value={String(profile.totalPlayers)}
           hint="Kelompok U-16, U-18, dan U-20"
         />
         <Stat
           label="Rasio Homegrown"
-          value={clubProfile.homegrownRatio}
+          value={profile.homegrownRatio}
           hint="Pemain binaan klub dan mitra SSB"
         />
         <Stat
@@ -321,14 +339,14 @@ function ClubWorkspacePage() {
             <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
               <div className="text-xs font-medium text-muted-foreground">Kepala Akademi</div>
-              <div className="font-semibold">{clubProfile.headOfAcademy}</div>
+              <div className="font-semibold">{profile.headOfAcademy}</div>
             </div>
           </div>
           <div className="flex items-start gap-3">
             <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <div>
               <div className="text-xs font-medium text-muted-foreground">Markas Latihan</div>
-              <div className="font-semibold">{clubProfile.homeGround}</div>
+              <div className="font-semibold">{profile.homeGround}</div>
             </div>
           </div>
         </div>
@@ -590,7 +608,7 @@ function ClubWorkspacePage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
                     <span>Rasio pemain binaan lokal EPA</span>
                     <span className="font-mono text-success">
-                      {clubProfile.homegrownRatio} · Target 60%
+                      {profile.homegrownRatio} · Target 60%
                     </span>
                   </div>
                   <Progress value={74} className="mt-2 h-2" />

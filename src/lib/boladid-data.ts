@@ -706,6 +706,12 @@ export const initialClubTransfers: ClubTransferRecord[] = [
 
 export interface SSBLegalProfile {
   name: string;
+  legalName?: string;
+  affiliationNumber?: string;
+  accreditationLevel?: "Bintang 1" | "Bintang 2" | "Bintang 3";
+  accreditationScore?: number;
+  address?: string;
+  status?: "verified" | "pending";
   badgeLevel: "Bintang 1" | "Bintang 2" | "Bintang 3";
   score: number;
   skKemenkumham: string;
@@ -1054,6 +1060,12 @@ export interface CompetitionDetailData {
 
 export interface SSBCurriculumItem {
   id: string;
+  ageGroup?: string;
+  filanesiaPillar?: string;
+  approvedByAPSSI?: boolean;
+  fileUrl?: string;
+  fileSize?: string;
+  lastUpdated?: string;
   title: string;
   ageCategory: string;
   focus: string;

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Award,
   BadgeCheck,
@@ -51,7 +51,9 @@ import {
   type SSBCurriculumItem,
   type SSBInventoryItem,
   type SSBStudentTransfer,
+  type SSBLegalProfile,
 } from "@/lib/boladid-data";
+import { fetchAcademyWorkspaceData } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta =
@@ -82,6 +84,9 @@ const inventoryCategories: InventoryCategory[] = [
 
 function AcademyWorkspacePage() {
   const [activeTab, setActiveTab] = useState("legalitas");
+  const [profile, setProfile] = useState<SSBLegalProfile>(ssbProfileData);
+  const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>(ssbCurriculumsData);
+  const [hasCloudData, setHasCloudData] = useState(false);
   const [ageGroups] = useState<SSBAgeGroup[]>(ssbAgeGroupsData);
   const [inventory, setInventory] = useState<SSBInventoryItem[]>(ssbInventoryData);
   const [transfers, setTransfers] = useState<SSBStudentTransfer[]>(ssbTransfersData);
@@ -105,6 +110,14 @@ function AcademyWorkspacePage() {
   const [newItemQty, setNewItemQty] = useState("10");
   const [newItemUnit, setNewItemUnit] = useState("Buah");
   const [newItemLocation, setNewItemLocation] = useState("Gudang Arcamanik");
+
+  useEffect(() => {
+    void fetchAcademyWorkspaceData().then((res) => {
+      setProfile(res.profile);
+      setCurriculums(res.curriculums);
+      setHasCloudData(res.hasCloudData);
+    });
+  }, []);
 
   const totalStudents = ageGroups.reduce((total, group) => total + group.enrolled, 0);
   const totalCapacity = ageGroups.reduce((total, group) => total + group.capacity, 0);
@@ -187,16 +200,19 @@ function AcademyWorkspacePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={ssbProfileData.name}
+        title={profile.name}
         subtitle="Akademi Sepak Bola Terakreditasi PSSI · Bandung, Jawa Barat"
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
+              {hasCloudData ? "Cloud Terkoneksi" : "Mode Mock Lokal"}
+            </Badge>
             <Badge
               variant="secondary"
               className="gap-1.5 border-warning/30 bg-warning/15 px-3 py-1.5 text-gold-foreground"
             >
               <Award className="h-4 w-4" />
-              Akreditasi {ssbProfileData.badgeLevel} PSSI
+              Akreditasi {profile.badgeLevel} PSSI
             </Badge>
             <Button size="sm" variant="outline" onClick={() => setIsTransferModalOpen(true)} className="gap-1.5">
               <FileSpreadsheet />
@@ -223,7 +239,7 @@ function AcademyWorkspacePage() {
         />
         <Stat
           label="Skor Audit PSSI"
-          value={`${ssbProfileData.score}/100`}
+          value={`${profile.score}/100`}
           hint="Masa berlaku hingga 31 Des 2027"
         />
         <Stat
@@ -265,7 +281,7 @@ function AcademyWorkspacePage() {
                 muda.
               </p>
               <div className="space-y-3">
-                {ssbProfileData.documents.slice(0, 3).map((document) => (
+                {profile.documents.slice(0, 3).map((document) => (
                   <LegalDocument
                     key={document.name}
                     icon={FileCheck}
@@ -285,16 +301,16 @@ function AcademyWorkspacePage() {
                       Komitmen perlindungan pemain dari kekerasan, pelecehan, dan penelantaran.
                     </p>
                     <p className="text-xs font-medium text-primary">
-                      {ssbProfileData.safeguardingPact ? "Pakta aktif dan terverifikasi" : "Belum ditandatangani"}
+                      {profile.safeguardingPact ? "Pakta aktif dan terverifikasi" : "Belum ditandatangani"}
                     </p>
                   </div>
                   <Badge
-                    variant={ssbProfileData.safeguardingPact ? "secondary" : "outline"}
-                    className={ssbProfileData.safeguardingPact
+                    variant={profile.safeguardingPact ? "secondary" : "outline"}
+                    className={profile.safeguardingPact
                       ? "shrink-0 border-success/20 bg-success/10 text-success"
                       : "shrink-0 text-muted-foreground"}
                   >
-                    {ssbProfileData.safeguardingPact ? "Dipatuhi" : "Perlu Tindakan"}
+                    {profile.safeguardingPact ? "Dipatuhi" : "Perlu Tindakan"}
                   </Badge>
                 </div>
               </div>
@@ -303,13 +319,13 @@ function AcademyWorkspacePage() {
             <Panel title="Indikator Akreditasi Bintang PSSI">
               <div className="mb-4 rounded-lg border bg-muted/30 p-4 text-center">
                 <div className="text-3xl font-black text-foreground">
-                  {ssbProfileData.score}
+                  {profile.score}
                   <span className="text-lg text-muted-foreground"> / 100</span>
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   Indeks Kepatuhan Standar SSB Indonesia
                 </div>
-                <Progress value={ssbProfileData.score} className="mt-3 h-2" />
+                <Progress value={profile.score} className="mt-3 h-2" />
                 <div className="mt-2 text-xs text-muted-foreground">
                   Akreditasi masa berlaku 31 Des 2027
                 </div>
@@ -319,7 +335,7 @@ function AcademyWorkspacePage() {
                   Checklist Kelayakan Filanesia
                 </div>
                 <ul className="space-y-3">
-                  {ssbProfileData.documents.map((document) => (
+                  {profile.documents.map((document) => (
                     <li
                       key={document.name}
                       className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
@@ -445,7 +461,7 @@ function AcademyWorkspacePage() {
 
         <TabsContent value="kurikulum" className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-2">
-            {ssbCurriculumsData.map((curriculum) => (
+            {curriculums.map((curriculum) => (
               <Panel key={curriculum.id} title={curriculum.title}>
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2">

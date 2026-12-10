@@ -8,9 +8,18 @@ import {
   publicPlayerRecords,
   playerFilanesiaRadarData,
   initialRefereeAppointments,
+  ssbProfileData,
+  ssbAgeGroupsData,
+  ssbCurriculumsData,
+  clubProfile,
+  epaSquad,
   type CompetitionDetailData,
   type FilanesiaAssessment,
   type RefereeAppointmentItem,
+  type SSBLegalProfile,
+  type SSBAgeGroup,
+  type SSBCurriculumItem,
+  type ClubPlayer,
 } from "@/lib/boladid-data";
 
 /** Adapter transparan dengan fallback instan ke mock saat Supabase offline atau gagal. */
@@ -213,9 +222,11 @@ export async function fetchRefereeAppointmentsData(): Promise<{
         venueLatitude: -6.9147,
         venueLongitude: 107.6782,
         checkedIn: Boolean(apt.checked_in_at),
-        checkedInAt: apt.checked_in_at
-          ? `${new Date(apt.checked_in_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB (GPS Valid)`
-          : undefined,
+        ...(apt.checked_in_at
+          ? {
+              checkedInAt: `${new Date(apt.checked_in_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB (GPS Valid)`,
+            }
+          : {}),
       };
     });
 
@@ -250,6 +261,139 @@ export async function fetchAdminAuditLogs(): Promise<any[]> {
     }));
   } catch {
     return [];
+  }
+}
+
+export async function fetchAcademyWorkspaceData(orgSlug: string = "ssb-garuda-muda-bandung"): Promise<{
+  profile: SSBLegalProfile;
+  ageGroups: SSBAgeGroup[];
+  curriculums: SSBCurriculumItem[];
+  hasCloudData: boolean;
+}> {
+  try {
+    const { data: orgData, error: orgError } = await supabase
+      .from("organizations" as any)
+      .select("id, legal_name, accreditation_star, city, province, address, is_verified, slug")
+      .eq("slug", orgSlug)
+      .maybeSingle();
+
+    let cloudCurriculums: SSBCurriculumItem[] = ssbCurriculumsData;
+    const mappedOrgData = orgData as any;
+    if (mappedOrgData?.id) {
+      const { data: currData } = await supabase
+        .from("ssb_curriculums" as any)
+        .select("id, title, age_category, accreditation_level, approved_by_asprov, created_at, document_summary, duration_weeks")
+        .eq("organization_id", mappedOrgData.id);
+
+      if (currData && currData.length > 0) {
+        cloudCurriculums = (currData as any[]).map((curriculum) => ({
+          id: curriculum.id,
+          title: curriculum.title,
+          ageCategory: curriculum.age_category || "KU-10",
+          ageGroup: curriculum.age_category || "KU-10",
+          focus: "Standar pembinaan Filanesia",
+          filanesiaPillar: "Teknik & Taktik",
+          durationWeeks: Number(curriculum.duration_weeks) || 16,
+          accreditationLevel: (curriculum.accreditation_level as SSBLegalProfile["accreditationLevel"]) || "Bintang 2",
+          sessionsCount: (Number(curriculum.duration_weeks) || 16) * 3,
+          approvedByAsprov: Boolean(curriculum.approved_by_asprov),
+          approvedByAPSSI: Boolean(curriculum.approved_by_asprov),
+          documentSummary: curriculum.document_summary || "Silabus resmi SSB terverifikasi organisasi.",
+          phases: [],
+          fileUrl: "#",
+          fileSize: "2.4 MB",
+          lastUpdated: curriculum.created_at
+            ? new Date(curriculum.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+            : "Hari ini",
+        }));
+      }
+    }
+
+    if (orgError || !mappedOrgData) {
+      return { profile: ssbProfileData, ageGroups: ssbAgeGroupsData, curriculums: ssbCurriculumsData, hasCloudData: false };
+    }
+
+    const mappedProfile: SSBLegalProfile = {
+      ...ssbProfileData,
+      name: mappedOrgData.legal_name || ssbProfileData.name,
+      legalName: mappedOrgData.legal_name || ssbProfileData.name,
+      address: mappedOrgData.address ? `${mappedOrgData.address}, ${mappedOrgData.city}` : (ssbProfileData.address ?? "Bandung, Jawa Barat"),
+      accreditationLevel: ssbProfileData.accreditationLevel ?? "Bintang 2",
+      accreditationScore: mappedOrgData.accreditation_star ? Number(mappedOrgData.accreditation_star) * 20 : (ssbProfileData.accreditationScore ?? ssbProfileData.score),
+      score: mappedOrgData.accreditation_star ? Number(mappedOrgData.accreditation_star) * 20 : ssbProfileData.score,
+      status: mappedOrgData.is_verified ? "verified" : "pending",
+    };
+
+    return { profile: mappedProfile, ageGroups: ssbAgeGroupsData, curriculums: cloudCurriculums, hasCloudData: true };
+  } catch {
+    return { profile: ssbProfileData, ageGroups: ssbAgeGroupsData, curriculums: ssbCurriculumsData, hasCloudData: false };
+  }
+}
+
+export async function fetchClubWorkspaceData(clubSlug: string = "persib-bandung-pro-academy"): Promise<{
+  profile: typeof clubProfile;
+  squad: ClubPlayer[];
+  hasCloudData: boolean;
+}> {
+  try {
+    const { data: clubData, error: clubError } = await supabase
+      .from("organizations" as any)
+      .select("id, legal_name, is_verified, address, city")
+      .eq("slug", clubSlug)
+      .maybeSingle();
+
+    const mappedClubData = clubData as any;
+    if (clubError || !mappedClubData) {
+      return { profile: clubProfile, squad: epaSquad, hasCloudData: false };
+    }
+
+    const { data: teamsData } = await supabase
+      .from("teams" as any)
+      .select("id, name, age_category, rosters(id, jersey_number, position, is_active, football_ids(bid_number, birth_date))")
+      .eq("organization_id", mappedClubData.id);
+
+    let mappedSquad: ClubPlayer[] = epaSquad;
+    if (teamsData && teamsData.length > 0) {
+      const allRosters = (teamsData as any[]).flatMap((team) =>
+        (team.rosters || []).map((roster: any): ClubPlayer | null => {
+          const birthYear = roster.football_ids?.birth_date
+            ? new Date(roster.football_ids.birth_date).getFullYear()
+            : 2011;
+          const category = String(team.age_category || "U-16").toUpperCase();
+          if (!category.includes("U-16") && !category.includes("U-18") && !category.includes("U-20")) return null;
+          const position = roster.position === "GK" || roster.position === "DF" || roster.position === "MF" || roster.position === "FW"
+            ? roster.position
+            : "MF";
+
+          return {
+            id: roster.id,
+            footballId: roster.football_ids?.bid_number || "BID-3273-0000-2026",
+            name: `Pemain EPA (${roster.football_ids?.bid_number || "BID-TERDAFTAR"})`,
+            age: Math.max(0, new Date().getFullYear() - birthYear),
+            category: category.includes("U-16") ? "U-16" : category.includes("U-18") ? "U-18" : "U-20",
+            position,
+            number: Number(roster.jersey_number) || 10,
+            originSsb: "Bina Sentra Cirebon",
+            contractType: "Beasiswa Penuh",
+            minutesPlayed: 0,
+            matchesPlayed: 0,
+            isHomegrown: true,
+            status: roster.is_active ? "active" : "injured",
+          };
+        }).filter((player: ClubPlayer | null): player is ClubPlayer => player !== null)
+      );
+      if (allRosters.length > 0) mappedSquad = allRosters;
+    }
+
+    const mappedProfile = {
+      ...clubProfile,
+      name: mappedClubData.legal_name || clubProfile.name,
+      status: mappedClubData.is_verified ? "Terverifikasi AFC" : "Proses Verifikasi",
+    };
+
+    return { profile: mappedProfile, squad: mappedSquad, hasCloudData: true };
+  } catch {
+    return { profile: clubProfile, squad: epaSquad, hasCloudData: false };
   }
 }
 
