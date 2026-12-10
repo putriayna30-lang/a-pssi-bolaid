@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { disciplineCases, komdisRegistryData, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
+import { broadcastMatchIncident, broadcastMatchScore, saveMatchIncidentForActiveMatch, subscribeMatchOperator } from "@/lib/data-adapter";
 
 const meta = "Pengelolaan kompetisi, screening kelayakan usia, live matchday operator, penugasan wasit, dan disiplin fairplay.";
 
@@ -144,12 +144,8 @@ function Page() {
   const [isRealtimeActive, setIsRealtimeActive] = useState(false);
 
   useEffect(() => {
-    const channel = supabase.channel("match-live-operator", {
-      config: { broadcast: { self: false } },
-    });
-
-    channel
-      .on("broadcast", { event: "new_incident" }, ({ payload }) => {
+    const unsubscribe = subscribeMatchOperator(
+      (payload) => {
         const incident = payload as MatchIncident;
         setIncidents((current) => {
           if (current.some((item) => item.id === incident.id)) return current;
@@ -160,18 +156,15 @@ function Page() {
           else setAwayScore((value) => value + 1);
         }
         toast.info(`Realtime: ${incident.playerName} (${incident.team === "home" ? "Garuda Muda" : "Saint Prima"}) - ${incident.detail}`);
-      })
-      .on("broadcast", { event: "score_sync" }, ({ payload }) => {
-        if (typeof payload.home === "number") setHomeScore(payload.home);
-        if (typeof payload.away === "number") setAwayScore(payload.away);
-      })
-      .subscribe((status) => {
-        setIsRealtimeActive(status === "SUBSCRIBED");
-      });
+      },
+      (home, away) => {
+        setHomeScore(home);
+        setAwayScore(away);
+      },
+    );
+    setIsRealtimeActive(true);
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return unsubscribe;
   }, []);
 
   const [isBapOpen, setIsBapOpen] = useState(false);
@@ -233,62 +226,23 @@ function Page() {
     };
     setIncidents((current) => [incident, ...current]);
 
-    const broadcastChannel = supabase.channel("match-live-operator");
-    void broadcastChannel.send({
-      type: "broadcast",
-      event: "new_incident",
-      payload: incident,
+    void broadcastMatchIncident(incident);
+
+    void saveMatchIncidentForActiveMatch({
+      team: opTeam,
+      minute: opMinute,
+      incidentType,
+      playerName: opPlayer.trim(),
+      notes: opDetail || (incidentType === "goal" ? "Gol pertandingan" : "Catatan insiden"),
+    }).catch((error) => {
+      console.warn("[Matchday] Gagal menyimpan insiden ke cloud:", error);
+      toast.error("Insiden belum tersimpan ke cloud", { description: error instanceof Error ? error.message : "Coba kembali." });
     });
-
-    const persistIncident = async () => {
-      try {
-        const { data: matches, error: matchLookupError } = await supabase
-          .from("matches" as any)
-          .select("id, home_team_id, away_team_id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
-          .order("match_date", { ascending: false })
-          .limit(25);
-
-        if (matchLookupError) throw matchLookupError;
-
-        const match = (matches as any[] | null)?.find((item) =>
-          item.home_team?.name?.toLowerCase().includes("garuda muda")
-          && item.away_team?.name?.toLowerCase().includes("saint prima"),
-        );
-
-        if (!match) {
-          console.warn("[Matchday] Pertandingan Garuda Muda–Saint Prima belum terdaftar di cloud.");
-          return;
-        }
-
-        const { error } = await supabase
-          .from("match_incidents" as any)
-          .insert({
-            match_id: match.id,
-            team_id: opTeam === "home" ? match.home_team_id : match.away_team_id,
-            minute: opMinute,
-            incident_type: incidentType,
-            player_name: opPlayer.trim(),
-            notes: opDetail || (incidentType === "goal" ? "Gol pertandingan" : "Catatan insiden"),
-          });
-
-        if (error) {
-          console.warn("[Matchday] Gagal menyimpan insiden ke cloud:", error.message);
-        }
-      } catch (error) {
-        console.warn("[Matchday] Gagal menyimpan insiden ke cloud:", error);
-      }
-    };
-
-    void persistIncident();
 
     if (incidentType === "goal") {
       const nextHome = opTeam === "home" ? homeScore + 1 : homeScore;
       const nextAway = opTeam === "away" ? awayScore + 1 : awayScore;
-      void broadcastChannel.send({
-        type: "broadcast",
-        event: "score_sync",
-        payload: { home: nextHome, away: nextAway },
-      });
+      void broadcastMatchScore(nextHome, nextAway);
     }
 
     if (incidentType === "goal") toast.success(`Gol dicatat untuk ${opTeam === "home" ? "Garuda Muda" : "Saint Prima"} pada menit ${opMinute}'`);

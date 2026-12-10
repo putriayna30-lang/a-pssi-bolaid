@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Check, CheckCircle2, Copy, CreditCard, Download, HeartPulse,
@@ -26,6 +26,7 @@ import {
   type ActivePolicyOrOrder,
 } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
+import { fetchFinanceInvoices } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/app/finance")({
   head: () => ({
@@ -110,6 +111,28 @@ function Page() {
   const [claimHospital, setClaimHospital] = useState("");
   const [claimAmount, setClaimAmount] = useState("");
   const [claimMatchBAP, setClaimMatchBAP] = useState("BAP-2026-ARC-01");
+
+  useEffect(() => {
+    void fetchFinanceInvoices().then((result) => {
+      if (!result.hasCloudData) return;
+      setInvoices((current) => result.invoices.map((row) => {
+        const fallback = current.find((invoice) => invoice.id === row.id);
+        return {
+          id: row.id,
+          title: row.title,
+          category: row.category,
+          amount: Number(row.amount),
+          dueDate: new Date(row.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+          status: row.status === "paid" ? "paid" : row.status === "overdue" ? "overdue" : "pending",
+          recipient: fallback?.recipient ?? "Akun terdaftar",
+          biller: fallback?.biller ?? "Penyelenggara terdaftar",
+          ...(row.paid_at ? { paidAt: new Date(row.paid_at).toLocaleString("id-ID") } : {}),
+          ...(row.receipt_number ? { receiptNo: row.receipt_number } : {}),
+          items: fallback?.items ?? [{ description: row.title, qty: 1, price: Number(row.amount) }],
+        };
+      }));
+    });
+  }, []);
 
   const filteredInvoices = invoices.filter((invoice) =>
     (filterCategory === "all" || invoice.category === filterCategory)

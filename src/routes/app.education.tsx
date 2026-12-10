@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Award, BookOpen, CalendarDays, CheckCircle2, Download, Eye, FileCheck,
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { courses } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
+import { fetchCoachDirectory, submitCPDQuiz } from "@/lib/data-adapter";
 
 const meta = "Direktori nasional pelatih berlisensi APSSI, portal rekomendasi turnamen Asprov PSSI, repositori regulasi resmi, dan program edukasi CPD.";
 
@@ -116,6 +117,37 @@ function Page() {
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({});
   const [isQuizFinished, setIsQuizFinished] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
+
+  useEffect(() => {
+    void fetchCoachDirectory().then((result) => {
+      if (!result.hasCloudData) return;
+      setCoaches((current) => result.coaches.map((license) => {
+        const fallback = current.find((coach) => coach.ktaNumber === license.kta_number);
+        const levelMap: Record<string, CoachMember["license"]> = {
+          A: "Lisensi A AFC",
+          B: "Lisensi B PSSI",
+          C: "Lisensi C PSSI",
+          D: "Lisensi D Grassroots",
+          Pro: "AFC Pro",
+        };
+        return {
+          id: license.id,
+          name: fallback?.name ?? `Pelatih KTA ${license.kta_number}`,
+          ktaNumber: license.kta_number,
+          license: levelMap[license.license_level] ?? "Lisensi D Grassroots",
+          dpd: fallback?.dpd ?? "Asprov terdaftar",
+          club: fallback?.club ?? "Afiliasi belum diisi",
+          cpdHours: Number(license.cpd_hours),
+          cpdTarget: 25,
+          status: "verified",
+          expiresAt: new Date(license.valid_until).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+          safeguardingVerified: true,
+          specialization: fallback?.specialization ?? "Pembaruan lisensi kepelatihan",
+          careerHistory: fallback?.careerHistory ?? [],
+        };
+      }));
+    });
+  }, []);
 
   const filteredCoaches = coaches.filter((coach) => {
     const query = searchQuery.toLowerCase();
@@ -238,8 +270,17 @@ function Page() {
                     const finalScore = Math.round((correctCount / cpdQuestions.length) * 100);
                     setQuizScore(finalScore);
                     setIsQuizFinished(true);
-                    if (finalScore >= 75) toast.success(`Selamat! Anda Lulus dengan Nilai ${finalScore}% (+5 Jam CPD)`);
-                    else toast.error(`Nilai Anda ${finalScore}%. Silakan ulangi evaluasi.`);
+                    void submitCPDQuiz({
+                      moduleCode: "FILANESIA-CPD-2026",
+                      score: finalScore,
+                      passed: finalScore >= 75,
+                      ...(finalScore >= 75 ? { certificateNumber: `CPD-FILANESIA-${Date.now()}` } : {}),
+                    }).then(() => {
+                      if (finalScore >= 75) toast.success(`Selamat! Anda Lulus dengan Nilai ${finalScore}% (+5 Jam CPD)`);
+                      else toast.error(`Nilai Anda ${finalScore}%. Silakan ulangi evaluasi.`);
+                    }).catch((error) => {
+                      toast.error("Attempt CPD belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
+                    });
                   }}>Kirim Jawaban</Button>
                 )}
               </div>

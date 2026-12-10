@@ -139,6 +139,54 @@ export type Database = {
           },
         ]
       }
+      coach_licenses: {
+        Row: {
+          asprov_id: string
+          coach_user_id: string
+          cpd_hours: number
+          created_at: string
+          id: string
+          is_active: boolean
+          kta_number: string
+          license_level: Database["public"]["Enums"]["license_level"]
+          qr_code_hash: string | null
+          valid_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          asprov_id: string
+          coach_user_id: string
+          cpd_hours?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kta_number: string
+          license_level: Database["public"]["Enums"]["license_level"]
+          qr_code_hash?: string | null
+          valid_until: string
+        }
+        Update: {
+          asprov_id?: string
+          coach_user_id?: string
+          cpd_hours?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kta_number?: string
+          license_level?: Database["public"]["Enums"]["license_level"]
+          qr_code_hash?: string | null
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coach_licenses_asprov_id_fkey"
+            columns: ["asprov_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       competitions: {
         Row: {
           age_category: string
@@ -222,6 +270,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cpd_quiz_attempts: {
+        Row: {
+          certificate_number: string | null
+          coach_user_id: string
+          completed_at: string
+          id: string
+          module_code: string
+          passed: boolean
+          score: number
+        }
+        ComputedFields: never
+        Insert: {
+          certificate_number?: string | null
+          coach_user_id: string
+          completed_at?: string
+          id?: string
+          module_code: string
+          passed: boolean
+          score: number
+        }
+        Update: {
+          certificate_number?: string | null
+          coach_user_id?: string
+          completed_at?: string
+          id?: string
+          module_code?: string
+          passed?: boolean
+          score?: number
+        }
+        Relationships: []
       }
       filanesia_assessments: {
         Row: {
@@ -370,6 +449,111 @@ export type Database = {
             columns: ["player_id"]
             isOneToOne: false
             referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      insurance_policies: {
+        Row: {
+          athlete_football_id: string
+          coverage_type: string
+          created_at: string
+          id: string
+          policy_number: string
+          premium_amount: number
+          provider_name: string
+          status: string
+          valid_from: string
+          valid_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_football_id: string
+          coverage_type: string
+          created_at?: string
+          id?: string
+          policy_number: string
+          premium_amount: number
+          provider_name: string
+          status?: string
+          valid_from: string
+          valid_until: string
+        }
+        Update: {
+          athlete_football_id?: string
+          coverage_type?: string
+          created_at?: string
+          id?: string
+          policy_number?: string
+          premium_amount?: number
+          provider_name?: string
+          status?: string
+          valid_from?: string
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "insurance_policies_athlete_football_id_fkey"
+            columns: ["athlete_football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          amount: number
+          category: Database["public"]["Enums"]["invoice_category"]
+          created_at: string
+          due_date: string
+          id: string
+          organization_id: string
+          paid_at: string | null
+          qris_code: string | null
+          receipt_number: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          title: string
+          user_id: string
+          va_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category: Database["public"]["Enums"]["invoice_category"]
+          created_at?: string
+          due_date: string
+          id?: string
+          organization_id: string
+          paid_at?: string | null
+          qris_code?: string | null
+          receipt_number?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          title: string
+          user_id: string
+          va_number?: string | null
+        }
+        Update: {
+          amount?: number
+          category?: Database["public"]["Enums"]["invoice_category"]
+          created_at?: string
+          due_date?: string
+          id?: string
+          organization_id?: string
+          paid_at?: string | null
+          qris_code?: string | null
+          receipt_number?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          title?: string
+          user_id?: string
+          va_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -584,8 +768,12 @@ export type Database = {
       }
       referee_appointments: {
         Row: {
+          checked_in_accuracy_m: number | null
           checked_in_at: string | null
+          checked_in_latitude: number | null
+          checked_in_longitude: number | null
           created_at: string
+          decline_reason: string | null
           id: string
           letter_number: string
           match_id: string
@@ -594,8 +782,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          checked_in_accuracy_m?: number | null
           checked_in_at?: string | null
+          checked_in_latitude?: number | null
+          checked_in_longitude?: number | null
           created_at?: string
+          decline_reason?: string | null
           id?: string
           letter_number: string
           match_id: string
@@ -603,8 +795,12 @@ export type Database = {
           status?: string
         }
         Update: {
+          checked_in_accuracy_m?: number | null
           checked_in_at?: string | null
+          checked_in_latitude?: number | null
+          checked_in_longitude?: number | null
           created_at?: string
+          decline_reason?: string | null
           id?: string
           letter_number?: string
           match_id?: string
@@ -663,6 +859,101 @@ export type Database = {
             columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      safeguarding_reports: {
+        Row: {
+          created_at: string
+          description: string
+          evidence_urls: string[]
+          id: string
+          incident_category: string
+          is_anonymous: boolean
+          reporter_user_id: string | null
+          status: Database["public"]["Enums"]["report_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          evidence_urls?: string[]
+          id?: string
+          incident_category: string
+          is_anonymous?: boolean
+          reporter_user_id?: string | null
+          status?: Database["public"]["Enums"]["report_status"]
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          evidence_urls?: string[]
+          id?: string
+          incident_category?: string
+          is_anonymous?: boolean
+          reporter_user_id?: string | null
+          status?: Database["public"]["Enums"]["report_status"]
+        }
+        Relationships: []
+      }
+      scout_observations: {
+        Row: {
+          athlete_football_id: string
+          created_at: string
+          id: string
+          match_id: string | null
+          minutes_observed: number
+          observed_at: string
+          pillars: NonNullable<Json>
+          recommendation: string | null
+          scout_user_id: string
+          status: Database["public"]["Enums"]["observation_status"]
+          strengths: string | null
+          weaknesses: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_football_id: string
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          minutes_observed: number
+          observed_at: string
+          pillars?: NonNullable<Json>
+          recommendation?: string | null
+          scout_user_id: string
+          status?: Database["public"]["Enums"]["observation_status"]
+          strengths?: string | null
+          weaknesses?: string | null
+        }
+        Update: {
+          athlete_football_id?: string
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          minutes_observed?: number
+          observed_at?: string
+          pillars?: NonNullable<Json>
+          recommendation?: string | null
+          scout_user_id?: string
+          status?: Database["public"]["Enums"]["observation_status"]
+          strengths?: string | null
+          weaknesses?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scout_observations_athlete_football_id_fkey"
+            columns: ["athlete_football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scout_observations_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
             referencedColumns: ["id"]
           },
         ]
@@ -869,6 +1160,11 @@ export type Database = {
         | "club"
         | "admin"
       attendance_status: "hadir" | "izin" | "sakit" | "absen"
+      invoice_category: "iuran" | "kta" | "lisensi" | "kompetisi"
+      invoice_status: "unpaid" | "paid" | "overdue" | "cancelled"
+      license_level: "D" | "C" | "B" | "A" | "Pro"
+      observation_status: "draft" | "finalized"
+      report_status: "submitted" | "under_review" | "resolved"
       verification_status:
         | "draft"
         | "pending"
@@ -1017,6 +1313,11 @@ export const Constants = {
         "admin",
       ],
       attendance_status: ["hadir", "izin", "sakit", "absen"],
+      invoice_category: ["iuran", "kta", "lisensi", "kompetisi"],
+      invoice_status: ["unpaid", "paid", "overdue", "cancelled"],
+      license_level: ["D", "C", "B", "A", "Pro"],
+      observation_status: ["draft", "finalized"],
+      report_status: ["submitted", "under_review", "resolved"],
       verification_status: [
         "draft",
         "pending",

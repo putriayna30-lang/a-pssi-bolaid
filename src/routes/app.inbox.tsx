@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Download, Eye, FileCheck, ShieldCheck, Inbox } from "lucide-react";
 import { EmptyState, PageHeader, Panel } from "@/components/boladid/ui-bits";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { inbox } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
+import { fetchInboxData, submitGuardianConsent } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/app/inbox")({
   head: () => ({
@@ -81,7 +82,18 @@ function Page() {
   const [selectedBAP, setSelectedBAP] = useState<BAPArchiveItem | null>(null);
   const [clauses, setClauses] = useState({ medical: false, media: false, safeguarding: false });
   const [guardianName, setGuardianName] = useState("");
+  const [bapArchives, setBapArchives] = useState<BAPArchiveItem[]>(mockBAPArchives);
+  const [consentAudit, setConsentAudit] = useState<Array<{ id: string; action: string; reason: string | null; evidence_hash: string; created_at: string }>>([]);
   const canSubmitConsent = clauses.medical && clauses.media && clauses.safeguarding && guardianName.trim().length > 2;
+
+  useEffect(() => {
+    void fetchInboxData().then((result) => {
+      if (result.hasCloudData) {
+        if (result.bapArchives.length > 0) setBapArchives(result.bapArchives);
+        setConsentAudit(result.consentEntries);
+      }
+    });
+  }, []);
 
   const openConsent = (item: (typeof inbox)[number]) => {
     setConsentItem(item);
@@ -89,11 +101,22 @@ function Page() {
     setGuardianName("");
   };
 
-  const approveConsent = () => {
+  const approveConsent = async () => {
     if (!consentItem || !canSubmitConsent) return;
-    setDone((current) => [...current, consentItem.title]);
-    setConsentItem(null);
-    toast.success("Persetujuan wali tersimpan resmi dengan stempel waktu");
+    try {
+      await submitGuardianConsent({
+        title: consentItem.title,
+        guardianName: guardianName.trim(),
+        medical: clauses.medical,
+        media: clauses.media,
+        safeguarding: clauses.safeguarding,
+      });
+      setDone((current) => [...current, consentItem.title]);
+      setConsentItem(null);
+      toast.success("Persetujuan wali tersimpan resmi dengan stempel waktu");
+    } catch (error) {
+      toast.error("Persetujuan belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
+    }
   };
 
   const handleDownloadBAP = (item: BAPArchiveItem) => {
@@ -144,7 +167,7 @@ function Page() {
           </div>
 
           <div className="grid gap-4">
-            {mockBAPArchives.map((bap) => (
+            {bapArchives.map((bap) => (
               <Panel key={bap.id} className="border-l-4 border-l-primary">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1.5">

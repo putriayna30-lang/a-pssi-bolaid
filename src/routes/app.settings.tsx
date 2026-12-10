@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { submitSafeguardingReport } from "@/lib/data-adapter";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -70,14 +71,23 @@ function SettingsPage() {
     toast.success("Autentikasi Dua Faktor (2FA) berhasil diaktifkan");
   };
 
-  const handleSubmitSafeguarding = (event: FormEvent) => {
+  const handleSubmitSafeguarding = async (event: FormEvent) => {
     event.preventDefault();
     if (!incidentDescription.trim()) return;
-    setReportSubmitted(true);
-    toast.success("Laporan perlindungan anak berhasil dikirim ke Komite Safeguarding PSSI", {
-      description: "Nomor Registrasi Laporan: SAF-2026-X992 (Prioritas Penanganan 1x24 Jam)",
-    });
-    setIncidentDescription("");
+    try {
+      await submitSafeguardingReport({
+        incidentCategory,
+        description: incidentDescription,
+        isAnonymous,
+      });
+      setReportSubmitted(true);
+      toast.success("Laporan perlindungan anak berhasil dikirim ke Komite Safeguarding PSSI", {
+        description: "Laporan telah diterima sebagai pengaduan terkunci.",
+      });
+      setIncidentDescription("");
+    } catch (error) {
+      toast.error("Pengaduan belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
+    }
   };
 
   return (

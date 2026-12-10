@@ -76,12 +76,12 @@ export async function submitPlayerAttendance(input: PlayerAttendanceInput) {
 export async function fetchPublicCompetitions() {
   try {
     const { data, error } = await supabase
-      .from("competitions" as any)
+      .from("competitions")
       .select("name, status, start_date, end_date, age_category, organizations(legal_name)")
       .order("start_date", { ascending: false });
 
     if (error || !data || data.length === 0) return competitions;
-    return (data as any[]).map((comp) => ({
+    return data.map((comp) => ({
       name: comp.name,
       org: comp.organizations?.legal_name || "Asprov Jawa Barat",
       status: comp.status || "Berlangsung",
@@ -100,9 +100,9 @@ export async function fetchCompetitionDetail(_compName?: string): Promise<Compet
 export async function fetchTeamWorkspaceData() {
   try {
     const [teamRes, rosterRes, sessionRes] = await Promise.all([
-      supabase.from("teams" as any).select("id, name, age_category").limit(1).maybeSingle(),
-      supabase.from("rosters" as any).select("id, jersey_number, position, football_ids(bid_number)"),
-      supabase.from("training_sessions" as any).select("id, session_date, start_time, duration_minutes, venue, title").order("session_date", { ascending: true }),
+      supabase.from("teams").select("id, name, age_category").limit(1).maybeSingle(),
+      supabase.from("rosters").select("id, jersey_number, position, football_ids(bid_number)"),
+      supabase.from("training_sessions").select("id, session_date, start_time, duration_minutes, venue, title").order("session_date", { ascending: true }),
     ]);
 
     if (sessionRes.error) console.warn("[Data Adapter] Sesi latihan cloud tidak tersedia:", sessionRes.error.message);
@@ -111,8 +111,8 @@ export async function fetchTeamWorkspaceData() {
       hasCloudData:
         (!teamRes.error && Boolean(teamRes.data))
         || (!rosterRes.error && Boolean(rosterRes.data?.length)),
-      teamName: (teamRes.data as any)?.name || "SSB Garuda Muda U-15 Elite",
-      ageCategory: (teamRes.data as any)?.age_category || "KU-15",
+      teamName: teamRes.data?.name || "SSB Garuda Muda U-15 Elite",
+      ageCategory: teamRes.data?.age_category || "KU-15",
     };
   } catch (err) {
     console.warn("[Data Adapter] Fallback lokal untuk team workspace:", err);
@@ -123,13 +123,13 @@ export async function fetchTeamWorkspaceData() {
 export async function fetchPublicAcademies() {
   try {
     const { data, error } = await supabase
-      .from("organizations" as any)
+      .from("organizations")
       .select("legal_name, city, accreditation_star, is_verified")
       .eq("org_type", "ssb")
       .order("accreditation_star", { ascending: false });
 
     if (error || !data || data.length === 0) return academies;
-    return (data as any[]).map((org) => ({
+    return data.map((org) => ({
       name: org.legal_name,
       city: org.city || "Bandung",
       groups: "KU-10, KU-12, KU-15",
@@ -150,18 +150,27 @@ export async function verifyFootballId(bidNumber: string) {
   const normalized = bidNumber.trim().toUpperCase();
   try {
     const { data, error } = await supabase
-      .from("football_ids" as any)
-      .select("bid_number, birth_date, primary_position, status, profiles(full_name)")
+      .from("football_ids")
+      .select("bid_number, birth_date, primary_position, status, user_id")
       .eq("bid_number", normalized)
       .maybeSingle();
 
     if (!error && data) {
-      const birthYear = (data as any).birth_date
-        ? new Date((data as any).birth_date).getFullYear().toString()
+      let playerName = "Rizky Pratama";
+      if (data.user_id) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("user_id", data.user_id)
+          .maybeSingle();
+        playerName = profile?.full_name || playerName;
+      }
+      const birthYear = data.birth_date
+        ? new Date(data.birth_date).getFullYear().toString()
         : "2011";
       return {
-        name: (data as any).profiles?.full_name || "Rizky Pratama",
-        footballId: (data as any).bid_number,
+        name: playerName,
+        footballId: data.bid_number,
         birthYear: `Kelahiran ${birthYear} (KU-15)`,
         club: "SSB Garuda Muda Bandung",
         pssiVerifiedDate: "10 Agustus 2026",
@@ -189,15 +198,15 @@ export async function fetchRefereeAppointmentsData(): Promise<{
 }> {
   try {
     const { data, error } = await supabase
-      .from("referee_appointments" as any)
-      .select("id, letter_number, status, checked_in_at, matches(venue, match_date, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))")
+      .from("referee_appointments")
+      .select("id, letter_number, status, checked_in_at, decline_reason, checked_in_latitude, checked_in_longitude, checked_in_accuracy_m, matches(venue, match_date, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))")
       .order("created_at", { ascending: false });
 
     if (error || !data || data.length === 0) {
       return { appointments: initialRefereeAppointments, hasCloudData: false };
     }
 
-    const cloudAppointments: RefereeAppointmentItem[] = (data as any[]).map((apt, index) => {
+    const cloudAppointments: RefereeAppointmentItem[] = data.map((apt, index) => {
       const match = apt.matches;
       const matchDate = match?.match_date ? new Date(match.match_date) : null;
       return {
@@ -216,6 +225,7 @@ export async function fetchRefereeAppointmentsData(): Promise<{
         venueLatitude: -6.9147,
         venueLongitude: 107.6782,
         checkedIn: Boolean(apt.checked_in_at),
+        ...(apt.decline_reason ? { declineReason: apt.decline_reason } : {}),
         ...(apt.checked_in_at
           ? {
               checkedInAt: `${new Date(apt.checked_in_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB (GPS Valid)`,
@@ -233,14 +243,14 @@ export async function fetchRefereeAppointmentsData(): Promise<{
 export async function fetchAdminAuditLogs(): Promise<any[]> {
   try {
     const { data, error } = await supabase
-      .from("audit_logs" as any)
+      .from("audit_logs")
       .select("id, created_at, domain, action, sha256_hash, payload_diff")
       .order("created_at", { ascending: false })
       .limit(20);
 
     if (error || !data || data.length === 0) return [];
 
-    return (data as any[]).map((row) => ({
+    return data.map((row) => ({
       id: row.id,
       timestamp: new Date(row.created_at).toLocaleString("id-ID"),
       category: row.domain === "transfer" ? "transfer" : "security",
@@ -266,21 +276,21 @@ export async function fetchAcademyWorkspaceData(orgSlug: string = "ssb-garuda-mu
 }> {
   try {
     const { data: orgData, error: orgError } = await supabase
-      .from("organizations" as any)
-      .select("id, legal_name, accreditation_star, city, province, address, is_verified, slug")
+      .from("organizations")
+      .select("id, legal_name, accreditation_star, city, province, is_verified, slug")
       .eq("slug", orgSlug)
       .maybeSingle();
 
     let cloudCurriculums: SSBCurriculumItem[] = ssbCurriculumsData;
-    const mappedOrgData = orgData as any;
+    const mappedOrgData = orgData;
     if (mappedOrgData?.id) {
       const { data: currData } = await supabase
-        .from("ssb_curriculums" as any)
+        .from("ssb_curriculums")
         .select("id, title, age_category, accreditation_level, approved_by_asprov, created_at, document_summary, duration_weeks")
         .eq("organization_id", mappedOrgData.id);
 
       if (currData && currData.length > 0) {
-        cloudCurriculums = (currData as any[]).map((curriculum) => ({
+        cloudCurriculums = currData.map((curriculum) => ({
           id: curriculum.id,
           title: curriculum.title,
           ageCategory: curriculum.age_category || "KU-10",
@@ -311,7 +321,7 @@ export async function fetchAcademyWorkspaceData(orgSlug: string = "ssb-garuda-mu
       ...ssbProfileData,
       name: mappedOrgData.legal_name || ssbProfileData.name,
       legalName: mappedOrgData.legal_name || ssbProfileData.name,
-      address: mappedOrgData.address ? `${mappedOrgData.address}, ${mappedOrgData.city}` : (ssbProfileData.address ?? "Bandung, Jawa Barat"),
+      address: ssbProfileData.address ?? `${mappedOrgData.city || "Bandung"}, ${mappedOrgData.province || "Jawa Barat"}`,
       accreditationLevel: ssbProfileData.accreditationLevel ?? "Bintang 2",
       accreditationScore: mappedOrgData.accreditation_star ? Number(mappedOrgData.accreditation_star) * 20 : (ssbProfileData.accreditationScore ?? ssbProfileData.score),
       score: mappedOrgData.accreditation_star ? Number(mappedOrgData.accreditation_star) * 20 : ssbProfileData.score,
@@ -331,24 +341,24 @@ export async function fetchClubWorkspaceData(clubSlug: string = "persib-bandung-
 }> {
   try {
     const { data: clubData, error: clubError } = await supabase
-      .from("organizations" as any)
-      .select("id, legal_name, is_verified, address, city")
+      .from("organizations")
+      .select("id, legal_name, is_verified, city")
       .eq("slug", clubSlug)
       .maybeSingle();
 
-    const mappedClubData = clubData as any;
+    const mappedClubData = clubData;
     if (clubError || !mappedClubData) {
       return { profile: clubProfile, squad: epaSquad, hasCloudData: false };
     }
 
     const { data: teamsData } = await supabase
-      .from("teams" as any)
+      .from("teams")
       .select("id, name, age_category, rosters(id, jersey_number, position, is_active, football_ids(bid_number, birth_date))")
       .eq("organization_id", mappedClubData.id);
 
     let mappedSquad: ClubPlayer[] = epaSquad;
     if (teamsData && teamsData.length > 0) {
-      const allRosters = (teamsData as any[]).flatMap((team) =>
+      const allRosters = teamsData.flatMap((team) =>
         (team.rosters || []).map((roster: any): ClubPlayer | null => {
           const birthYear = roster.football_ids?.birth_date
             ? new Date(roster.football_ids.birth_date).getFullYear()
@@ -389,6 +399,366 @@ export async function fetchClubWorkspaceData(clubSlug: string = "persib-bandung-
   } catch {
     return { profile: clubProfile, squad: epaSquad, hasCloudData: false };
   }
+}
+
+export async function updateRefereeAppointment(id: string, update: {
+  status?: string;
+  checkedInAt?: string;
+  declineReason?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
+}) {
+  const payload: Database["public"]["Tables"]["referee_appointments"]["Update"] = {};
+  if (update.status) payload.status = update.status;
+  if (update.checkedInAt) payload.checked_in_at = update.checkedInAt;
+  if (update.declineReason) payload.decline_reason = update.declineReason;
+  if (typeof update.latitude === "number") payload.checked_in_latitude = update.latitude;
+  if (typeof update.longitude === "number") payload.checked_in_longitude = update.longitude;
+  if (typeof update.accuracyMeters === "number") payload.checked_in_accuracy_m = update.accuracyMeters;
+
+  const { error } = await supabase
+    .from("referee_appointments")
+    .update(payload)
+    .eq("id", id);
+
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function fetchInboxBapArchives(): Promise<{ hasCloudData: boolean; archives: Array<{ id: string; matchTitle: string; competition: string; date: string; venue: string; referee: string; score: string; letterNumber: string; hashSha256: string; signedAt: string; incidentsCount: number }> }> {
+  try {
+    const { data, error } = await supabase
+      .from("bap_archives")
+      .select("id, letter_number, incidents_count, sha256_hash, signed_at, created_at, matches(match_date, venue, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name), competitions(name))")
+      .order("signed_at", { ascending: false, nullsFirst: false });
+
+    if (error || !data || data.length === 0) return { hasCloudData: false, archives: [] };
+
+    const archives = data.map((row) => {
+      const match = row.matches;
+      const matchDate = match?.match_date ? new Date(match.match_date) : null;
+      return {
+        id: row.id,
+        matchTitle: match ? `${match.home_team?.name || "Tim Tuan Rumah"} vs ${match.away_team?.name || "Tim Tamu"}` : "Laga Resmi PSSI",
+        competition: match?.competitions?.name || "Kompetisi PSSI",
+        date: matchDate ? `${matchDate.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · ${matchDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB` : new Date(row.created_at).toLocaleString("id-ID"),
+        venue: match?.venue || "Venue resmi",
+        referee: "Wasit terdaftar",
+        score: match ? `${match.home_score ?? 0} - ${match.away_score ?? 0}` : "-",
+        letterNumber: row.letter_number,
+        hashSha256: row.sha256_hash,
+        signedAt: row.signed_at ? new Date(row.signed_at).toLocaleString("id-ID") : "Belum ditandatangani",
+        incidentsCount: Number(row.incidents_count) || 0,
+      };
+    });
+
+    return { hasCloudData: true, archives };
+  } catch {
+    return { hasCloudData: false, archives: [] };
+  }
+}
+
+export function subscribeMatchOperator(onIncident: (incident: unknown) => void, onScore: (home: number, away: number) => void) {
+  const channel = supabase.channel("match-live-operator", {
+    config: { broadcast: { self: false } },
+  });
+
+  channel
+    .on("broadcast", { event: "new_incident" }, ({ payload }) => onIncident(payload))
+    .on("broadcast", { event: "score_sync" }, ({ payload }) => {
+      if (typeof payload.home === "number" && typeof payload.away === "number") {
+        onScore(payload.home, payload.away);
+      }
+    })
+    .subscribe();
+
+  return () => void supabase.removeChannel(channel);
+}
+
+export async function broadcastMatchScore(home: number, away: number) {
+  const channel = supabase.channel("match-live-operator");
+  await channel.send({ type: "broadcast", event: "score_sync", payload: { home, away } });
+  await supabase.removeChannel(channel);
+}
+
+export async function broadcastMatchIncident(incident: unknown) {
+  const channel = supabase.channel("match-live-operator");
+  await channel.send({ type: "broadcast", event: "new_incident", payload: incident });
+  await supabase.removeChannel(channel);
+}
+
+export async function saveMatchIncident(input: { matchId: string; teamId: string; minute: number; incidentType: string; playerName: string; notes: string }) {
+  const [{ data: competitionRole }, { data: adminRole }] = await Promise.all([
+    supabase.rpc("has_role", { _role: "competition" }),
+    supabase.rpc("has_role", { _role: "admin" }),
+  ]);
+  if (!competitionRole && !adminRole) throw new Error("Akun tidak memiliki role operator kompetisi.");
+
+  const { error } = await supabase
+    .from("match_incidents")
+    .insert({
+      match_id: input.matchId,
+      team_id: input.teamId,
+      minute: input.minute,
+      incident_type: input.incidentType,
+      player_name: input.playerName,
+      notes: input.notes,
+    });
+
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function saveMatchIncidentForActiveMatch(input: {
+  team: "home" | "away";
+  minute: number;
+  incidentType: string;
+  playerName: string;
+  notes: string;
+}) {
+  const { data: matches, error } = await supabase
+    .from("matches")
+    .select("id, home_team_id, away_team_id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+    .order("match_date", { ascending: false })
+    .limit(25);
+
+  if (error) throw new Error(error.message);
+  const match = matches?.find((item) =>
+    item.home_team?.name?.toLowerCase().includes("garuda muda")
+    && item.away_team?.name?.toLowerCase().includes("saint prima"),
+  );
+  if (!match) throw new Error("Pertandingan Garuda Muda–Saint Prima belum terdaftar di cloud.");
+
+  return saveMatchIncident({
+    matchId: match.id,
+    teamId: input.team === "home" ? match.home_team_id : match.away_team_id,
+    minute: input.minute,
+    incidentType: input.incidentType,
+    playerName: input.playerName,
+    notes: input.notes,
+  });
+}
+
+export async function fetchInboxData() {
+  const [bap, consent] = await Promise.all([
+    fetchInboxBapArchives(),
+    fetchInboxConsentAuditTrail(),
+  ]);
+  return {
+    hasCloudData: bap.hasCloudData || consent.hasCloudData,
+    bapArchives: bap.archives,
+    consentEntries: consent.entries,
+  };
+}
+
+export async function fetchInboxConsentAuditTrail() {
+  try {
+    const { data, error } = await supabase
+      .from("consent_audit_trail")
+      .select("id, action, reason, evidence_hash, created_at, guardianship_id")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) return { hasCloudData: false, entries: [] };
+    return { hasCloudData: true, entries: data ?? [] };
+  } catch {
+    return { hasCloudData: false, entries: [] };
+  }
+}
+
+export async function submitGuardianConsent(input: {
+  title: string;
+  guardianName: string;
+  medical: boolean;
+  media: boolean;
+  safeguarding: boolean;
+}) {
+  const { data: guardianship, error: guardianshipError } = await supabase
+    .from("guardianships")
+    .select("id")
+    .eq("status", "active")
+    .limit(1)
+    .maybeSingle();
+  if (guardianshipError || !guardianship) throw new Error("Relasi wali aktif belum ditemukan.");
+
+  const now = new Date().toISOString();
+  const evidencePayload = JSON.stringify({
+    title: input.title,
+    guardianName: input.guardianName,
+    medical: input.medical,
+    media: input.media,
+    safeguarding: input.safeguarding,
+    signedAt: now,
+  });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(evidencePayload));
+  const evidenceHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  const { error: updateError } = await supabase
+    .from("guardianships")
+    .update({
+      consent_medical: input.medical,
+      consent_media: input.media,
+      consent_safeguarding: input.safeguarding,
+      consent_signed_at: now,
+    })
+    .eq("id", guardianship.id);
+  if (updateError) throw new Error(updateError.message);
+
+  const { error: auditError } = await supabase
+    .from("consent_audit_trail")
+    .insert({
+      guardianship_id: guardianship.id,
+      action: "approved",
+      reason: input.title,
+      evidence_hash: evidenceHash,
+    });
+  if (auditError) throw new Error(auditError.message);
+
+  return { success: true, evidenceHash, signedAt: now };
+}
+
+export async function fetchFinanceInvoices() {
+  try {
+    const { data, error } = await supabase
+      .from("invoices")
+      .select("id, title, category, amount, status, due_date, va_number, qris_code, paid_at, receipt_number, created_at")
+      .order("created_at", { ascending: false });
+    if (error) return { hasCloudData: false, invoices: [] };
+    return { hasCloudData: Boolean(data?.length), invoices: data ?? [] };
+  } catch {
+    return { hasCloudData: false, invoices: [] };
+  }
+}
+
+export async function saveScoutObservation(input: {
+  athleteFootballId?: string;
+  athleteName?: string;
+  matchId?: string;
+  observedAt: string;
+  minutesObserved: number;
+  pillars: Record<string, number>;
+  strengths?: string;
+  weaknesses?: string;
+  recommendation?: string;
+  status?: "draft" | "finalized";
+}) {
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Masuk kembali untuk menyimpan observasi.");
+
+  let athleteFootballId = input.athleteFootballId;
+  if (!athleteFootballId && input.athleteName) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("user_id")
+      .ilike("full_name", `%${input.athleteName}%`)
+      .limit(1)
+      .maybeSingle();
+    if (profile?.user_id) {
+      const { data: footballId } = await supabase
+        .from("football_ids")
+        .select("id")
+        .eq("user_id", profile.user_id)
+        .limit(1)
+        .maybeSingle();
+      athleteFootballId = footballId?.id;
+    }
+  }
+  if (!athleteFootballId) throw new Error("Football ID atlet belum terhubung untuk nama yang dipilih.");
+
+  const { error } = await supabase
+    .from("scout_observations")
+    .insert({
+      scout_user_id: user.user.id,
+      athlete_football_id: athleteFootballId,
+      match_id: input.matchId ?? null,
+      observed_at: input.observedAt,
+      minutes_observed: input.minutesObserved,
+      pillars: input.pillars,
+      strengths: input.strengths ?? null,
+      weaknesses: input.weaknesses ?? null,
+      recommendation: input.recommendation ?? null,
+      status: input.status ?? "draft",
+    });
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function fetchCoachDirectory(ktaNumber?: string) {
+  try {
+    let query = supabase
+      .from("coach_licenses")
+      .select("id, kta_number, license_level, valid_until, cpd_hours, qr_code_hash, is_active, asprov_id")
+      .eq("is_active", true)
+      .gte("valid_until", new Date().toISOString().slice(0, 10));
+    if (ktaNumber?.trim()) query = query.eq("kta_number", ktaNumber.trim().toUpperCase());
+
+    const { data, error } = await query.order("valid_until", { ascending: false }).limit(100);
+    if (error) return { hasCloudData: false, coaches: [] };
+    return { hasCloudData: Boolean(data?.length), coaches: data ?? [] };
+  } catch {
+    return { hasCloudData: false, coaches: [] };
+  }
+}
+
+export async function submitCPDQuiz(input: {
+  moduleCode: string;
+  score: number;
+  passed: boolean;
+  certificateNumber?: string;
+}) {
+  if (!Number.isFinite(input.score) || input.score < 0 || input.score > 100) {
+    throw new Error("Skor CPD harus berada pada rentang 0 sampai 100.");
+  }
+  if (input.passed && input.score < 70) throw new Error("Nilai kurang dari 70 tidak memenuhi status lulus.");
+
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Masuk kembali untuk menyimpan attempt CPD.");
+
+  const { error } = await supabase
+    .from("cpd_quiz_attempts")
+    .insert({
+      coach_user_id: user.user.id,
+      module_code: input.moduleCode,
+      score: input.score,
+      passed: input.passed,
+      certificate_number: input.passed ? input.certificateNumber ?? null : null,
+    });
+  if (error) throw new Error(error.message);
+  return { success: true };
+}
+
+export async function submitSafeguardingReport(input: {
+  incidentCategory: string;
+  description: string;
+  isAnonymous: boolean;
+  evidenceUrls?: string[];
+}) {
+  const category = input.incidentCategory.trim();
+  const description = input.description.trim();
+  if (!category || description.length < 20 || description.length > 10000) {
+    throw new Error("Kategori dan deskripsi pengaduan wajib memenuhi batas validasi.");
+  }
+
+  const evidenceUrls = (input.evidenceUrls ?? []).filter((url) => url.trim().length > 0);
+  let reporterUserId: string | null = null;
+  if (!input.isAnonymous) {
+    const { data: user, error: authError } = await supabase.auth.getUser();
+    if (authError) throw new Error("Status identitas pelapor belum dapat diperiksa.");
+    reporterUserId = user.user?.id ?? null;
+  }
+
+  const { error } = await supabase
+    .from("safeguarding_reports")
+    .insert({
+      reporter_user_id: reporterUserId,
+      incident_category: category,
+      description,
+      is_anonymous: input.isAnonymous,
+      evidence_urls: evidenceUrls,
+      status: "submitted",
+    });
+  if (error) throw new Error(error.message);
+  return { success: true };
 }
 
 export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: string; personId: string; kind: string; label: string; timestamp: number; attendanceStatus?: "hadir" | "izin" | "sakit" }>) {

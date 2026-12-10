@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { scoutProfiles } from "@/lib/boladid-data";
+import { saveScoutObservation } from "@/lib/data-adapter";
 
 const meta = "Radar Filanesia, watchlist rahasia, dan agenda scouting pemain muda berdasarkan wilayah.";
 const scoutingAgenda = [
@@ -147,7 +148,20 @@ function Page() {
     };
     setObservations((current) => [record, ...current]);
     setIsObservationOpen(false);
-    toast.success("Lembar Observasi Lapangan Berhasil Disimpan", { description: `Data ${selectedObsPlayer} masuk ke riwayat scouting.` });
+    void saveScoutObservation({
+      athleteName: selectedObsPlayer,
+      observedAt: new Date().toISOString().slice(0, 10),
+      minutesObserved,
+      pillars: obsPillars,
+      strengths,
+      weaknesses,
+      recommendation,
+      status: "finalized",
+    }).then(() => {
+      toast.success("Lembar Observasi Lapangan Berhasil Disimpan", { description: `Data ${selectedObsPlayer} masuk ke riwayat scouting.` });
+    }).catch((error) => {
+      toast.error("Observasi belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
+    });
   };
 
   const handleOpenContactModal = (player: (typeof scoutProfiles)[number]) => {

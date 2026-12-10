@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { initialRefereeAppointments, refereeMatch, type RefereeAppointmentItem } from "@/lib/boladid-data";
-import { fetchRefereeAppointmentsData } from "@/lib/data-adapter";
+import { fetchRefereeAppointmentsData, updateRefereeAppointment } from "@/lib/data-adapter";
 
 const meta = "Digital match sheet, konfirmasi surat tugas Asprov, check-in stadion GPS, dan pencatatan insiden laga resmi.";
 
@@ -20,6 +20,17 @@ export const Route = createFileRoute("/app/referee")({
 });
 
 const quickIncidents = ["Gol", "Kartu Kuning", "Kartu Merah", "Pergantian Pemain"];
+
+function distanceMeters(latitude: number, longitude: number, targetLatitude: number, targetLongitude: number) {
+  const earthRadius = 6371000;
+  const latitudeDelta = (targetLatitude - latitude) * Math.PI / 180;
+  const longitudeDelta = (targetLongitude - longitude) * Math.PI / 180;
+  const startLatitude = latitude * Math.PI / 180;
+  const targetLatRadians = targetLatitude * Math.PI / 180;
+  const haversine = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(startLatitude) * Math.cos(targetLatRadians) * Math.sin(longitudeDelta / 2) ** 2;
+  return 2 * earthRadius * Math.asin(Math.sqrt(haversine));
+}
 
 function Page() {
   const [appointments, setAppointments] = useState<RefereeAppointmentItem[]>(initialRefereeAppointments);
@@ -39,9 +50,14 @@ function Page() {
     });
   }, []);
 
-  const handleAcceptAppointment = (id: string) => {
-    setAppointments((current) => current.map((appointment) => appointment.id === id ? { ...appointment, status: "accepted" as const } : appointment));
-    toast.success("Penugasan diterima", { description: "Kesiapan fisik dan netralitas memimpin laga telah dikonfirmasi." });
+  const handleAcceptAppointment = async (id: string) => {
+    try {
+      await updateRefereeAppointment(id, { status: "accepted" });
+      setAppointments((current) => current.map((appointment) => appointment.id === id ? { ...appointment, status: "accepted" as const } : appointment));
+      toast.success("Penugasan diterima", { description: "Kesiapan fisik dan netralitas memimpin laga telah dikonfirmasi." });
+    } catch (error) {
+      toast.error("Penugasan belum dapat diterima", { description: error instanceof Error ? error.message : "Coba kembali." });
+    }
   };
 
   const handleOpenDecline = (id: string) => {
@@ -50,17 +66,48 @@ function Page() {
     setDeclineDialogOpen(true);
   };
 
-  const submitDecline = () => {
+  const submitDecline = async () => {
     if (!decliningAptId || !declineReason.trim()) return;
-    setAppointments((current) => current.map((appointment) => appointment.id === decliningAptId ? { ...appointment, status: "declined" as const, declineReason: declineReason.trim() } : appointment));
-    setDeclineDialogOpen(false);
-    toast.error("Penugasan ditolak", { description: "Penolakan dan alasan diteruskan kepada Komite Wasit Asprov." });
+    try {
+      await updateRefereeAppointment(decliningAptId, { status: "declined", declineReason: declineReason.trim() });
+      setAppointments((current) => current.map((appointment) => appointment.id === decliningAptId ? { ...appointment, status: "declined" as const, declineReason: declineReason.trim() } : appointment));
+      setDeclineDialogOpen(false);
+      toast.error("Penugasan ditolak", { description: "Penolakan dan alasan diteruskan kepada Komite Wasit Asprov." });
+    } catch (error) {
+      toast.error("Penolakan belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
+    }
   };
 
   const handleGeofenceCheckin = (id: string) => {
-    const now = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-    setAppointments((current) => current.map((appointment) => appointment.id === id ? { ...appointment, checkedIn: true, checkedInAt: `${now} WIB (GPS Valid)` } : appointment));
-    toast.success("Check-in stadion berhasil", { description: `Lokasi GPS terverifikasi di radius stadion. Kehadiran dicatat pukul ${now} WIB.` });
+    if (!navigator.geolocation) {
+      toast.error("GPS tidak tersedia pada perangkat ini");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(async (position) => {
+      const appointment = appointments.find((item) => item.id === id);
+      if (appointment) {
+        const distance = distanceMeters(position.coords.latitude, position.coords.longitude, appointment.venueLatitude, appointment.venueLongitude);
+        if (distance > 50) {
+          toast.error("Check-in di luar radius stadion", { description: `Anda berada sekitar ${Math.round(distance)} meter dari venue.` });
+          return;
+        }
+      }
+      const now = new Date();
+      const checkedInAt = now.toISOString();
+      const timeLabel = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      try {
+        await updateRefereeAppointment(id, {
+          checkedInAt,
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: position.coords.accuracy,
+        });
+        setAppointments((current) => current.map((appointment) => appointment.id === id ? { ...appointment, checkedIn: true, checkedInAt: `${timeLabel} WIB (GPS Valid)` } : appointment));
+        toast.success("Check-in stadion berhasil", { description: `Lokasi GPS tercatat dengan akurasi ±${Math.round(position.coords.accuracy)} meter.` });
+      } catch (error) {
+        toast.error("Check-in belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
+      }
+    }, () => toast.error("Lokasi tidak dapat diperoleh", { description: "Aktifkan izin lokasi lalu coba kembali." }), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   };
 
   const recordIncident = (incident: string) => {
