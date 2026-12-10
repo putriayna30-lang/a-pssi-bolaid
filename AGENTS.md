@@ -15,6 +15,35 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
+## Supabase External Workflow & Database Migrations
+
+- External Project Binding:
+  Proyek ini dapat dihubungkan ke instans Supabase eksternal menggunakan Supabase CLI:
+  1. `supabase login` (jika belum memiliki auth token).
+  2. `supabase link --project-ref <PROJECT_ID>` (menggunakan project ref dari Dashboard Supabase).
+  3. Set kredensial di `.env` lokal: `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
+- Migration & Schema Creation:
+  1. Jangan mengubah migrasi lama yang sudah diterapkan (`supabase/migrations/*`).
+  2. Buat migrasi baru dengan: `supabase migration new <nama_perubahan>`.
+  3. Terapkan konvensi wajib PostgREST & RLS:
+     - Selalu deklarasikan GRANT eksplisit: `GRANT SELECT ON public.<tabel> TO anon, authenticated;`.
+     - Pisahkan peran pengguna dalam tabel `user_roles`, jangan simpan `role` langsung di `profiles`.
+     - Gunakan fungsi helper `has_role(auth.uid(), 'admin'::app_role)` dengan `SECURITY DEFINER`.
+     - Pastikan tidak ada RLS tautologi (seperti `USING (true)` pada data privat).
+
+- Pushing Migrations to Supabase External:
+  - Eksekusi migrasi ke remote database: `supabase db push`.
+  - Jika memerlukan seed data awal di remote: `supabase db reset --linked` atau jalankan isi `supabase/seed.sql` melalui SQL Editor Supabase Dashboard.
+  - Perbarui definisi tipe TypeScript secara otomatis setelah migrasi:
+    `supabase gen types typescript --linked > src/integrations/supabase/types.ts`.
+
+- Data Adapter & Offline-First Invariant:
+  Semua pemanggilan data dari frontend WAJIB melalui `src/lib/data-adapter.ts`.
+  Adapter wajib menerapkan pola "Try-Supabase, Fallback-to-Mock" agar antarmuka UI/UX tetap 100% responsif tanpa *blank screen* saat jaringan lambat atau *offline*.
+
+
+
 - **Database.** add or edit `supabase/migrations/` or `drizzle/`.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
