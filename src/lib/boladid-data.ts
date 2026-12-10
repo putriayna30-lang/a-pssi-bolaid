@@ -820,3 +820,88 @@ export const komdisRegistryData: KomdisDecision[] = [
   { skNumber: "SK-KOMDIS/014/ASPROV-JBR/XI/2026", date: "28 November 2026", respondent: "Fajar Pratama (Bina Sentra)", entityType: "Pemain", violation: "Tindakan tidak sportif kartu merah langsung (menjegal dari belakang)", sanction: "Larangan bermain 2 pertandingan resmi kompetisi PSSI", fineAmount: "Rp 500.000,-", appealDeadline: "05 Desember 2026", status: "Berkekuatan Hukum Tetap" },
   { skNumber: "SK-KOMDIS/015/ASPROV-JBR/XII/2026", date: "04 Desember 2026", respondent: "SSB Putra Panjalu U-15", entityType: "Klub", violation: "Memainkan pemain tanpa verifikasi keabsahan dokumen Dapodik", sanction: "Diskualifikasi dari turnamen & denda pembinaan", fineAmount: "Rp 2.500.000,-", appealDeadline: "12 Desember 2026", status: "Masa Banding" },
 ];
+
+export interface CompetitionDetailData {
+  id: string;
+  name: string;
+  category: string;
+  season: string;
+  sanctionNumber: string;
+  regulations: { duration: string; ballSize: string; substitutions: string; venue: string };
+  groupA: Array<{ team: string; p: number; w: number; d: number; l: number; gf: number; ga: number; gd: number; pts: number }>;
+  groupB: Array<{ team: string; p: number; w: number; d: number; l: number; gf: number; ga: number; gd: number; pts: number }>;
+  bracket: {
+    semifinal1: { home: string; away: string; score: string; status: string };
+    semifinal2: { home: string; away: string; score: string; status: string };
+    final: { home: string; away: string; score: string; status: string };
+  };
+  matches: Array<{ id: string; stage: string; home: string; away: string; score?: string; time: string; venue: string; status: "completed" | "upcoming" }>;
+  topScorers: Array<{ rank: number; name: string; team: string; goals: number }>;
+}
+
+export const publicCompetitionDetail: CompetitionDetailData = {
+  id: "CMP-JBR-2026-01",
+  name: "Liga Grassroots Jawa Barat U-15",
+  category: "Kelompok Usia U-15 (Competitive)",
+  season: "Musim 2026/2027",
+  sanctionNumber: "SK-REK/042/ASPROV-JBR/XII/2026",
+  regulations: {
+    duration: "2 x 35 Menit (Jeda 10 Menit)",
+    ballSize: "Ukuran No. 5 (Standar FIFA)",
+    substitutions: "Maksimal 7 Pemain Cadangan (Rolling Substitution)",
+    venue: "Stadion Arcamanik & Lapangan Lodaya Bandung",
+  },
+  groupA: [
+    { team: "SSB Garuda Muda U-15", p: 5, w: 4, d: 1, l: 0, gf: 14, ga: 2, gd: 12, pts: 13 },
+    { team: "Persib Junior U-15", p: 5, w: 4, d: 0, l: 1, gf: 11, ga: 4, gd: 7, pts: 12 },
+    { team: "Bina Taruna Cimahi", p: 5, w: 2, d: 1, l: 2, gf: 7, ga: 8, gd: -1, pts: 7 },
+    { team: "Akademi Sukabumi", p: 5, w: 1, d: 0, l: 4, gf: 4, ga: 11, gd: -7, pts: 3 },
+    { team: "SSB Tasik Raya", p: 5, w: 0, d: 0, l: 5, gf: 2, ga: 13, gd: -11, pts: 0 },
+  ],
+  groupB: [
+    { team: "Bina Sentra Cirebon", p: 5, w: 4, d: 1, l: 0, gf: 12, ga: 3, gd: 9, pts: 13 },
+    { team: "SSB Pajajaran Bogor", p: 5, w: 3, d: 1, l: 1, gf: 9, ga: 5, gd: 4, pts: 10 },
+    { team: "Akademi Priangan", p: 5, w: 2, d: 1, l: 2, gf: 6, ga: 7, gd: -1, pts: 7 },
+    { team: "Young Tiger Bekasi", p: 5, w: 1, d: 1, l: 3, gf: 5, ga: 8, gd: -3, pts: 4 },
+    { team: "Putra Panjalu U-15", p: 5, w: 0, d: 0, l: 5, gf: 1, ga: 10, gd: -9, pts: 0 },
+  ],
+  bracket: {
+    semifinal1: { home: "SSB Garuda Muda U-15", away: "SSB Pajajaran Bogor", score: "2 - 1", status: "Selesai" },
+    semifinal2: { home: "Bina Sentra Cirebon", away: "Persib Junior U-15", score: "1 - 2", status: "Selesai" },
+    final: { home: "SSB Garuda Muda U-15", away: "Persib Junior U-15", score: "vs", status: "Minggu, 14 Des · 15:30" },
+  },
+  matches: [
+    { id: "M-01", stage: "Babak Grup", home: "SSB Garuda Muda", away: "Persib Junior", score: "2 - 1", time: "01 Des 2026 · 09:00", venue: "Stadion Arcamanik", status: "completed" },
+    { id: "M-02", stage: "Babak Grup", home: "Bina Sentra Cirebon", away: "SSB Pajajaran", score: "1 - 1", time: "01 Des 2026 · 10:30", venue: "Lapangan Lodaya", status: "completed" },
+    { id: "M-03", stage: "Semifinal", home: "SSB Garuda Muda", away: "SSB Pajajaran", score: "2 - 1", time: "08 Des 2026 · 14:00", venue: "Stadion Arcamanik", status: "completed" },
+    { id: "M-04", stage: "Final Akbar", home: "SSB Garuda Muda", away: "Persib Junior", score: "vs", time: "14 Des 2026 · 15:30", venue: "Stadion Arcamanik", status: "upcoming" },
+  ],
+  topScorers: [
+    { rank: 1, name: "Rizky Pratama", team: "SSB Garuda Muda", goals: 7 },
+    { rank: 2, name: "Fajar Pratama", team: "Persib Junior", goals: 5 },
+    { rank: 3, name: "Irfan Maulana", team: "Bina Sentra Cirebon", goals: 4 },
+  ],
+};
+
+export interface RefereeAppointmentItem {
+  id: string;
+  letterNumber: string;
+  match: string;
+  competition: string;
+  role: "Wasit Utama" | "Asisten Wasit 1" | "Asisten Wasit 2" | "Wasit Keempat";
+  venue: string;
+  kickoff: string;
+  date: string;
+  matchFee: string;
+  status: "pending" | "accepted" | "declined";
+  venueLatitude: number;
+  venueLongitude: number;
+  checkedIn: boolean;
+  checkedInAt?: string;
+  declineReason?: string;
+}
+
+export const initialRefereeAppointments: RefereeAppointmentItem[] = [
+  { id: "APT-2026-1214-01", letterNumber: "ST-WASIT/088/KOMWAS-JBR/XII/2026", match: "SSB Garuda Muda vs Persib Junior (Final Akbar U-15)", competition: "Liga Grassroots Jawa Barat U-15", role: "Wasit Utama", venue: "Stadion Arcamanik, Bandung", kickoff: "15:30 WIB", date: "Minggu, 14 Desember 2026", matchFee: "Rp 650.000,- (Honor Resmi Asprov)", status: "accepted", venueLatitude: -6.9147, venueLongitude: 107.6782, checkedIn: false },
+  { id: "APT-2026-1220-02", letterNumber: "ST-WASIT/091/KOMWAS-JBR/XII/2026", match: "Bina Taruna Cimahi vs Akademi Priangan (Perebutan Tempat Ketiga)", competition: "Liga Grassroots Jawa Barat U-15", role: "Wasit Utama", venue: "Lapangan Lodaya, Bandung", kickoff: "09:00 WIB", date: "Sabtu, 20 Desember 2026", matchFee: "Rp 550.000,- (Honor Resmi Asprov)", status: "pending", venueLatitude: -6.9288, venueLongitude: 107.6241, checkedIn: false },
+];
