@@ -8,7 +8,7 @@ import { verifyCoachKta, verifyFootballId } from "@/lib/data-adapter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/verifikasi")({
-  head: () => ({ meta: [{ title: "Verifikasi KTA & Football ID - A-PSSI BoladID" }, { name: "description", content: "Verifikasi keabsahan KTA pelatih APSSI dan Football ID pemain PSSI." }, { property: "og:title", content: "Verifikasi KTA & Football ID - A-PSSI BoladID" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Verifikasi KTA & Football ID - A-PSSI BoladID" }, { name: "description", content: "Verifikasi keabsahan KTA pelatih APSSI dan Football ID pemain PSSI." }, { property: "og:title", content: "Verifikasi KTA & Football ID - A-PSSI BoladID" }, { property: "og:description", content: "Verifikasi keabsahan KTA pelatih APSSI dan Football ID pemain PSSI." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Page,
 });
 

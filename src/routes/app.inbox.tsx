@@ -21,7 +21,7 @@ export const Route = createFileRoute("/app/inbox")({
     meta: [
       { title: "Inbox & Arsip Berita Acara — A-PSSI BoladID" },
       { name: "description", content: "Notifikasi, undangan, persetujuan wali, dan arsip digital BAP resmi." },
-      { property: "og:type", content: "website" },
+      { property: "og:title", content: "Inbox & Arsip Berita Acara — A-PSSI BoladID" }, { property: "og:description", content: "Notifikasi, undangan, persetujuan wali, dan arsip digital BAP resmi." }, { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],

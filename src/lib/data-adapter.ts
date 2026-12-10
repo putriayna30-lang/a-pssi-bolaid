@@ -1,3 +1,6 @@
+import { readPlayerWorkspace, savePlayerAttendance } from "@/lib/player.functions";
+import { hashIdentity, registrationInput, type PlayerAttendanceInput } from "@/lib/player-input";
+import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import {
   person,
@@ -22,26 +25,52 @@ import {
   type ClubPlayer,
 } from "@/lib/boladid-data";
 
-/** Adapter transparan dengan fallback instan ke mock saat Supabase offline atau gagal. */
-export async function fetchPlayerProfile(bidNumber: string = "BID-3273-0815-2011") {
-  try {
-    const { data, error } = await supabase
-      .from("football_ids" as any)
-      .select("bid_number, birth_date, birth_place, preferred_foot, primary_position, status")
-      .eq("bid_number", bidNumber)
-      .maybeSingle();
+export type PlayerWorkspaceData = Awaited<ReturnType<typeof readPlayerWorkspace>>;
+export type PlayerProfile = typeof person & { id: string; status: Database["public"]["Enums"]["verification_status"] };
 
-    if (error || !data) return person;
-    return {
-      ...person,
-      footballId: (data as any).bid_number || person.footballId,
-      dob: (data as any).birth_date || person.dob,
-      position: (data as any).primary_position || person.position,
-      foot: (data as any).preferred_foot || person.foot,
-    };
-  } catch {
-    return person;
-  }
+export async function fetchPlayerDashboardData(): Promise<PlayerWorkspaceData> {
+  return readPlayerWorkspace();
+}
+
+export function mapPlayerProfile(workspace: PlayerWorkspaceData): PlayerProfile | null {
+  const identity = workspace.identity;
+  if (!identity) return null;
+  const roster = workspace.rosters[0];
+  return {
+    id: identity.id, status: identity.status,
+    name: workspace.profile?.full_name ?? "Pemain",
+    footballId: identity.bid_number,
+    dob: identity.birth_date,
+    position: roster?.position ?? identity.primary_position ?? "Belum ditentukan",
+    foot: identity.preferred_foot ?? "Belum diisi",
+    team: roster?.teams?.name ?? "Belum terdaftar pada tim",
+    org: roster?.teams?.organizations?.legal_name ?? "Belum ada afiliasi",
+    city: [workspace.profile?.city, workspace.profile?.province].filter(Boolean).join(", ") || "Belum diisi",
+  };
+}
+
+export async function fetchPlayerProfile(): Promise<PlayerProfile | null> {
+  return mapPlayerProfile(await fetchPlayerDashboardData());
+}
+
+export async function registerPlayer(input: unknown) {
+  const data = registrationInput.parse(input);
+  const nikHash = await hashIdentity(data.nik);
+  const result = await supabase.auth.signUp({
+    email: data.email, password: data.password,
+    options: {
+      emailRedirectTo: `${window.location.origin}/masuk`,
+      data: { full_name: data.fullName, phone: data.phone, registration_role: "player",
+        nik_hash: nikHash, nisn: data.nisn, birth_date: data.birthDate,
+        birth_place: data.birthPlace, gender: data.gender },
+    },
+  });
+  if (result.error) throw new Error(result.error.message);
+  return result.data;
+}
+
+export async function submitPlayerAttendance(input: PlayerAttendanceInput) {
+  return savePlayerAttendance({ data: input });
 }
 
 export async function fetchPublicCompetitions() {
@@ -144,49 +173,14 @@ export async function verifyFootballId(bidNumber: string) {
   return publicPlayerRecords[normalized] || null;
 }
 
-export async function fetchPlayerFilanesiaAssessments(bidNumber: string = "BID-3273-0815-2011"): Promise<{
-  radarData: FilanesiaAssessment[];
-  quarter: string;
-  hasCloudData: boolean;
-}> {
-  try {
-    const { data: fid } = await supabase
-      .from("football_ids" as any)
-      .select("id")
-      .eq("bid_number", bidNumber)
-      .maybeSingle();
-
-    if (!fid) return { radarData: playerFilanesiaRadarData, quarter: "Q3-2026", hasCloudData: false };
-
-    const { data, error } = await supabase
-      .from("filanesia_assessments" as any)
-      .select("teknik, taktik, fisik, mental, sosial, quarter")
-      .eq("football_id", (fid as any).id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error || !data) {
-      return { radarData: playerFilanesiaRadarData, quarter: "Q3-2026", hasCloudData: false };
-    }
-
-    const row = data as any;
-    const cloudScores: Record<string, number> = {
-      Teknik: Number(row.teknik) || 78,
-      Taktik: Number(row.taktik) || 74,
-      Fisik: Number(row.fisik) || 72,
-      Mental: Number(row.mental) || 80,
-      Sosial: Number(row.sosial) || 77,
-    };
-    const dynamicRadar = playerFilanesiaRadarData.map((item) => ({
-      ...item,
-      score: cloudScores[item.pillar] ?? item.score,
-    }));
-
-    return { radarData: dynamicRadar, quarter: row.quarter || "Q3-2026", hasCloudData: true };
-  } catch {
-    return { radarData: playerFilanesiaRadarData, quarter: "Q3-2026", hasCloudData: false };
-  }
+export async function fetchPlayerFilanesiaAssessments(): Promise<{ radarData: FilanesiaAssessment[]; quarter: string; hasCloudData: boolean }> {
+  const workspace = await fetchPlayerDashboardData();
+  const row = workspace.assessments[0];
+  if (!row) return { radarData: [], quarter: "", hasCloudData: true };
+  const radarData: FilanesiaAssessment[] = (["Teknik", "Taktik", "Fisik", "Mental", "Sosial"] as const).map((pillar) => ({
+    pillar, score: Number(row[pillar.toLowerCase() as "teknik" | "taktik" | "fisik" | "mental" | "sosial"]), benchmark: 0, subParams: [],
+  }));
+  return { radarData, quarter: row.quarter, hasCloudData: true };
 }
 
 export async function fetchRefereeAppointmentsData(): Promise<{
@@ -397,27 +391,23 @@ export async function fetchClubWorkspaceData(clubSlug: string = "persib-bandung-
   }
 }
 
-export async function syncFieldAttendanceBatch(payload: Array<{
-  sessionId: string;
-  personId: string;
-  kind: string;
-  label: string;
-  timestamp: number;
-}>) {
-  try {
-    const rpcPayload = payload.map((item) => ({
-      session_id: item.sessionId.startsWith("SES-") ? "11111111-2222-3333-4444-555555555555" : item.sessionId,
-      football_id: item.personId.startsWith("PLY-") ? "44444444-4444-4444-4444-444444444444" : item.personId,
-      status: item.kind === "leave" ? "excused" : "present",
-      checkin_method: "kiosk_barcode",
-      recorded_at: new Date(item.timestamp).toISOString(),
-    }));
-
-    const { error } = await supabase.rpc("batch_sync_field_attendance" as any, { payload: rpcPayload });
-    if (error) console.warn("Supabase RPC batch_sync_field_attendance warning:", error.message);
-    return { success: true, count: payload.length };
-  } catch (err) {
-    console.warn("Offline fallback: antrean disimulasikan lokal", err);
-    return { success: true, count: payload.length, offlineFallback: true };
+export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: string; personId: string; kind: string; label: string; timestamp: number }>) {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) throw new Error("Masuk kembali untuk menyinkronkan presensi.");
+  const roles = await supabase.from("user_roles").select("role").eq("user_id", data.user.id).eq("is_active", true);
+  if (roles.error) throw new Error("Hak akses tidak dapat diperiksa.");
+  const staff = roles.data.some((row) => ["coach", "academy", "admin"].includes(row.role));
+  if (staff) {
+    const result = await supabase.rpc("batch_sync_field_attendance", { payload: payload.map((item) => ({
+      session_id: item.sessionId, football_id: item.personId, status: item.kind === "leave" ? "izin" : "hadir",
+      checkin_method: "kiosk_barcode", recorded_at: new Date(item.timestamp).toISOString(),
+    })) });
+    if (result.error) throw new Error("Antrean belum tersimpan di Supabase.");
+  } else {
+    for (const item of payload) {
+      await submitPlayerAttendance({ sessionId: item.sessionId, footballId: item.personId,
+        status: item.kind === "leave" ? "izin" : "hadir", offline: true });
+    }
   }
+  return { success: true, count: payload.length };
 }

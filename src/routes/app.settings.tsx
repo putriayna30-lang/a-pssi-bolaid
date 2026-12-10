@@ -33,7 +33,7 @@ export const Route = createFileRoute("/app/settings")({
     meta: [
       { title: "Pengaturan Akun & Keamanan - A-PSSI BoladID" },
       { name: "description", content: "Kelola keamanan sesi, autentikasi dua faktor, dan kanal pengaduan darurat perlindungan anak." },
-      { property: "og:type", content: "website" },
+      { property: "og:title", content: "Pengaturan Akun & Keamanan - A-PSSI BoladID" }, { property: "og:description", content: "Kelola keamanan sesi, autentikasi dua faktor, dan kanal pengaduan darurat perlindungan anak." }, { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],

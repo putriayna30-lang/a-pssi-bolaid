@@ -1,4 +1,5 @@
-# Paket CORE & SYS
-- [x] Pencarian global lintas data contoh dengan Cmd/Ctrl+K dan akses sentuh.
-- [x] Indikator koneksi, antrean presensi/izin lokal persisten, dan sinkronisasi simulasi.
-- [x] Pengujian pencarian, antrean, alur browser desktop/ponsel, serta perbaikan kesalahan pratinjau.
+# Integrasi data pemain produksi
+- [x] Terapkan profil otomatis, identitas pemain, dan presensi dengan akses berbasis pemilik.
+- [ ] Hubungkan pendaftaran, dasbor, perjalanan, dan Football ID melalui adapter tanpa data pemain fiktif.
+- [ ] Pastikan antrean hanya diakui setelah data tersimpan di Supabase.
+- [ ] Uji aturan dan alur pengguna serta simpan perubahan.

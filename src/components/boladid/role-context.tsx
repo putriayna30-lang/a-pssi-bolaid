@@ -59,7 +59,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 
       if (!active || currentRequestId !== rolesRequestId.current) return;
 
-      const nextRoles: RoleKey[] = rolesFromDb.length > 0 ? rolesFromDb : ["player"];
+      const nextRoles: RoleKey[] = rolesFromDb;
       setAssignedRoles(nextRoles);
       if (rolesFromDb.length > 0) {
         const defaultRole = rolesFromDb[0];
@@ -110,7 +110,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       if (currentRequestId !== rolesRequestId.current) return;
 
       const rolesFromDb = error ? [] : (data ?? []).map((row) => row.role as RoleKey);
-      setAssignedRoles(rolesFromDb.length > 0 ? rolesFromDb : ["player"]);
+      setAssignedRoles(rolesFromDb);
       setRoleState((currentRole) => {
         if (preferredRole && rolesFromDb.includes(preferredRole)) return preferredRole;
         if (rolesFromDb.includes(currentRole)) return currentRole;
@@ -118,7 +118,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       });
     } catch {
       if (currentRequestId !== rolesRequestId.current) return;
-      setAssignedRoles(["player"]);
+      setAssignedRoles([]);
       setRoleState("player");
     } finally {
       if (currentRequestId === rolesRequestId.current) setIsLoadingRoles(false);

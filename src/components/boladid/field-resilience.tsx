@@ -44,7 +44,7 @@ export function FieldResilienceProvider({ children }: { children: ReactNode }) {
   };
   const record: FieldContext["record"] = (input) => {
     if (!ready) return false;
-    const action: FieldAction = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: navigator.onLine ? "synced" : "pending" };
+    const action: FieldAction = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString(), status: "pending" };
     return save(addFieldAction(current.current, action));
   };
   const sync = async () => {
@@ -60,7 +60,8 @@ export function FieldResilienceProvider({ children }: { children: ReactNode }) {
         label: item.label,
         timestamp: new Date(item.createdAt).getTime(),
       }));
-      await syncFieldAttendanceBatch(payload);
+      const result = await syncFieldAttendanceBatch(payload);
+      if (!result.success || result.count !== pending.length) throw new Error("Incomplete synchronization");
       const ids = pending.map((item) => item.id);
       if (save(acknowledgeFieldActions(current.current, ids, navigator.onLine))) {
         toast.success("Antrean Lapangan Tersinkronisasi", {
@@ -84,8 +85,8 @@ export function FieldConnectionBar() {
       <div className="flex items-center gap-2"><Button size="sm" variant="ghost" onClick={() => setOpen(true)} className="h-8 text-xs"><CloudUpload />Antrean lokal{queue.length > 0 && ` (${queue.length})`}</Button>{pending > 0 && <Button size="sm" disabled={!online || syncing} onClick={() => void sync()}>{syncing ? <Loader2 className="motion-safe:animate-spin" /> : <CloudUpload />}{syncing ? "Menyinkronkan…" : "Sync Now"}</Button>}</div>
       {error && <p className="w-full text-destructive">{error}</p>}
     </div>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Antrean aktivitas lapangan</DialogTitle><DialogDescription>Simulasi lokal: belum terhubung ke server. Hanya presensi dan pengajuan izin; isi surat medis tidak disimpan di antrean.</DialogDescription></DialogHeader>
-      {queue.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Belum ada aktivitas tersimpan.</p> : <ul className="divide-y">{[...queue].reverse().map((item) => <li key={item.id} className="flex items-start gap-3 py-3">{item.status === "pending" ? <CloudUpload className="mt-1 h-4 w-4 shrink-0 text-gold-foreground" /> : <CloudCheck className="mt-1 h-4 w-4 shrink-0 text-success" />}<div className="min-w-0 flex-1"><div className="break-words text-sm font-medium">{item.label}</div><div className="mt-1 text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID")} · {item.status === "pending" ? "Menunggu koneksi / Sync Now" : "Selesai (simulasi lokal)"}</div></div></li>)}</ul>}
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Antrean aktivitas lapangan</DialogTitle><DialogDescription>Aktivitas hanya ditandai selesai setelah tersimpan di Supabase. Isi surat medis tidak disimpan di antrean.</DialogDescription></DialogHeader>
+      {queue.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Belum ada aktivitas tersimpan.</p> : <ul className="divide-y">{[...queue].reverse().map((item) => <li key={item.id} className="flex items-start gap-3 py-3">{item.status === "pending" ? <CloudUpload className="mt-1 h-4 w-4 shrink-0 text-gold-foreground" /> : <CloudCheck className="mt-1 h-4 w-4 shrink-0 text-success" />}<div className="min-w-0 flex-1"><div className="break-words text-sm font-medium">{item.label}</div><div className="mt-1 text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString("id-ID")} · {item.status === "pending" ? "Menunggu koneksi / Sync Now" : "Tersimpan di Supabase"}</div></div></li>)}</ul>}
       <Button disabled={!online || !pending || syncing} onClick={() => void sync()}>{syncing ? <Loader2 className="motion-safe:animate-spin" /> : <CloudUpload />}Sync Now{pending > 0 && ` (${pending})`}</Button>
     </DialogContent></Dialog>
   </>;

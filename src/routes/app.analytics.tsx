@@ -22,7 +22,7 @@ export const Route = createFileRoute("/app/analytics")({
       { title: "Ruang Kerja Analitik & Filanesia AI - A-PSSI BoladID" },
       { name: "description", content: "Komparasi pemain, prediksi PHV, rekomendasi drill Filanesia AI, dan ekspor laporan agregat." },
       { property: "og:title", content: "Ruang Kerja Analitik & Filanesia AI - A-PSSI BoladID" },
-      { property: "og:type", content: "website" },
+      { property: "og:description", content: "Komparasi pemain, prediksi PHV, rekomendasi drill Filanesia AI, dan ekspor laporan agregat." }, { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),

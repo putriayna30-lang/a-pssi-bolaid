@@ -32,7 +32,7 @@ export const Route = createFileRoute("/app/finance")({
     meta: [
       { title: "Keuangan, Asuransi & Logistik — A-PSSI BoladID" },
       { name: "description", content: "Pengelolaan iuran, asuransi atlet muda, marketplace ekosistem, dan kwitansi resmi." },
-      { property: "og:type", content: "website" },
+      { property: "og:title", content: "Keuangan, Asuransi & Logistik — A-PSSI BoladID" }, { property: "og:description", content: "Pengelolaan iuran, asuransi atlet muda, marketplace ekosistem, dan kwitansi resmi." }, { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],

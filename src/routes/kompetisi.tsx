@@ -12,7 +12,7 @@ import { competitions, standings, publicCompetitionDetail, type CompetitionDetai
 import { fetchPublicCompetitions } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/kompetisi")({
-  head: () => ({ meta: [{ title: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { name: "description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:title", content: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { name: "description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:title", content: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { property: "og:description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Page,
 });
 

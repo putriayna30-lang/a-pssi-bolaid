@@ -58,7 +58,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## A-PSSI BoladID prototype
-- UI-only prototype: all data is mock in src/lib/boladid-data.ts; no backend yet. Why: brief was UI/UX only.
+- Player registration, dashboard, journey, and Football ID use authenticated server functions via the data adapter; empty or failed reads must never substitute another athlete. Why: production identity must remain truthful.
 - Active role lives in RoleProvider (src/components/boladid/role-context.tsx); /app/* pages branch on it, nav per role in app-shell.tsx. Why: one identity, many workspaces.
 - Public pages wrap PublicShell; workspace pages live under /app layout (AppShell).
 
@@ -81,5 +81,9 @@ use the editor.
   - Komponen UI tidak boleh memanggil `supabase.from()` secara langsung untuk query yang rentan gagal saat offline.
   - Semua query UI wajib melalui `src/lib/data-adapter.ts` dengan fallback otomatis ke mock `src/lib/boladid-data.ts`.
 - Search indexes existing mock data and hides workspace-only entries on public pages; this is UI scoping, not authentication or authorization.
-- Field actions persist minimal presensi/izin metadata in localStorage; sync acknowledgments are local simulations, never server delivery. Do not persist medical text or files in this queue.
+- Field actions persist minimal attendance metadata locally and are acknowledged only after successful database writes; never store medical text or files in the queue. Why: offline acknowledgments must reflect real delivery.
 - Field connectivity uses browser online/offline events, not an app-shell service worker; loaded pages support queued actions, but cold offline navigation is not guaranteed.
+
+## Player production data
+- Auth signup uses a database lifecycle trigger to create profiles and pending player identities; only the player role can be self-assigned, and unclaimed identities require operator review. Why: identity linking and privileged role assignment must not be spoofable.
+- Self-attendance uses an authenticated server function and an owner/active-roster scoped database function under RLS; it is self-reported, not GPS or QR verified. Why: the UI must not fabricate verification.

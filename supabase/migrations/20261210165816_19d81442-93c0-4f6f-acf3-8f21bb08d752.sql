@@ -1,0 +1,7 @@
+ALTER FUNCTION public.submit_own_attendance(uuid,uuid,public.attendance_status,boolean) SECURITY INVOKER;
+GRANT INSERT,UPDATE ON public.attendance_logs TO authenticated;
+CREATE POLICY "Players submit own attendance" ON public.attendance_logs FOR INSERT TO authenticated WITH CHECK(football_id IN(SELECT id FROM public.football_ids WHERE user_id=(SELECT auth.uid())) AND status IN('hadir','izin','sakit') AND EXISTS(SELECT 1 FROM public.training_sessions s JOIN public.rosters r ON r.team_id=s.team_id WHERE s.id=session_id AND r.football_id=attendance_logs.football_id AND r.is_active));
+CREATE POLICY "Players amend own attendance" ON public.attendance_logs FOR UPDATE TO authenticated USING(football_id IN(SELECT id FROM public.football_ids WHERE user_id=(SELECT auth.uid()))) WITH CHECK(football_id IN(SELECT id FROM public.football_ids WHERE user_id=(SELECT auth.uid())) AND status IN('hadir','izin','sakit') AND EXISTS(SELECT 1 FROM public.training_sessions s JOIN public.rosters r ON r.team_id=s.team_id WHERE s.id=session_id AND r.football_id=attendance_logs.football_id AND r.is_active));
+ALTER POLICY "Public can verify masked BID" ON public.football_ids TO anon;
+ALTER POLICY "Players read their pending identity" ON public.football_ids USING(user_id=(SELECT auth.uid()) OR status='verified');
+DROP INDEX IF EXISTS public.football_ids_owner_idx;

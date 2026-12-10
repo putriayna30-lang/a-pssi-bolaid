@@ -14,7 +14,7 @@ import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bi
 import { useRole } from "@/components/boladid/role-context";
 import { useFieldResilience } from "@/components/boladid/field-resilience";
 import { applications, initialConsentAudits, orgQueue, parentKidsList, person, refereeMatch, roles, roster, schedule, scoutProfiles, screeningDocs, skills, weeklyFixtures, type ChildRecord, type ConsentAuditItem } from "@/lib/boladid-data";
-import { fetchPlayerProfile } from "@/lib/data-adapter";
+import { fetchPlayerDashboardData, mapPlayerProfile, submitPlayerAttendance, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Beranda — A-PSSI BoladID" }, { name: "description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:title", content: "Beranda — A-PSSI BoladID" }, { property: "og:description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -102,62 +102,46 @@ function Skills() {
 
 function PlayerHome() {
   const { queue, online, record } = useFieldResilience();
-  const [profile, setProfile] = useState(person);
-  useEffect(() => { fetchPlayerProfile(person.footballId).then(setProfile); }, []);
-  const [sessions, setSessions] = useState<TrainingSession[]>(initialSessions);
-  const [selectedSession, setSelectedSession] = useState<TrainingSession | null>(null);
-  const [isCheckinOpen, setIsCheckinOpen] = useState(false);
-  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
-  const [manualCode, setManualCode] = useState("");
-  const recordedSessions = sessions.map((session) => {
-    const latest = queue.filter((item) => item.personId === profile.footballId && item.sessionId === session.id).at(-1);
-    return latest ? { ...session, status: latest.kind === "checkin" ? "Hadir" as const : "Izin" as const } : session;
-  });
-  const activeSession = recordedSessions[0];
-  const [leaveCategory, setLeaveCategory] = useState("sakit");
-  const [leaveReason, setLeaveReason] = useState("");
-  const [leaveSessionId, setLeaveSessionId] = useState(activeSession?.id ?? "");
-  const [returnDate, setReturnDate] = useState("2026-12-14");
-  const [fileName, setFileName] = useState<string | null>(null);
-
-  if (!activeSession) return <PageHeader title="Belum ada sesi latihan" />;
-
-  const handleCheckin = () => {
-    if (!record({ sessionId: activeSession.id, personId: profile.footballId, kind: "checkin", label: `Presensi · ${activeSession.title}` })) { toast.error("Presensi belum tersimpan. Coba kembali."); return; }
-    setSessions((current) => current.map((session) => session.id === activeSession.id ? { ...session, status: "Hadir" } : session));
-    setIsCheckinOpen(false);
-    toast.success(online ? "Presensi tersimpan (simulasi lokal)" : "Presensi masuk antrean offline", { description: "Tersimpan di perangkat ini; belum dikirim ke pelatih." });
+  const [workspace, setWorkspace] = useState<PlayerWorkspaceData | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setError("");
+    try { setWorkspace(await fetchPlayerDashboardData()); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Data belum dapat dimuat."); }
   };
-
-  const submitManualCode = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (manualCode.trim().toUpperCase() === activeSession.checkinCode) handleCheckin();
-    else toast.error("Kode Presensi Tidak Sesuai", { description: `Masukkan kode sesi pelatih, misalnya ${activeSession.checkinCode}.` });
+  useEffect(() => { void load(); }, []);
+  const profile = workspace ? mapPlayerProfile(workspace) : null;
+  const save = async (sessionId: string, status: "hadir" | "izin" | "sakit") => {
+    if (!profile || busy) return;
+    if (!online) {
+      if (record({ sessionId, personId: profile.id, kind: status === "hadir" ? "checkin" : "leave", label: status === "hadir" ? "Presensi mandiri" : "Izin latihan" })) toast.success("Masuk antrean perangkat; belum tersimpan di Supabase.");
+      else toast.error("Antrean belum tersimpan.");
+      return;
+    }
+    setBusy(true);
+    try { await submitPlayerAttendance({ sessionId, footballId: profile.id, status, offline: false }); await load(); toast.success("Presensi tersimpan di Supabase."); }
+    catch (cause) { toast.error(cause instanceof Error ? cause.message : "Presensi belum tersimpan."); }
+    finally { setBusy(false); }
   };
-
-  return (
-    <>
-      <PageHeader title={`Halo, ${profile.name.split(" ")[0]}!`} subtitle={`${profile.team} · ${profile.org} · No. Punggung 10`} actions={<div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={() => setIsLeaveOpen(true)} className="gap-2"><FileText className="h-4 w-4" />Ajukan Izin / Sakit</Button><Button size="sm" onClick={() => setIsCheckinOpen(true)} className="gap-2"><QrCode className="h-4 w-4 text-gold" />Check-in Lapangan</Button></div>} />
-
-      {activeSession && (
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-0.5 text-xs font-bold text-primary"><Clock className="h-3.5 w-3.5" />Sesi Latihan Hari Ini</span><span className="text-xs text-muted-foreground">Pukul {activeSession.time}</span></div><h3 className="font-display text-lg font-bold">{activeSession.title}</h3><p className="flex items-center gap-2 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5 text-accent" />{activeSession.place} · {activeSession.coach}</p></div>
-            <div className="flex flex-wrap items-center gap-2">{activeSession.status === "Hadir" ? <div className="flex items-center gap-2 rounded-lg bg-success/15 px-3 py-2 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" />{online ? "Hadir · Terverifikasi" : "Hadir · tersimpan offline"}</div> : activeSession.status === "Izin" ? <div className="flex items-center gap-2 rounded-lg bg-warning/15 px-3 py-2 text-sm font-semibold text-gold-foreground"><AlertCircle className="h-4 w-4" />Izin Tercatat</div> : <Button onClick={() => setIsCheckinOpen(true)}><Camera className="mr-2 h-4 w-4 text-gold" />Scan QR Sekarang</Button>}<Button variant="outline" size="sm" onClick={() => setSelectedSession(activeSession)}>Detail Sesi</Button></div>
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-4"><Stat label="Kehadiran Latihan" value="96%" hint="24 hadir / 1 izin" /><Stat label="Pertandingan Resmi" value="14" hint="Musim kompetisi 2026" /><Stat label="Gol / Assist" value="9 / 6" hint="Kontribusi bulan ini" /><Stat label="Indeks Filanesia" value="76.2" hint="Evaluasi kuartal 4" /></div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]"><ScheduleWidget sessions={recordedSessions} onOpenDetail={setSelectedSession} /><Panel title="Catatan Evaluasi Pelatih" action={<MessageSquareQuote className="h-4 w-4 text-muted-foreground" />}><blockquote className="rounded-lg border-l-4 border-accent bg-secondary/30 p-3 text-sm italic">"Visi umpan terobosan dan ketenangan saat menerima bola sangat baik. Fokus: kecepatan scanning dan disiplin transisi bertahan."</blockquote><div className="mt-3 flex justify-between text-xs text-muted-foreground"><span>Coach Dimas Saputra</span><span>2 hari lalu</span></div><Link to="/app/journey" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline">Buka Pusat Perjalanan Pemain <ChevronRight className="h-3 w-3" /></Link></Panel></div>
-      <div className="mt-6"><Skills /></div>
-
-      <Dialog open={isCheckinOpen} onOpenChange={setIsCheckinOpen}><DialogContent className="max-h-[90vh] max-w-md overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><QrCode className="h-5 w-5 text-primary" />Check-in Presensi Lapangan</DialogTitle><DialogDescription>Arahkan kamera ke QR Code pelatih atau masukkan kode sesi manual.</DialogDescription></DialogHeader><div className="space-y-4"><div className="relative flex h-60 w-full flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-primary/40 bg-muted"><div className="absolute inset-4 rounded-lg border border-primary/30" /><Camera className="h-10 w-10 text-muted-foreground" /><p className="mt-2 text-xs text-muted-foreground">Mencari QR Code Sesi...</p><div className="absolute bottom-2 left-3 right-3 flex items-center justify-between rounded-md bg-card px-2 py-1 text-[11px"><span className="flex items-center gap-1 text-success"><CheckCircle2 className="h-3 w-3" />GPS: Radius Lapangan 12m</span><span className="text-muted-foreground">A-PSSI GeoLock</span></div></div><Button type="button" onClick={handleCheckin} className="w-full"><Sparkles className="mr-2 h-4 w-4 text-gold" />Simulasikan QR Terdeteksi</Button><div className="text-center text-xs text-muted-foreground">Atau masukkan kode PIN sesi manual</div><form onSubmit={submitManualCode} className="space-y-2"><Label htmlFor="manualCode">Kode Sesi Pelatih</Label><div className="flex gap-2"><Input id="manualCode" placeholder={activeSession.checkinCode} value={manualCode} onChange={(event) => setManualCode(event.target.value)} className="font-mono uppercase" /><Button type="submit" variant="secondary">Verifikasi</Button></div></form></div><DialogFooter><div className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-success" />ID: {profile.footballId}</div></DialogFooter></DialogContent></Dialog>
-
-      <Dialog open={isLeaveOpen} onOpenChange={setIsLeaveOpen}><DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-accent" />Formulir Pengajuan Izin / Sakit</DialogTitle><DialogDescription>Permohonan akan diteruskan ke pelatih dan membutuhkan konfirmasi wali.</DialogDescription></DialogHeader><form onSubmit={(event) => { event.preventDefault(); if (!leaveReason.trim() || !leaveSessionId) { toast.error("Pilih sesi dan isi alasan izin"); return; } if (!record({ sessionId: leaveSessionId, personId: profile.footballId, kind: "leave", label: `Pengajuan izin · ${leaveSessionId}` })) { toast.error("Izin belum tersimpan. Coba kembali."); return; } setSessions((current) => current.map((session) => session.id === leaveSessionId ? { ...session, status: "Izin" } : session)); setIsLeaveOpen(false); toast.success(online ? "Izin tersimpan (simulasi lokal)" : "Izin masuk antrean offline", { description: "Belum dikirim ke pelatih atau wali." }); }} className="space-y-4"><div className="space-y-1.5"><Label>Sesi Latihan / Pertandingan</Label><select value={leaveSessionId} onChange={(event) => setLeaveSessionId(event.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="">Pilih sesi</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.dateStr} · {session.title}</option>)}</select></div><div className="space-y-1.5"><Label>Kategori Alasan</Label><div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{[{ key: "sakit", label: "Sakit Medis" }, { key: "cedera", label: "Cedera Olahraga" }, { key: "sekolah", label: "Akademik / Ujian" }].map((item) => <button key={item.key} type="button" onClick={() => setLeaveCategory(item.key)} className={`min-h-11 rounded-lg border p-2 text-xs ${leaveCategory === item.key ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-card text-muted-foreground"}`}>{item.label}</button>)}</div></div><div className="space-y-1.5"><Label htmlFor="leaveReason">Keterangan & Gejala / Keperluan</Label><Textarea id="leaveReason" rows={3} value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} placeholder="Contoh: Mengalami demam dan disarankan istirahat dokter." /></div><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="returnDate">Estimasi Kembali</Label><Input id="returnDate" type="date" value={returnDate} onChange={(event) => setReturnDate(event.target.value)} /></div><div className="space-y-1.5"><Label>Surat Dokter / Bukti</Label><button type="button" onClick={() => setFileName("Surat_Keterangan_Dokter.pdf")} className="flex h-11 w-full items-center justify-between rounded-md border border-dashed px-3 text-xs"><span className="truncate text-muted-foreground">{fileName ?? "Pilih PDF / Foto"}</span><Upload className="h-4 w-4" /></button></div></div><div className="rounded-lg border border-gold/30 bg-warning/10 p-3 text-xs text-gold-foreground"><div className="flex gap-2"><AlertCircle className="h-4 w-4 shrink-0" />Permohonan akan memicu konfirmasi di akun wali sesuai regulasi safeguarding.</div></div><DialogFooter><Button type="button" variant="outline" onClick={() => setIsLeaveOpen(false)}>Batal</Button><Button type="submit">Kirim Permohonan Izin</Button></DialogFooter></form></DialogContent></Dialog>
-
-      {selectedSession && (<Dialog open onOpenChange={(open) => !open && setSelectedSession(null)}><DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto"><DialogHeader><div className="flex items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">{selectedSession.type}</span><span className="text-xs text-muted-foreground">{selectedSession.dateStr}</span></div><DialogTitle>{selectedSession.title}</DialogTitle><DialogDescription className="flex items-center gap-2"><Clock className="h-3.5 w-3.5" />{selectedSession.time} · {selectedSession.weather}</DialogDescription></DialogHeader><div className="space-y-5"><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><UserCheck className="h-4 w-4 text-primary" />Pelatih Penanggung Jawab</div><div className="mt-1 text-sm font-semibold">{selectedSession.coach}</div></div><div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-xs font-bold text-muted-foreground"><MapPin className="h-4 w-4 text-accent" />Lokasi Lapangan</div><div className="mt-1 text-sm font-semibold">{selectedSession.place}</div><div className="text-xs text-muted-foreground">{selectedSession.address}</div><div className="mt-2 flex items-center gap-2"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px]">GPS: {selectedSession.gpsCoords}</span><a href={`https://maps.google.com/?q=${selectedSession.gpsCoords}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent"><Navigation className="h-3 w-3" />Buka Maps</a></div></div></div><div className="rounded-lg border border-primary/20 bg-primary/5 p-4"><h4 className="flex items-center gap-2 text-sm font-bold text-primary"><Shirt className="h-4 w-4" />Seragam & Perlengkapan Wajib</h4><p className="mt-1 text-xs text-muted-foreground"><strong>Dresscode:</strong> {selectedSession.dresscode}</p><div className="mt-3 flex flex-wrap gap-2">{selectedSession.mandatoryGear.map((gear) => <span key={gear} className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs"><CheckCircle2 className="h-3 w-3 text-success" />{gear}</span>)}</div></div><div><h4 className="mb-2.5 text-sm font-bold">Rencana Latihan 90 Menit (Filanesia)</h4><div className="space-y-2">{selectedSession.drills.map((drill) => <div key={drill.time} className="flex items-start justify-between rounded-lg border p-3 text-xs"><div><div className="font-semibold">{drill.activity}</div><div className="text-[11px] text-muted-foreground">Kategori: {drill.category}</div></div><span className="rounded bg-secondary px-2 py-1 font-mono">{drill.time}</span></div>)}</div></div></div><DialogFooter><div className="mr-auto text-xs">Kode Presensi: <strong className="font-mono">{selectedSession.checkinCode}</strong></div><Button variant="outline" onClick={() => setSelectedSession(null)}>Tutup</Button>{selectedSession.status === "Belum Check-in" && <Button onClick={() => { setSelectedSession(null); setIsCheckinOpen(true); }}><QrCode className="mr-2 h-4 w-4 text-gold" />Check-in Sesi Ini</Button>}</DialogFooter></DialogContent></Dialog>)}</>
-  );
+  if (error) return <><PageHeader title="Data pemain belum tersedia" /><p role="alert" className="mb-4 text-destructive">{error}</p><Button onClick={() => void load()}>Coba kembali</Button></>;
+  if (!workspace) return <p role="status">Memuat data pemain…</p>;
+  if (!profile) return <><PageHeader title={`Halo, ${workspace.profile?.full_name ?? "Pemain"}`} /><Panel title="Football ID belum terhubung"><p className="text-sm text-muted-foreground">Hubungi pengelola untuk melengkapi atau menghubungkan identitas pemain Anda.</p></Panel></>;
+  const attended = workspace.attendance.filter((item) => item.status === "hadir").length;
+  const latest = workspace.assessments[0];
+  const index = latest ? (Number(latest.teknik) + Number(latest.taktik) + Number(latest.fisik) + Number(latest.mental) + Number(latest.sosial)) / 5 : null;
+  return <>
+    <PageHeader title={`Halo, ${profile.name}!`} subtitle={`${profile.team} · ${profile.org}`} actions={<Link to="/app/football-id" className="text-sm font-semibold text-primary">Football ID Saya</Link>} />
+    <div className="grid gap-4 sm:grid-cols-3"><Stat label="Presensi hadir" value={attended} hint={`${workspace.attendance.length} catatan terakhir`} /><Stat label="Laga tim" value={workspace.matches.length} hint="Jadwal dan riwayat tim" /><Stat label="Indeks Filanesia" value={index === null ? "—" : index.toFixed(1)} hint={latest?.quarter ?? "Belum ada evaluasi"} /></div>
+    <Panel title="Jadwal & Presensi Latihan" className="mt-6">
+      {workspace.sessions.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Belum ada sesi untuk tim Anda.</p> : <ul className="divide-y">{workspace.sessions.map((session) => {
+        const attendance = workspace.attendance.find((item) => item.session_id === session.id);
+        const pending = queue.some((item) => item.sessionId === session.id && item.personId === profile.id && item.status === "pending");
+        return <li key={session.id} className="flex flex-wrap items-center justify-between gap-4 py-4"><div className="min-w-0"><div className="font-semibold">{session.title}</div><p className="text-sm text-muted-foreground">{session.session_date} · {session.start_time.slice(0,5)} · {session.duration_minutes} menit</p><p className="text-sm text-muted-foreground">{session.venue}</p><p className="mt-1 text-xs text-primary">{pending ? "Menunggu sinkronisasi" : attendance?.status ?? "Belum tercatat"}</p></div><div className="flex flex-wrap gap-2"><Button disabled={busy || pending} onClick={() => void save(session.id, "hadir")}><UserCheck />Catat Hadir</Button><Button variant="outline" disabled={busy || pending} onClick={() => void save(session.id, "izin")}><FileText />Izin</Button><Button variant="outline" disabled={busy || pending} onClick={() => void save(session.id, "sakit")}>Sakit</Button></div></li>;
+      })}</ul>}
+    </Panel>
+    <Panel title="Catatan Pelatih" className="mt-6"><p className="text-sm">{latest?.notes ?? "Belum ada catatan evaluasi."}</p><Link to="/app/journey" className="mt-4 inline-flex items-center text-sm font-semibold text-primary">Buka perjalanan pemain <ChevronRight className="h-4 w-4" /></Link></Panel>
+  </>;
 }
 
 function ParentHome() {

@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/akademi")({
-  head: () => ({ meta: [{ title: "Akademi & Klub - A-PSSI BoladID" }, { name: "description", content: "Direktori akademi, SSB, dan klub sepakbola usia muda yang terdaftar." }, { property: "og:title", content: "Akademi & Klub - A-PSSI BoladID" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Akademi & Klub - A-PSSI BoladID" }, { name: "description", content: "Direktori akademi, SSB, dan klub sepakbola usia muda yang terdaftar." }, { property: "og:title", content: "Akademi & Klub - A-PSSI BoladID" }, { property: "og:description", content: "Direktori akademi, SSB, dan klub sepakbola usia muda yang terdaftar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Page,
 });
 
