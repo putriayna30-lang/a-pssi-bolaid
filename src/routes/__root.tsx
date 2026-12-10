@@ -11,6 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { RoleProvider } from "@/components/boladid/role-context";
+import { GlobalSearchProvider } from "@/components/boladid/global-search";
+import { FieldResilienceProvider } from "@/components/boladid/field-resilience";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -133,7 +135,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <RoleProvider>
-        <Outlet />
+        <FieldResilienceProvider>
+          <GlobalSearchProvider><Outlet /></GlobalSearchProvider>
+        </FieldResilienceProvider>
       </RoleProvider>
       <Toaster />
     </QueryClientProvider>

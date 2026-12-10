@@ -33,3 +33,9 @@ use the editor.
 - UI-only prototype: all data is mock in src/lib/boladid-data.ts; no backend yet. Why: brief was UI/UX only.
 - Active role lives in RoleProvider (src/components/boladid/role-context.tsx); /app/* pages branch on it, nav per role in app-shell.tsx. Why: one identity, many workspaces.
 - Public pages wrap PublicShell; workspace pages live under /app layout (AppShell).
+
+## CORE & field resilience
+- Mount global search and field queue providers once in the root; triggers belong in public/workspace shells so navigation preserves queue state.
+- Search indexes existing mock data and hides workspace-only entries on public pages; this is UI scoping, not authentication or authorization.
+- Field actions persist minimal presensi/izin metadata in localStorage; sync acknowledgments are local simulations, never server delivery. Do not persist medical text or files in this queue.
+- Field connectivity uses browser online/offline events, not an app-shell service worker; loaded pages support queued actions, but cold offline navigation is not guaranteed.

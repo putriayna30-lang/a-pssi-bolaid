@@ -15,7 +15,7 @@ const scoutingAgenda = [
 ];
 
 export const Route = createFileRoute("/app/scout")({
-  head: () => ({ meta: [{ title: "Pemandu Bakat (Talent Scouting) | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Pemandu Bakat (Talent Scouting) | A-PSSI BoladID" }, { property: "og:description", content: meta }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Pemandu Bakat (Talent Scouting) | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Pemandu Bakat (Talent Scouting) | A-PSSI BoladID" }, { property: "og:description", content: meta }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: Page,
 });
 
@@ -42,6 +42,9 @@ function Page() {
     setDraftNote(savedNotes[player.name] ?? player.note);
   };
 
+  const featuredPlayer = scoutProfiles[0];
+  if (!featuredPlayer) return <PageHeader title="Belum ada pemain pantauan" />;
+
   return (
     <>
       <PageHeader title="Pemandu Bakat (Talent Scouting)" subtitle="Radar Filanesia, pantauan prospek, dan agenda scouting pemain muda." />
@@ -66,13 +69,13 @@ function Page() {
       <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
         <Panel title="Radar Filanesia terpilih">
           <div className="mb-5 flex items-center justify-between rounded-lg bg-secondary/60 p-3">
-            <div><div className="font-semibold">{scoutProfiles[0].name}</div><div className="text-xs text-muted-foreground">{scoutProfiles[0].position} · {scoutProfiles[0].club} · U-15</div></div>
-            <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">Potensi {scoutProfiles[0].potential}</span>
+            <div><div className="font-semibold">{featuredPlayer.name}</div><div className="text-xs text-muted-foreground">{featuredPlayer.position} · {featuredPlayer.club} · U-15</div></div>
+            <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">Potensi {featuredPlayer.potential}</span>
           </div>
           <div className="space-y-4">
-            {Object.entries(scoutProfiles[0].dimensions).map(([label, value]) => <div key={label}><div className="mb-1.5 flex justify-between text-sm"><span className="font-medium">{label}</span><span className="text-muted-foreground">{value}</span></div><Progress value={value} aria-label={`${label}: ${value}`} /></div>)}
+            {Object.entries(featuredPlayer.dimensions).map(([label, value]) => <div key={label}><div className="mb-1.5 flex justify-between text-sm"><span className="font-medium">{label}</span><span className="text-muted-foreground">{value}</span></div><Progress value={value} aria-label={`${label}: ${value}`} /></div>)}
           </div>
-          <p className="mt-5 border-t pt-4 text-xs leading-relaxed text-muted-foreground">Rekomendasi: {scoutProfiles[0].recommendation}</p>
+          <p className="mt-5 border-t pt-4 text-xs leading-relaxed text-muted-foreground">Rekomendasi: {featuredPlayer.recommendation}</p>
         </Panel>
 
         <Panel title="Watchlist rahasia" action={<span className="text-xs text-muted-foreground">{filteredPlayers.length} prospek</span>}>

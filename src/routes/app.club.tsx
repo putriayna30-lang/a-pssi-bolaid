@@ -55,6 +55,7 @@ export const Route = createFileRoute("/app/club")({
       { property: "og:title", content: "Pusat Klub & Elite Pro Academy | BoladID" },
       { property: "og:description", content: meta },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),

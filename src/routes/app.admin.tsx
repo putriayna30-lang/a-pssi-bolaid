@@ -37,7 +37,7 @@ const roleDistribution = [
 ];
 
 export const Route = createFileRoute("/app/admin")({
-  head: () => ({ meta: [{ title: "Konsol Administrasi & Audit | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Konsol Administrasi & Audit | A-PSSI BoladID" }, { property: "og:description", content: meta }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Konsol Administrasi & Audit | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Konsol Administrasi & Audit | A-PSSI BoladID" }, { property: "og:description", content: meta }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: Page,
 });
 

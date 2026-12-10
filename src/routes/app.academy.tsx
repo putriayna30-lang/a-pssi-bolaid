@@ -652,7 +652,7 @@ function AcademyWorkspacePage() {
                     onValueChange={(value) => {
                       const category = value as InventoryCategory;
                       setNewItemCategory(category);
-                      setNewItemUnit(category === "Bola" ? "buah" : "unit");
+                      setNewItemUnit(category === "Bola & Rompi" ? "buah" : "unit");
                     }}
                   >
                     <SelectTrigger aria-label="Kategori barang">

@@ -121,6 +121,8 @@ function PlayerJourneyPage() {
     toast.success("Target pengembangan baru berhasil disimpan!");
   };
 
+  if (!pillarData) return <PageHeader title="Belum ada penilaian Filanesia" />;
+
   return (
     <>
       <PageHeader

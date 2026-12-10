@@ -6,6 +6,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
 import { useRole } from "./role-context";
+import { GlobalSearchTrigger } from "./global-search";
+import { FieldConnectionBar } from "./field-resilience";
 
 type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club" | "/app/academy"; label: string; icon: LucideIcon };
 
@@ -178,6 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="md:hidden"><BrandMark /></div>
           <div className="hidden text-sm text-muted-foreground md:block">Selamat datang kembali, <span className="font-semibold text-foreground">Rizky</span></div>
           <div className="flex items-center gap-2">
+            <GlobalSearchTrigger />
             <div className="md:hidden"><ContextSwitcher /></div>
             <Link to="/app/inbox" aria-label="Notifikasi" className="relative rounded-full border bg-card p-2">
               <Bell className="h-4 w-4" />
@@ -186,6 +189,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="hidden h-9 w-9 place-items-center rounded-full bg-primary font-display text-sm font-bold text-primary-foreground md:grid">RP</div>
           </div>
         </header>
+        <FieldConnectionBar />
         <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
 

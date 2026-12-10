@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { BrandMark } from "./brand";
+import { GlobalSearchTrigger } from "./global-search";
 
 export function PublicShell({ children }: { children: ReactNode }) {
   const links = [
@@ -19,6 +20,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <GlobalSearchTrigger compact />
             <Link to="/masuk" className="rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-secondary">Masuk</Link>
             <Link to="/daftar" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground shadow-elegant hover:opacity-90">Daftar</Link>
           </div>

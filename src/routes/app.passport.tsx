@@ -8,7 +8,7 @@ import { passportAffiliations, passportTournaments, person } from "@/lib/boladid
 const meta = "Profil digital, riwayat afiliasi resmi, data fisik, dan keikutsertaan turnamen pemain.";
 
 export const Route = createFileRoute("/app/passport")({
-  head: () => ({ meta: [{ title: "Paspor Digital Pemain | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Paspor Digital Pemain | A-PSSI BoladID" }, { property: "og:description", content: meta }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Paspor Digital Pemain | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Paspor Digital Pemain | A-PSSI BoladID" }, { property: "og:description", content: meta }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: Page,
 });
 

@@ -9,7 +9,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+    <div className="mb-6 flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <div className="min-w-0">
         <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground md:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
@@ -19,13 +19,13 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Panel({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ title, subtitle, action, actions, children, className }: { title?: string; subtitle?: string; action?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("rounded-xl border bg-card p-5 shadow-xs", className)}>
       {title && (
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-foreground">{title}</h2>
-          {action}
+          <div><h2 className="font-display text-base font-bold text-foreground">{title}</h2>{subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}</div>
+          {action ?? actions}
         </div>
       )}
       {children}

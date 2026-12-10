@@ -12,7 +12,7 @@ import { refereeMatch } from "@/lib/boladid-data";
 const meta = "Digital match sheet, screening DSP lapangan, dan pencatatan insiden laga resmi.";
 
 export const Route = createFileRoute("/app/referee")({
-  head: () => ({ meta: [{ title: "Operasional Pertandingan & DSP | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Operasional Pertandingan & DSP | A-PSSI BoladID" }, { property: "og:description", content: meta }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Operasional Pertandingan & DSP | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Operasional Pertandingan & DSP | A-PSSI BoladID" }, { property: "og:description", content: meta }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: Page,
 });
 
@@ -71,8 +71,8 @@ function Page() {
         <Panel title="Screening Daftar Susunan Pemain">
           <Tabs defaultValue="team-0">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="team-0">{match.lineups[0].team}</TabsTrigger>
-              <TabsTrigger value="team-1">{match.lineups[1].team}</TabsTrigger>
+              <TabsTrigger value="team-0">{match.lineups[0]?.team ?? "Tim kandang"}</TabsTrigger>
+              <TabsTrigger value="team-1">{match.lineups[1]?.team ?? "Tim tamu"}</TabsTrigger>
             </TabsList>
             {match.lineups.map((lineup, index) => <TabsContent key={lineup.team} value={`team-${index}`}>
               <div className="overflow-x-auto">
