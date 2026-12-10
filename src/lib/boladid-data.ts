@@ -331,6 +331,219 @@ export const initialInvoices: Invoice[] = [
   },
 ];
 
+export type MarketplaceCategory = "asuransi" | "medis" | "logistik" | "venue";
+
+export interface MarketplaceItem {
+  id: string;
+  name: string;
+  provider: string;
+  providerBadge: "Official PSSI Partner" | "Mitra APSSI" | "Terakreditasi Asprov" | "OJK Regulated";
+  category: MarketplaceCategory;
+  price: number;
+  priceUnit: string;
+  rating: number;
+  reviewCount: number;
+  coverageMax?: string;
+  features: string[];
+  description: string;
+  isPopular?: boolean;
+}
+
+export interface ActivePolicyOrOrder {
+  id: string;
+  itemTitle: string;
+  category: MarketplaceCategory;
+  provider: string;
+  beneficiaryName: string;
+  footballId: string;
+  policyOrOrderNumber: string;
+  coverage: string;
+  premiumPaid: number;
+  startDate: string;
+  expiryDate: string;
+  status: "active" | "expiring_soon" | "claimed" | "completed";
+  claimHistory?: Array<{
+    claimId: string;
+    incidentDate: string;
+    description: string;
+    amountRequested: number;
+    amountApproved: number;
+    status: "in_review" | "approved" | "disbursed";
+  }>;
+}
+
+export const marketplaceCatalog: MarketplaceItem[] = [
+  {
+    id: "MKT-INS-01",
+    name: "BPJS Ketenagakerjaan Atlet Grassroots",
+    provider: "BPJS Ketenagakerjaan RI",
+    providerBadge: "Official PSSI Partner",
+    category: "asuransi",
+    price: 16800,
+    priceUnit: "/ atlet / bulan",
+    rating: 4.9,
+    reviewCount: 1420,
+    coverageMax: "Biaya Pengobatan Tanpa Batas Plafon (RS Pemerintah/Swasta)",
+    features: [
+      "Jaminan Kecelakaan Kerja (JKK) saat bertanding & berlatih",
+      "Perawatan medis hingga sembuh total tanpa batas biaya",
+      "Santunan Sementara Tidak Mampu Bekerja/Beraktivitas",
+      "Santunan Kematian & Beasiswa Pendidikan hingga Perguruan Tinggi",
+    ],
+    description: "Perlindungan dasar wajib bagi seluruh pesepak bola usia muda yang berlaga di kompetisi resmi PSSI dan SSB terakreditasi.",
+    isPopular: true,
+  },
+  {
+    id: "MKT-INS-02",
+    name: "PSSI Youth Athlete Protection (Gold Shield)",
+    provider: "PT Asuransi Jasindo Syariah",
+    providerBadge: "OJK Regulated",
+    category: "asuransi",
+    price: 150000,
+    priceUnit: "/ atlet / musim (6 bulan)",
+    rating: 4.8,
+    reviewCount: 680,
+    coverageMax: "Plafon Rp 35.000.000 / insiden",
+    features: [
+      "Rekonstruksi Ligamen (ACL / PCL / MCL) & Meniscus",
+      "Fisioterapi pasca-operasi hingga 15 sesi",
+      "Ambulans darurat lapangan gratis ke RS Rekanan",
+      "Proses persetujuan klaim cashless berbasis barcode Football ID",
+    ],
+    description: "Asuransi komprehensif spesialis cedera olahraga sepak bola usia muda dengan jaringan rumah sakit ortopedi rujukan nasional.",
+  },
+  {
+    id: "MKT-MED-01",
+    name: "Paket Unit Ambulans Siaga Gawat Darurat & AED",
+    provider: "Palang Merah Indonesia & Medika Sports Jabar",
+    providerBadge: "Terakreditasi Asprov",
+    category: "medis",
+    price: 1250000,
+    priceUnit: "/ hari pertandingan (8 jam)",
+    rating: 4.9,
+    reviewCount: 312,
+    coverageMax: "Standar Keselamatan Medis FIFA Matchday",
+    features: [
+      "1 Unit Ambulans Emergency Type A dengan tandu spinal & tabung O2",
+      "1 Unit Automated External Defibrillator (AED) terkalibrasi",
+      "2 Paramedis terlatih Basic Life Support (BLS) & Resusitasi Jantung",
+      "Jalur evakuasi prioritas ke Rumah Sakit Rujukan Turnamen",
+    ],
+    description: "Fasilitas wajib bagi panpel kompetisi grassroots untuk memastikan keselamatan nyawa pemain di lapangan.",
+  },
+  {
+    id: "MKT-MED-02",
+    name: "Tim Fisioterapis Olahraga Lapangan (2 Personil)",
+    provider: "Ikatan Fisioterapi Olahraga Indonesia (IFI)",
+    providerBadge: "Mitra APSSI",
+    category: "medis",
+    price: 750000,
+    priceUnit: "/ hari pertandingan",
+    rating: 4.7,
+    reviewCount: 195,
+    features: [
+      "2 Fisioterapis olahraga berlisensi APSSI",
+      "Penanganan cedera akut lapangan: RICE Protocol & Taping elastis",
+      "Screening Return-to-Play dan tes concussion",
+      "Pencatatan rekam medis cedera ke database BoladID",
+    ],
+    description: "Dukungan profesional mitigasi cedera langsung di bench pertandingan untuk kompetisi usia dini.",
+  },
+  {
+    id: "MKT-LOG-01",
+    name: "Paket Bola Pertandingan Resmi Standar PSSI (10 Bola)",
+    provider: "Specs Official Partner PSSI",
+    providerBadge: "Official PSSI Partner",
+    category: "logistik",
+    price: 2450000,
+    priceUnit: "/ paket (10 bola + tas jaring)",
+    rating: 4.8,
+    reviewCount: 450,
+    features: [
+      "Pilihan Ukuran: Size 4 (KU-10 s.d. KU-12) atau Size 5 (KU-14+)",
+      "Standar FIFA Quality Pro & Emboss Logo Resmi PSSI",
+      "Konstruksi Thermo-Bonded tahan air",
+      "Bonus pompa digital presisi 0.6 - 0.8 bar",
+    ],
+    description: "Bola resmi yang digunakan pada seluruh festival Grassroots dan kompetisi Piala Soeratin.",
+  },
+  {
+    id: "MKT-LOG-02",
+    name: "Papan Pergantian Pemain Elektronik Dual-Sided LED",
+    provider: "Sportronics Nusantara",
+    providerBadge: "Mitra APSSI",
+    category: "logistik",
+    price: 3200000,
+    priceUnit: "/ unit",
+    rating: 4.9,
+    reviewCount: 88,
+    features: [
+      "LED Ultra-Bright untuk kondisi terik matahari",
+      "Nomor masuk (Hijau) & keluar (Merah)",
+      "Baterai tahan 4-5 pertandingan",
+      "Bodi tahan hujan bersertifikasi IP54",
+    ],
+    description: "Perangkat standar untuk operator matchday dan meja wasit cadangan.",
+  },
+  {
+    id: "MKT-VEN-01",
+    name: "Sewa Lapangan Rumput Alami Std. Arcamanik (Match Slot)",
+    provider: "UPTD Pengelolaan Gelora Olahraga Asprov Jabar",
+    providerBadge: "Terakreditasi Asprov",
+    category: "venue",
+    price: 850000,
+    priceUnit: "/ slot (2 jam)",
+    rating: 4.6,
+    reviewCount: 210,
+    features: [
+      "Rumput Zoysia Matrella dengan drainase cepat",
+      "Garis lapangan standar regulasi PSSI",
+      "Akses ruang ganti ber-AC",
+      "Tribun penonton kapasitas 2.000 kursi",
+    ],
+    description: "Venue terakreditasi untuk penyelenggaraan pertandingan Liga Grassroots Jawa Barat.",
+  },
+];
+
+export const initialActivePolicies: ActivePolicyOrOrder[] = [
+  {
+    id: "POL-2026-0012",
+    itemTitle: "BPJS Ketenagakerjaan Atlet Grassroots",
+    category: "asuransi",
+    provider: "BPJS Ketenagakerjaan RI",
+    beneficiaryName: "Rizky Pratama",
+    footballId: "BID-3273-0815-2011",
+    policyOrOrderNumber: "0002891048123901",
+    coverage: "Perawatan Medis Tanpa Batas Plafon + Santunan JKK",
+    premiumPaid: 201600,
+    startDate: "01 Jan 2026",
+    expiryDate: "31 Des 2026",
+    status: "active",
+    claimHistory: [{
+      claimId: "CLM-2026-081",
+      incidentDate: "14 Okt 2026",
+      description: "Sprain Ankle Grade 2 saat semifinal Liga Grassroots Arcamanik",
+      amountRequested: 3500000,
+      amountApproved: 3500000,
+      status: "disbursed",
+    }],
+  },
+  {
+    id: "ORD-2026-0419",
+    itemTitle: "Paket Unit Ambulans Siaga Gawat Darurat & AED",
+    category: "medis",
+    provider: "Palang Merah Indonesia & Medika Sports Jabar",
+    beneficiaryName: "Panpel Liga Grassroots Jabar U-15",
+    footballId: "ORG-32-ASPROV-JBR",
+    policyOrOrderNumber: "ORD-MED-20261219-01",
+    coverage: "Layanan Siaga 1 Hari Penuh di Std. Arcamanik",
+    premiumPaid: 1250000,
+    startDate: "19 Des 2026",
+    expiryDate: "19 Des 2026",
+    status: "active",
+  },
+];
+
 export type EPACategory = "U-16" | "U-18" | "U-20";
 
 export interface ClubPlayer {

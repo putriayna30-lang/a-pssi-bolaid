@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   Award, BookOpen, CalendarDays, CheckCircle2, Download, Eye, FileCheck,
-  GraduationCap, MapPin, Search, ShieldCheck, Trophy, Users,
+  GraduationCap, MapPin, Printer, Search, ShieldCheck, Trophy, Users, XCircle,
 } from "lucide-react";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -85,6 +85,21 @@ const regulationLibrary = [
   { id: "reg-4", title: "Petunjuk Teknis Akreditasi SSB Bintang 1–3 PSSI", section: "Standarisasi Lembaga & Tata Kelola", date: "Panduan Asosiasi 2026", format: "PDF Resmi · 32 Halaman", summary: "Kelayakan hukum, kurikulum Filanesia, rasio pelatih ber-KTA, gawat darurat, dan tata kelola finansial." },
 ];
 
+interface QuizQuestion {
+  id: number;
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  explanation: string;
+}
+
+const cpdQuestions: QuizQuestion[] = [
+  { id: 1, question: "Dalam Filosofi Sepak Bola Indonesia (Filanesia), apa 3 Momen Utama yang menjadi fokus pembinaan usia muda?", options: ["Menyerang, Bertahan, dan Transisi (Positif & Negatif)", "Pemanasan, Latihan Inti, dan Pendinginan", "Kebugaran Fisik, Teknik Dasar, dan Taktik Tim", "Babak Pertama, Babak Kedua, dan Perpanjangan Waktu"], correctAnswer: 0, explanation: "Filanesia membagi permainan ke dalam 3 Momen: Menyerang, Bertahan, dan Transisi." },
+  { id: 2, question: "Sesuai safeguarding anak FIFA & UU PDP No. 27/2022, tindakan apa yang dilarang bagi pelatih?", options: ["Evaluasi video bersama seluruh skuad", "Mengirim pesan teks pribadi di luar grup resmi yang melibatkan wali", "Memberikan instruksi taktis di ruang ganti saat jeda", "Mencatat kehadiran latihan harian"], correctAnswer: 1, explanation: "Pelatih dilarang berkomunikasi privat tertutup dengan anak di bawah umur tanpa pendampingan wali." },
+  { id: 3, question: "Berapa jam CPD tahunan yang diwajibkan APSSI untuk memvalidasi KTA digital?", options: ["10 Jam", "15 Jam", "25 Jam", "50 Jam"], correctAnswer: 2, explanation: "Standar tahunan CPD APSSI adalah minimal 25 jam pelatihan, workshop, atau webinar terakreditasi." },
+  { id: 4, question: "Pada fase Grassroots KU-6 sampai KU-12, format pertandingan terbaik menurut Filanesia?", options: ["Langsung 11v11", "Small-Sided Games (4v4, 5v5, 7v7)", "Fokus penuh pada ketahanan fisik tanpa bola", "Menerapkan jebakan offside ketat"], correctAnswer: 1, explanation: "Small-Sided Games memaksimalkan sentuhan bola dan keputusan individu anak." },
+];
+
 function Page() {
   const [activeTab, setActiveTab] = useState("directory");
   const [coaches, setCoaches] = useState<CoachMember[]>(initialCoaches);
@@ -95,6 +110,12 @@ function Page() {
   const [sanctions, setSanctions] = useState<TournamentSanction[]>(initialSanctions);
   const [evaluatingSanction, setEvaluatingSanction] = useState<TournamentSanction | null>(null);
   const [registeredCourses, setRegisteredCourses] = useState<string[]>([]);
+  const [isQuizModalOpen, setIsQuizModalOpen] = useState(false);
+  const [isCertificateOpen, setIsCertificateOpen] = useState(false);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [userAnswers, setUserAnswers] = useState<Record<number, number>>({});
+  const [isQuizFinished, setIsQuizFinished] = useState(false);
+  const [quizScore, setQuizScore] = useState(0);
 
   const filteredCoaches = coaches.filter((coach) => {
     const query = searchQuery.toLowerCase();
@@ -188,9 +209,66 @@ function Page() {
 
         <TabsContent value="cpd" className="space-y-6">
           <Panel className="border-primary/30 bg-primary/5"><div className="flex flex-wrap items-start justify-between gap-4"><div className="flex items-start gap-3"><div className="grid h-12 w-12 place-items-center rounded-xl border bg-card text-accent"><GraduationCap className="h-6 w-6" /></div><div><span className="text-xs font-semibold uppercase text-muted-foreground">Lisensi Aktif Terverifikasi</span><h3 className="mt-1 text-xl font-black">Lisensi B Diploma PSSI</h3><p className="text-xs text-muted-foreground">KTA-APSSI-32-004812 · DPD Jawa Barat</p></div></div><StatusBadge status="verified" /></div><div className="mt-5 border-t pt-4"><div className="mb-2 flex justify-between text-sm"><span className="font-semibold">Progres Jam CPD Tahunan</span><span className="font-bold text-primary">28 / 25 Jam (Target Terpenuhi)</span></div><Progress value={100} className="h-2" /><p className="mt-2 text-xs text-muted-foreground">Standar perpanjangan KTA digital periode 2026/2027 terpenuhi.</p></div></Panel>
-          <Panel title="Katalog Kursus & Workshop Kepelatihan Resmi"><div className="grid gap-4 sm:grid-cols-3">{courses.map((course) => { const isRegistered = registeredCourses.includes(course.title); return <article key={course.title} className="flex flex-col justify-between rounded-xl border bg-card p-4"><div><div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase text-accent">{course.category}</span><Badge variant="outline">{course.format}</Badge></div><h3 className="mt-2.5 font-bold">{course.title}</h3><p className="mt-2 flex gap-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{course.date}</p><p className="mt-1 text-xs text-muted-foreground">{course.seats}</p></div><Button size="sm" disabled={isRegistered} onClick={() => { setRegisteredCourses((current) => [...current, course.title]); toast.success("Pendaftaran Kursus Dicatat", { description: course.title }); }} className="mt-4 w-full">{isRegistered ? "Terdaftar Resmi" : "Daftar Kursus"}</Button></article>; })}</div></Panel>
+          <Panel title="Katalog Kursus & Workshop Kepelatihan Resmi"><div className="grid gap-4 sm:grid-cols-3">{courses.map((course) => { const isRegistered = registeredCourses.includes(course.title); return <article key={course.title} className="flex flex-col justify-between rounded-xl border bg-card p-4"><div><div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase text-accent">{course.category}</span><Badge variant="outline">{course.format}</Badge></div><h3 className="mt-2.5 font-bold">{course.title}</h3><p className="mt-2 flex gap-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{course.date}</p><p className="mt-1 text-xs text-muted-foreground">{course.seats}</p></div><Button size="sm" disabled={isRegistered} onClick={() => { setRegisteredCourses((current) => [...current, course.title]); toast.success("Pendaftaran Kursus Dicatat", { description: course.title }); }} className="mt-4 w-full">{isRegistered ? "Terdaftar Resmi" : "Daftar Kursus"}</Button><Button size="sm" onClick={() => { setCurrentQuestionIndex(0); setUserAnswers({}); setIsQuizFinished(false); setIsQuizModalOpen(true); }} className="mt-3 w-full gap-1.5"><GraduationCap className="h-4 w-4" /> Mulai Ujian CPD & Dapatkan Sertifikat (+5 Jam)</Button></article>; })}</div></Panel>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isQuizModalOpen} onOpenChange={setIsQuizModalOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><GraduationCap className="h-5 w-5 text-primary" />Evaluasi Kompetensi CPD: Filanesia & Child Safeguarding</DialogTitle>
+            <DialogDescription>Jawab 4 pertanyaan studi kasus. Nilai minimal kelulusan adalah 75%.</DialogDescription>
+          </DialogHeader>
+
+          {!isQuizFinished ? (
+            <div className="space-y-4 py-3">
+              <div className="flex justify-between border-b pb-2 text-xs text-muted-foreground"><span>Soal {currentQuestionIndex + 1} dari {cpdQuestions.length}</span><span className="font-semibold text-primary">Standar Akreditasi APSSI</span></div>
+              <h4 className="text-sm font-semibold leading-relaxed">{cpdQuestions[currentQuestionIndex]?.question}</h4>
+              <div className="space-y-2">{cpdQuestions[currentQuestionIndex]?.options.map((option, optionIndex) => (
+                <button key={option} type="button" onClick={() => { setUserAnswers((current) => ({ ...current, [currentQuestionIndex]: optionIndex })); toast.info(`Jawaban ${String.fromCharCode(65 + optionIndex)} dipilih`); }} className={cn("w-full rounded-lg border p-3 text-left text-xs transition", userAnswers[currentQuestionIndex] === optionIndex ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-secondary")}><span className="mr-2 font-mono font-bold">{String.fromCharCode(65 + optionIndex)}.</span>{option}</button>
+              ))}</div>
+              <div className="flex justify-between pt-2">
+                <Button variant="outline" size="sm" disabled={currentQuestionIndex === 0} onClick={() => setCurrentQuestionIndex((current) => current - 1)}>Sebelumnya</Button>
+                {currentQuestionIndex < cpdQuestions.length - 1 ? (
+                  <Button size="sm" disabled={userAnswers[currentQuestionIndex] === undefined} onClick={() => setCurrentQuestionIndex((current) => current + 1)}>Selanjutnya</Button>
+                ) : (
+                  <Button size="sm" disabled={userAnswers[currentQuestionIndex] === undefined} onClick={() => {
+                    let correctCount = 0;
+                    cpdQuestions.forEach((question, index) => { if (userAnswers[index] === question.correctAnswer) correctCount += 1; });
+                    const finalScore = Math.round((correctCount / cpdQuestions.length) * 100);
+                    setQuizScore(finalScore);
+                    setIsQuizFinished(true);
+                    if (finalScore >= 75) toast.success(`Selamat! Anda Lulus dengan Nilai ${finalScore}% (+5 Jam CPD)`);
+                    else toast.error(`Nilai Anda ${finalScore}%. Silakan ulangi evaluasi.`);
+                  }}>Kirim Jawaban</Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 py-6 text-center">
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-primary/10 text-primary">{quizScore >= 75 ? <Award className="h-8 w-8" /> : <XCircle className="h-8 w-8 text-destructive" />}</div>
+              <h3 className="text-xl font-bold">{quizScore >= 75 ? "Evaluasi CPD Berhasil Diselesaikan!" : "Belum Memenuhi Batas Kelulusan"}</h3>
+              <p className="text-sm text-muted-foreground">Skor Akhir: <strong className="text-foreground">{quizScore}%</strong> (Batas Minimal: 75%).</p>
+              {quizScore >= 75 ? <Button onClick={() => { setIsQuizModalOpen(false); setIsCertificateOpen(true); toast.success("Sertifikat kelulusan siap ditinjau"); }} className="gap-2"><Award className="h-4 w-4" /> Lihat & Unduh Sertifikat Resmi</Button> : <Button variant="outline" onClick={() => { setCurrentQuestionIndex(0); setUserAnswers({}); setIsQuizFinished(false); toast.info("Ujian CPD dimulai ulang"); }}>Ulangi Ujian Kuis</Button>}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isCertificateOpen} onOpenChange={setIsCertificateOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Award className="h-5 w-5 text-accent" />Sertifikat Digital Kelulusan CPD Resmi</DialogTitle><DialogDescription>Diterbitkan oleh Asosiasi Pelatih Sepak Bola Seluruh Indonesia (APSSI).</DialogDescription></DialogHeader>
+          <div className="space-y-4 rounded-xl border-4 border-double border-accent/40 bg-card p-6 text-center shadow-inner">
+            <div className="text-xs font-bold uppercase text-muted-foreground">Asosiasi Pelatih Sepak Bola Seluruh Indonesia</div>
+            <h2 className="text-xl font-black text-primary">Sertifikat Kompetensi CPD</h2>
+            <p className="text-xs text-muted-foreground">Nomor Registrasi: <span className="font-mono font-bold text-foreground">APSSI-CPD-2026-0894-JBR</span></p>
+            <div className="py-2"><p className="text-xs text-muted-foreground">Diberikan kepada pelatih berlisensi:</p><h3 className="mt-1 text-lg font-black">Drs. Hendra Gunawan, M.Pd</h3><p className="font-mono text-xs text-muted-foreground">KTA-APSSI: 32-004812 · Lisensi B Diploma PSSI</p></div>
+            <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">Telah menyelesaikan CPD 5 jam dengan spesialisasi <strong className="text-foreground">Penerapan Filanesia 2.0 &amp; Protokol Safeguarding Perlindungan Anak</strong>.</p>
+            <div className="flex items-end justify-between border-t pt-4 text-left text-xs"><div><div className="text-[10px] text-muted-foreground">Tanggal Terbit: 14 Desember 2026</div><div className="text-[10px] font-semibold text-success">Tervalidasi di PSSI SIAP Database</div></div><div className="text-right"><div className="text-[11px] font-semibold">Komite Edukasi & Lisensi</div><div className="text-[10px] text-muted-foreground">DPD APSSI Jawa Barat</div></div></div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setIsCertificateOpen(false)}>Tutup</Button><Button onClick={() => { window.print(); toast.success("Mencetak sertifikat digital..."); }} className="gap-2"><Printer className="h-4 w-4" /> Unduh / Cetak Sertifikat (PDF)</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(selectedCoachDetail)} onOpenChange={(open) => { if (!open) setSelectedCoachDetail(null); }}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" />Profil Anggota Resmi APSSI</DialogTitle><DialogDescription>Data terverifikasi pada Pangkalan Data Nasional PSSI & APSSI.</DialogDescription></DialogHeader>{selectedCoachDetail && <div className="space-y-4 text-sm"><div className="rounded-xl border bg-secondary/30 p-4"><div className="flex items-center gap-3"><div className="grid h-14 w-14 place-items-center rounded-full bg-primary text-xl font-black text-primary-foreground">{selectedCoachDetail.name.split(" ").slice(0, 2).map((part) => part[0]).join("")}</div><div><h3 className="text-lg font-black">{selectedCoachDetail.name}</h3><p className="font-mono text-xs font-bold text-primary">{selectedCoachDetail.ktaNumber}</p><p className="text-xs text-muted-foreground">{selectedCoachDetail.license} · {selectedCoachDetail.dpd}</p></div></div></div><div className="grid grid-cols-2 gap-3 text-xs"><div className="rounded-lg border p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Klub / SSB Binaan</span><strong className="mt-0.5 block">{selectedCoachDetail.club}</strong></div><div className="rounded-lg border p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Masa Berlaku KTA</span><strong className="mt-0.5 block text-success">{selectedCoachDetail.expiresAt}</strong></div></div><div><span className="text-xs font-bold uppercase text-muted-foreground">Spesialisasi</span><p className="mt-1 rounded-md border bg-secondary/30 p-2.5 text-xs">{selectedCoachDetail.specialization}</p></div><div><span className="text-xs font-bold uppercase text-muted-foreground">Rekam Jejak</span><ul className="mt-1.5 space-y-1 text-xs">{selectedCoachDetail.careerHistory.map((history) => <li key={history} className="flex gap-2"><span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary" />{history}</li>)}</ul></div><div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-xs text-success"><CheckCircle2 className="h-4 w-4" />Pakta integritas Child Safeguarding PSSI 2026 telah ditandatangani.</div></div>}<DialogFooter><Button variant="outline" onClick={() => setSelectedCoachDetail(null)}>Tutup</Button><Button onClick={() => { toast.success("KTA Digital Terverifikasi", { description: "QR Code KTA valid dan aktif." }); setSelectedCoachDetail(null); }}>Verifikasi Keaslian KTA</Button></DialogFooter></DialogContent>
