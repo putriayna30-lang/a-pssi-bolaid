@@ -64,6 +64,22 @@ use the editor.
 
 ## CORE & field resilience
 - Mount global search and field queue providers once in the root; triggers belong in public/workspace shells so navigation preserves queue state.
+
+## Supabase External Workflow & Database Migrations
+- External Project Binding:
+  - Hubungkan project ke Supabase eksternal via CLI:
+    1. `supabase login`
+    2. `supabase link --project-ref <yhperxfuzkpyqyawhkaz>`
+    3. Pastikan `.env` terisi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- Aturan Migrasi & DDL:
+  - Jangan mengubah migrasi lama yang sudah diterapkan di `supabase/migrations/*`.
+  - Buat migrasi baru melalui `supabase migration new <nama_fitur>`.
+  - Berikan hak akses eksplisit: `GRANT SELECT, INSERT ON public.<table> TO authenticated;` dan `GRANT SELECT ON public.<table> TO anon;` jika data bersifat publik.
+  - Terapkan ke cloud dengan `supabase db push`.
+  - Regenerasi tipe melalui `supabase gen types typescript --linked > src/integrations/supabase/types.ts`.
+- Invarian Data Adapter:
+  - Komponen UI tidak boleh memanggil `supabase.from()` secara langsung untuk query yang rentan gagal saat offline.
+  - Semua query UI wajib melalui `src/lib/data-adapter.ts` dengan fallback otomatis ke mock `src/lib/boladid-data.ts`.
 - Search indexes existing mock data and hides workspace-only entries on public pages; this is UI scoping, not authentication or authorization.
 - Field actions persist minimal presensi/izin metadata in localStorage; sync acknowledgments are local simulations, never server delivery. Do not persist medical text or files in this queue.
 - Field connectivity uses browser online/offline events, not an app-shell service worker; loaded pages support queued actions, but cold offline navigation is not guaranteed.

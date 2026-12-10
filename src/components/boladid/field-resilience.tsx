@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { FIELD_QUEUE_KEY, addFieldAction, acknowledgeFieldActions, readFieldQueue, type FieldAction } from "@/lib/field-queue";
+import { syncFieldAttendanceBatch } from "@/lib/data-adapter";
 
 type FieldContext = {
   online: boolean; ready: boolean; queue: FieldAction[]; syncing: boolean; error: string;
@@ -48,14 +49,26 @@ export function FieldResilienceProvider({ children }: { children: ReactNode }) {
   };
   const sync = async () => {
     if (busy.current || !navigator.onLine) return;
-    const ids = current.current.filter((item) => item.status === "pending").map((item) => item.id);
-    if (!ids.length) return;
+    const pending = current.current.filter((item) => item.status === "pending");
+    if (!pending.length) return;
     busy.current = true; setSyncing(true);
     try {
-      // UI-only prototype: acknowledge locally, never claim delivery to a server.
-      await new Promise((resolve) => window.setTimeout(resolve, 600));
-      if (!navigator.onLine) { toast.error("Koneksi terputus. Antrean tetap tersimpan."); return; }
-      if (save(acknowledgeFieldActions(current.current, ids, navigator.onLine))) toast.success("Sinkronisasi simulasi selesai", { description: `${ids.length} aktivitas tersimpan di perangkat ini; belum dikirim ke server.` });
+      const payload = pending.map((item) => ({
+        sessionId: item.sessionId,
+        personId: item.personId,
+        kind: item.kind,
+        label: item.label,
+        timestamp: new Date(item.createdAt).getTime(),
+      }));
+      await syncFieldAttendanceBatch(payload);
+      const ids = pending.map((item) => item.id);
+      if (save(acknowledgeFieldActions(current.current, ids, navigator.onLine))) {
+        toast.success("Antrean Lapangan Tersinkronisasi", {
+          description: `${pending.length} aktivitas presensi berhasil dikirim ke server PSSI.`,
+        });
+      }
+    } catch {
+      toast.error("Gagal sinkronisasi data lapangan.");
     } finally { busy.current = false; setSyncing(false); }
   };
   return <Context.Provider value={{ online, ready, queue, syncing, error, record, sync }}>{children}</Context.Provider>;
