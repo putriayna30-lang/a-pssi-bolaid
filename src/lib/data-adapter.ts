@@ -55,6 +55,29 @@ export async function fetchCompetitionDetail(_compName?: string): Promise<Compet
   return publicCompetitionDetail;
 }
 
+export async function fetchTeamWorkspaceData() {
+  try {
+    const [teamRes, rosterRes, sessionRes] = await Promise.all([
+      supabase.from("teams" as any).select("id, name, age_category").limit(1).maybeSingle(),
+      supabase.from("rosters" as any).select("id, jersey_number, position, football_ids(bid_number)"),
+      supabase.from("training_sessions" as any).select("id, session_date, start_time, duration_minutes, venue, title").order("session_date", { ascending: true }),
+    ]);
+
+    if (sessionRes.error) console.warn("[Data Adapter] Sesi latihan cloud tidak tersedia:", sessionRes.error.message);
+
+    return {
+      hasCloudData:
+        (!teamRes.error && Boolean(teamRes.data))
+        || (!rosterRes.error && Boolean(rosterRes.data?.length)),
+      teamName: (teamRes.data as any)?.name || "SSB Garuda Muda U-15 Elite",
+      ageCategory: (teamRes.data as any)?.age_category || "KU-15",
+    };
+  } catch (err) {
+    console.warn("[Data Adapter] Fallback lokal untuk team workspace:", err);
+    return { hasCloudData: false, teamName: "SSB Garuda Muda U-15 Elite", ageCategory: "KU-15" };
+  }
+}
+
 export async function fetchPublicAcademies() {
   try {
     const { data, error } = await supabase

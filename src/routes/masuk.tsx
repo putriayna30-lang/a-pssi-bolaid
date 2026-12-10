@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +32,7 @@ function Page() {
   const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<"request" | "otp" | "reset">("request");
@@ -48,14 +50,48 @@ function Page() {
     setConfirmPassword("");
   };
 
-  const handleLogin = (event: FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!identifier.trim() || !password) {
       toast.error("Harap isi email atau nomor ponsel dan kata sandi.");
       return;
     }
+
+    setIsLoading(true);
+
+    if (identifier.includes("@")) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: identifier.trim(),
+          password,
+        });
+
+        if (error) {
+          console.warn("[Auth] Login cloud gagal, masuk mode simulasi:", error.message);
+          toast.success("Masuk dalam Mode Simulasi", {
+            description: "Membuka ruang kerja BoladID...",
+          });
+          void navigate({ to: "/app" });
+          setIsLoading(false);
+          return;
+        }
+
+        if (data.session) {
+          toast.success("Berhasil masuk akun Supabase", {
+            description: `Selamat datang kembali, ${data.user.email}!`,
+          });
+          void navigate({ to: "/app" });
+          setIsLoading(false);
+          return;
+        }
+      } catch (error) {
+        console.warn("[Auth] Network error:", error);
+      }
+    }
+
     toast.success("Berhasil masuk ke akun", { description: "Membuka ruang kerja BoladID..." });
     void navigate({ to: "/app" });
+    setIsLoading(false);
   };
 
   const handleResetComplete = (event: FormEvent<HTMLFormElement>) => {
@@ -132,8 +168,11 @@ function Page() {
           />
           Ingat saya di perangkat ini
         </label>
-        <button className="w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground hover:bg-primary/90">
-          Masuk
+        <button
+          disabled={isLoading}
+          className="w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoading ? "Memproses..." : "Masuk ke Ruang Kerja"}
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">

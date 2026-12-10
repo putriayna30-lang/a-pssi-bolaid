@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Download, Eye, FileCheck, ShieldCheck } from "lucide-react";
-import { PageHeader, Panel } from "@/components/boladid/ui-bits";
+import { CheckCircle2, Download, Eye, FileCheck, ShieldCheck, Inbox } from "lucide-react";
+import { EmptyState, PageHeader, Panel } from "@/components/boladid/ui-bits";
 import {
   Dialog,
   DialogContent,
@@ -110,7 +110,7 @@ function Page() {
     toast.success("Salinan Formulir C-01 BAP berhasil diunduh");
   };
 
-  const items = inbox.filter((item) => tab === "Semua" || item.kind === tab);
+  const filtered = inbox.filter((item) => tab === "Semua" || item.kind === tab);
 
   return (
     <>
@@ -170,9 +170,26 @@ function Page() {
             ))}
           </div>
         </div>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={Inbox}
+          title={tab === "Semua" ? "Kotak Masuk Bersih" : `Tidak Ada Data Pada Kategori "${tab}"`}
+          description={
+            tab === "Semua"
+              ? "Semua tugas, persetujuan wali, dan dokumen berita acara pertandingan Anda telah selesai diproses."
+              : "Belum ada dokumen atau notifikasi aktif yang memerlukan tindakan Anda di kategori ini."
+          }
+          action={
+            tab !== "Semua" ? (
+              <Button variant="outline" size="sm" onClick={() => setTab("Semua")}>
+                Lihat Semua Notifikasi
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <ul className="space-y-3">
-          {items.map((item) => (
+          {filtered.map((item) => (
             <li key={item.title} className="rounded-xl border bg-card p-4 transition-all">
               <div className="text-xs font-semibold uppercase tracking-wide text-accent">{item.kind}</div>
               <div className="font-semibold">{item.title}</div>

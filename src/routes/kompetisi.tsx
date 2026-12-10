@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { BarChart3, Calendar, CheckCircle2, ChevronRight, Clock, Medal, ShieldCheck, Trophy, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BarChart3, Calendar, CheckCircle2, ChevronRight, Clock, Medal, ShieldCheck, Trophy, Users, Search, SearchX } from "lucide-react";
 import { PublicShell } from "@/components/boladid/public-shell";
-import { Panel } from "@/components/boladid/ui-bits";
+import { EmptyState, ListSkeleton, Panel } from "@/components/boladid/ui-bits";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { competitions, standings, publicCompetitionDetail, type CompetitionDetailData } from "@/lib/boladid-data";
 import { fetchPublicCompetitions } from "@/lib/data-adapter";
@@ -22,12 +23,74 @@ function StandingTable({ title, rows }: { title: string; rows: CompetitionDetail
 function Page() {
   const [selectedComp, setSelectedComp] = useState<CompetitionDetailData | null>(null);
   const [compList, setCompList] = useState(competitions);
-  useEffect(() => { fetchPublicCompetitions().then(setCompList); }, []);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    fetchPublicCompetitions()
+      .then(setCompList)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return compList;
+    const query = searchQuery.toLowerCase();
+    return compList.filter((competition) =>
+      competition.name.toLowerCase().includes(query)
+      || competition.org.toLowerCase().includes(query)
+      || competition.status.toLowerCase().includes(query)
+    );
+  }, [compList, searchQuery]);
 
   return <PublicShell>
     <div className="bg-hero text-primary-foreground"><div className="mx-auto max-w-6xl px-4 py-12"><Badge className="mb-3 bg-gold font-bold text-navy-dark">Kalender resmi PSSI</Badge><h1 className="font-display text-4xl font-black">Kompetisi Usia Muda</h1><p className="mt-2 max-w-2xl text-primary-foreground/75">Pusat informasi jadwal pertandingan, hasil langsung, bagan fase gugur, dan klasemen turnamen berlisensi Asprov dan Askot di seluruh Indonesia.</p></div></div>
 
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 lg:grid-cols-[1fr_420px]"><div className="space-y-4"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-bold">Turnamen terdaftar ({compList.length})</h2><span className="text-xs text-muted-foreground">Klik kartu untuk detail lengkap</span></div>{compList.map((competition) => <button type="button" key={competition.name} onClick={() => setSelectedComp(publicCompetitionDetail)} className="group grid w-full grid-cols-[minmax(0,1fr)_auto] gap-4 rounded-xl border bg-card p-5 text-left transition-all hover:border-primary/50 hover:shadow-md"><div className="min-w-0"><div className="flex items-center gap-2"><span className="font-display text-lg font-bold transition-colors group-hover:text-primary">{competition.name}</span><ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" /></div><div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground"><span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{competition.org}</span><span>{competition.teams} tim peserta</span><span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{competition.date}</span></div></div><div className="flex flex-col items-end justify-between"><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{competition.status}</span><span className="text-xs text-muted-foreground underline">Lihat bagan dan klasemen</span></div></button>)}</div>
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 lg:grid-cols-[1fr_420px]">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="font-display text-xl font-bold">Turnamen terdaftar ({filtered.length})</h2>
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Cari turnamen / asprov..."
+              className="pl-9 text-xs"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <ListSkeleton count={3} type="card" />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="Kompetisi Tidak Ditemukan"
+            description={`Tidak ada turnamen yang cocok dengan kata kunci "${searchQuery}". Coba gunakan nama kota atau kelompok usia lain.`}
+            action={<Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>Bersihkan Pencarian</Button>}
+          />
+        ) : (
+          filtered.map((competition) => (
+            <button type="button" key={competition.name} onClick={() => setSelectedComp(publicCompetitionDetail)} className="group grid w-full grid-cols-[minmax(0,1fr)_auto] gap-4 rounded-xl border bg-card p-5 text-left transition-all hover:border-primary/50 hover:shadow-md">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-lg font-bold transition-colors group-hover:text-primary">{competition.name}</span>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" />
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{competition.org}</span>
+                  <span>{competition.teams} tim peserta</span>
+                  <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{competition.date}</span>
+                </div>
+              </div>
+              <div className="flex flex-col items-end justify-between">
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{competition.status}</span>
+                <span className="text-xs text-muted-foreground underline">Lihat bagan dan klasemen</span>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
 
       <div className="space-y-6"><Panel title="Klasemen sementara · Liga Jabar U-15" action={<Trophy className="h-4 w-4 text-gold" />}><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="py-2 text-left">#</th><th className="text-left">Klub</th><th className="text-center">M</th><th className="text-center">M-S-K</th><th className="text-center font-bold">Poin</th></tr></thead><tbody className="divide-y">{standings.map((standing, index) => <tr key={standing.team}><td className="py-2.5 text-xs font-bold">{index + 1}</td><td className="max-w-[140px] truncate text-xs font-medium">{standing.team}</td><td className="text-center text-xs">{standing.p}</td><td className="text-center text-xs text-muted-foreground">{standing.w}-{standing.d}-{standing.l}</td><td className="text-center font-display font-extrabold text-primary">{standing.pts}</td></tr>)}</tbody></table></div><Button variant="outline" size="sm" onClick={() => setSelectedComp(publicCompetitionDetail)} className="mt-4 w-full text-xs font-semibold">Buka Detail Klasemen Lengkap</Button></Panel><Panel title="Regulasi Standar Kompetisi"><div className="space-y-2.5 text-xs text-muted-foreground"><div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" /><span>Seluruh pemain disaring melalui validasi Akta, NIK Dukcapil, dan NISN Dapodik.</span></div><div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>Wasit dan asisten berlisensi C1, C2, atau C3 aktif terdaftar di Asosiasi PSSI.</span></div></div></Panel></div>
     </div>

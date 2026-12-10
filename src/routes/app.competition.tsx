@@ -239,6 +239,48 @@ function Page() {
       event: "new_incident",
       payload: incident,
     });
+
+    const persistIncident = async () => {
+      try {
+        const { data: matches, error: matchLookupError } = await supabase
+          .from("matches" as any)
+          .select("id, home_team_id, away_team_id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+          .order("match_date", { ascending: false })
+          .limit(25);
+
+        if (matchLookupError) throw matchLookupError;
+
+        const match = (matches as any[] | null)?.find((item) =>
+          item.home_team?.name?.toLowerCase().includes("garuda muda")
+          && item.away_team?.name?.toLowerCase().includes("saint prima"),
+        );
+
+        if (!match) {
+          console.warn("[Matchday] Pertandingan Garuda Muda–Saint Prima belum terdaftar di cloud.");
+          return;
+        }
+
+        const { error } = await supabase
+          .from("match_incidents" as any)
+          .insert({
+            match_id: match.id,
+            team_id: opTeam === "home" ? match.home_team_id : match.away_team_id,
+            minute: opMinute,
+            incident_type: incidentType,
+            player_name: opPlayer.trim(),
+            notes: opDetail || (incidentType === "goal" ? "Gol pertandingan" : "Catatan insiden"),
+          });
+
+        if (error) {
+          console.warn("[Matchday] Gagal menyimpan insiden ke cloud:", error.message);
+        }
+      } catch (error) {
+        console.warn("[Matchday] Gagal menyimpan insiden ke cloud:", error);
+      }
+    };
+
+    void persistIncident();
+
     if (incidentType === "goal") {
       const nextHome = opTeam === "home" ? homeScore + 1 : homeScore;
       const nextAway = opTeam === "away" ? awayScore + 1 : awayScore;

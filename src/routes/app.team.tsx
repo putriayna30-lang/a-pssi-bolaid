@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Award, Barcode, ClipboardCheck, Clock, Flame, Plus, Save, Share2, Sparkles, Users, Zap } from "lucide-react";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { roster } from "@/lib/boladid-data";
+import { fetchTeamWorkspaceData } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/team")({
@@ -202,6 +203,7 @@ const formationsCatalog: FormationProfile[] = [
 ];
 
 function Page() {
+  const [workspaceData, setWorkspaceData] = useState<Awaited<ReturnType<typeof fetchTeamWorkspaceData>> | null>(null);
   const [activeTab, setActiveTab] = useState("tactics");
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
@@ -218,6 +220,16 @@ function Page() {
   const [tacticalSlots, setTacticalSlots] = useState<TacticalSlot[]>(currentFormation.slots);
   const [attackingNote, setAttackingNote] = useState(currentFormation.attackingFocus);
   const [defendingNote, setDefendingNote] = useState(currentFormation.defendingFocus);
+
+  useEffect(() => {
+    let isMounted = true;
+    void fetchTeamWorkspaceData().then((data) => {
+      if (isMounted) setWorkspaceData(data);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const countHadir = Object.values(marks).filter((mark) => mark === "hadir").length;
   const totalDuration = phases.reduce((total, phase) => total + phase.durationMinutes, 0);
@@ -277,7 +289,7 @@ function Page() {
 
   return (
     <>
-      <PageHeader title="Ruang Kerja Pelatih & Filanesia" subtitle="U-15 Elite SSB Garuda Muda · Lisensi B PSSI / Diploma APSSI" actions={<div className="flex flex-wrap items-center gap-2"><Button onClick={() => setIsBarcodeScannerOpen(true)} className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"><Barcode className="h-4 w-4" /> Presensi Barcode Lapangan</Button><Button variant="outline" size="sm" onClick={() => toast.info("Lembar Taktik & Jadwal diekspor")}><Share2 className="mr-1.5 h-4 w-4" />Ekspor Lembar Sesi</Button><Button size="sm" onClick={handleSavePlanner}><Save className="mr-1.5 h-4 w-4" />Simpan & Sinkronisasi</Button></div>} />
+      <PageHeader title="Ruang Kerja Pelatih & Filanesia" subtitle={`${workspaceData?.ageCategory ?? "KU-15"} ${workspaceData?.teamName ?? "SSB Garuda Muda U-15 Elite"} · Lisensi B PSSI / Diploma APSSI`} actions={<div className="flex flex-wrap items-center gap-2">{workspaceData ? <Badge variant={workspaceData.hasCloudData ? "default" : "outline"}>{workspaceData.hasCloudData ? "Tersinkron Cloud" : "Data Lokal"}</Badge> : <Badge variant="outline">Memuat status...</Badge>}<Button onClick={() => setIsBarcodeScannerOpen(true)} className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"><Barcode className="h-4 w-4" /> Presensi Barcode Lapangan</Button><Button variant="outline" size="sm" onClick={() => toast.info("Lembar Taktik & Jadwal diekspor")}><Share2 className="mr-1.5 h-4 w-4" />Ekspor Lembar Sesi</Button><Button size="sm" onClick={handleSavePlanner}><Save className="mr-1.5 h-4 w-4" />Simpan & Sinkronisasi</Button></div>} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Total Skuad U-15" value={`${roster.length} Pemain`} hint="Kategori Kompetitif" />
