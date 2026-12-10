@@ -391,7 +391,7 @@ export async function fetchClubWorkspaceData(clubSlug: string = "persib-bandung-
   }
 }
 
-export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: string; personId: string; kind: string; label: string; timestamp: number }>) {
+export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: string; personId: string; kind: string; label: string; timestamp: number; attendanceStatus?: "hadir" | "izin" | "sakit" }>) {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new Error("Masuk kembali untuk menyinkronkan presensi.");
   const roles = await supabase.from("user_roles").select("role").eq("user_id", data.user.id).eq("is_active", true);
@@ -399,14 +399,14 @@ export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: strin
   const staff = roles.data.some((row) => ["coach", "academy", "admin"].includes(row.role));
   if (staff) {
     const result = await supabase.rpc("batch_sync_field_attendance", { payload: payload.map((item) => ({
-      session_id: item.sessionId, football_id: item.personId, status: item.kind === "leave" ? "izin" : "hadir",
+      session_id: item.sessionId, football_id: item.personId, status: item.attendanceStatus ?? (item.kind === "leave" ? "izin" : "hadir"),
       checkin_method: "kiosk_barcode", recorded_at: new Date(item.timestamp).toISOString(),
     })) });
     if (result.error) throw new Error("Antrean belum tersimpan di Supabase.");
   } else {
     for (const item of payload) {
       await submitPlayerAttendance({ sessionId: item.sessionId, footballId: item.personId,
-        status: item.kind === "leave" ? "izin" : "hadir", offline: true });
+        status: item.attendanceStatus ?? (item.kind === "leave" ? "izin" : "hadir"), offline: true });
     }
   }
   return { success: true, count: payload.length };

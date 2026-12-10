@@ -1,0 +1,3 @@
+DROP POLICY "Players and Parents view attendance" ON public.attendance_logs;
+DROP POLICY "Staff read attendance" ON public.attendance_logs;
+CREATE POLICY "Authorized attendance reading" ON public.attendance_logs FOR SELECT TO authenticated USING(football_id IN(SELECT id FROM public.football_ids WHERE user_id=(SELECT auth.uid())) OR football_id IN(SELECT player_id FROM public.guardianships WHERE parent_user_id=(SELECT auth.uid()) AND status='active') OR public.has_role((SELECT auth.uid()),'coach') OR public.has_role((SELECT auth.uid()),'academy') OR public.has_role((SELECT auth.uid()),'admin'));

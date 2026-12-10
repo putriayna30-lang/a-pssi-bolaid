@@ -8,7 +8,7 @@ import { syncFieldAttendanceBatch } from "@/lib/data-adapter";
 
 type FieldContext = {
   online: boolean; ready: boolean; queue: FieldAction[]; syncing: boolean; error: string;
-  record: (input: Pick<FieldAction, "sessionId" | "personId" | "kind" | "label">) => boolean;
+  record: (input: Pick<FieldAction, "sessionId" | "personId" | "kind" | "label" | "attendanceStatus">) => boolean;
   sync: () => Promise<void>;
 };
 const Context = createContext<FieldContext | null>(null);
@@ -59,6 +59,7 @@ export function FieldResilienceProvider({ children }: { children: ReactNode }) {
         kind: item.kind,
         label: item.label,
         timestamp: new Date(item.createdAt).getTime(),
+        ...(item.attendanceStatus ? { attendanceStatus: item.attendanceStatus } : {}),
       }));
       const result = await syncFieldAttendanceBatch(payload);
       if (!result.success || result.count !== pending.length) throw new Error("Incomplete synchronization");

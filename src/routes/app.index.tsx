@@ -115,7 +115,7 @@ function PlayerHome() {
   const save = async (sessionId: string, status: "hadir" | "izin" | "sakit") => {
     if (!profile || busy) return;
     if (!online) {
-      if (record({ sessionId, personId: profile.id, kind: status === "hadir" ? "checkin" : "leave", label: status === "hadir" ? "Presensi mandiri" : "Izin latihan" })) toast.success("Masuk antrean perangkat; belum tersimpan di Supabase.");
+      if (record({ sessionId, personId: profile.id, kind: status === "hadir" ? "checkin" : "leave", attendanceStatus: status, label: status === "hadir" ? "Presensi mandiri" : "Izin latihan" })) toast.success("Masuk antrean perangkat; belum tersimpan di Supabase.");
       else toast.error("Antrean belum tersimpan.");
       return;
     }

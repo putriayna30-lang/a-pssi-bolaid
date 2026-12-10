@@ -62,4 +62,11 @@ describe("Presensi nyata", () => {
     expect(await syncFieldAttendanceBatch([item])).toEqual({ success: true, count: 1 });
     expect(mocks.save).toHaveBeenCalledWith({ data: { sessionId: item.sessionId, footballId: item.personId, status: "hadir", offline: true } });
   });
+  it("mempertahankan kategori sakit saat sinkronisasi offline", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: { id: "atlet" } }, error: null });
+    mocks.roles.mockResolvedValue({ data: [{ role: "player" }], error: null });
+    mocks.save.mockResolvedValue({ success: true });
+    await syncFieldAttendanceBatch([{ sessionId: "ca949fb1-ae61-4bbf-a267-a801126cf124", personId: "ca949fb1-ae61-4bbf-a267-a801126cf125", kind: "leave", attendanceStatus: "sakit", label: "Izin", timestamp: 0 }]);
+    expect(mocks.save).toHaveBeenCalledWith({ data: { sessionId: "ca949fb1-ae61-4bbf-a267-a801126cf124", footballId: "ca949fb1-ae61-4bbf-a267-a801126cf125", status: "sakit", offline: true } });
+  });
 });
