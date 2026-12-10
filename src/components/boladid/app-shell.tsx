@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Bell, BookOpen, Building2, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Trophy, Users, ClipboardCheck } from "lucide-react";
+import { BarChart3, Bell, BookOpen, Building2, Calendar, Check, ChevronsUpDown, Compass, CreditCard, Home, IdCard, Inbox, LogOut, Route as RouteIcon, ShieldCheck, Sparkles, Trophy, Users, ClipboardCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roles, type RoleKey } from "@/lib/boladid-data";
 import { BrandMark } from "./brand";
@@ -9,7 +9,7 @@ import { useRole } from "./role-context";
 import { GlobalSearchTrigger } from "./global-search";
 import { FieldConnectionBar } from "./field-resilience";
 
-type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club" | "/app/academy"; label: string; icon: LucideIcon };
+type NavItem = { to: "/app" | "/app/football-id" | "/app/journey" | "/app/discover" | "/app/inbox" | "/app/review" | "/app/team" | "/app/referee" | "/app/competition" | "/app/scout" | "/app/passport" | "/app/education" | "/app/admin" | "/app/finance" | "/app/club" | "/app/academy" | "/app/analytics"; label: string; icon: LucideIcon };
 
 const navByRole: Record<RoleKey, NavItem[]> = {
   player: [
@@ -32,6 +32,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   coach: [
     { to: "/app", label: "Dasbor", icon: Home },
     { to: "/app/team", label: "Tim & Absensi", icon: Users },
+    { to: "/app/analytics", label: "Analitik & AI", icon: BarChart3 },
     { to: "/app/football-id", label: "KTA & Lisensi", icon: IdCard },
     { to: "/app/education", label: "Edukasi & Lisensi", icon: BookOpen },
     { to: "/app/discover", label: "Jelajah", icon: Compass },
@@ -40,6 +41,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   academy: [
     { to: "/app/academy", label: "Pusat SSB & Legalitas", icon: Building2 },
+    { to: "/app/analytics", label: "Analitik & AI", icon: BarChart3 },
     { to: "/app", label: "Dasbor", icon: Home },
     { to: "/app/team", label: "Pemain & Tim", icon: Users },
     { to: "/app/review", label: "Permintaan", icon: ClipboardCheck },
@@ -49,6 +51,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   apssi: [
     { to: "/app", label: "Dasbor", icon: Home },
+    { to: "/app/analytics", label: "Analitik & AI", icon: BarChart3 },
     { to: "/app/education", label: "Direktori & Regulasi", icon: BookOpen },
     { to: "/app/review", label: "Review Anggota", icon: ClipboardCheck },
     { to: "/app/football-id", label: "Registry KTA", icon: IdCard },
@@ -56,6 +59,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   pssi: [
     { to: "/app", label: "Dasbor", icon: Home },
+    { to: "/app/analytics", label: "Analitik & AI", icon: BarChart3 },
     { to: "/app/education", label: "Direktori & Regulasi", icon: BookOpen },
     { to: "/app/review", label: "Verifikasi Organisasi", icon: ClipboardCheck },
     { to: "/app/discover", label: "Kompetisi", icon: Compass },
@@ -76,6 +80,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   scout: [
     { to: "/app/scout", label: "Talent Radar", icon: Compass },
+    { to: "/app/analytics", label: "Analitik Komparasi", icon: BarChart3 },
     { to: "/app", label: "Watchlist", icon: Users },
     { to: "/app/discover", label: "Agenda Scouting", icon: Calendar },
     { to: "/app/inbox", label: "Inbox", icon: Inbox },
@@ -90,6 +95,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   admin: [
     { to: "/app/admin", label: "Konsol Admin", icon: ShieldCheck },
+    { to: "/app/analytics", label: "Analitik & AI", icon: BarChart3 },
     { to: "/app/review", label: "Audit Berkas", icon: ClipboardCheck },
     { to: "/app", label: "Sistem Metrik", icon: Home },
     { to: "/app/inbox", label: "Log Sistem", icon: Inbox },
