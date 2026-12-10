@@ -845,6 +845,15 @@ export type Database = {
             }
             Returns: boolean
           }
+      submit_own_attendance: {
+        Args: {
+          p_football_id: string
+          p_offline?: boolean
+          p_session_id: string
+          p_status: Database["public"]["Enums"]["attendance_status"]
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role:
