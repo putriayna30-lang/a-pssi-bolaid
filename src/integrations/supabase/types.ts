@@ -14,16 +14,848 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      attendance_logs: {
+        Row: {
+          checkin_method: string | null
+          football_id: string
+          id: string
+          recorded_at: string
+          session_id: string
+          status: Database["public"]["Enums"]["attendance_status"]
+          synced_from_offline: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          checkin_method?: string | null
+          football_id: string
+          id?: string
+          recorded_at?: string
+          session_id: string
+          status: Database["public"]["Enums"]["attendance_status"]
+          synced_from_offline?: boolean | null
+        }
+        Update: {
+          checkin_method?: string | null
+          football_id?: string
+          id?: string
+          recorded_at?: string
+          session_id?: string
+          status?: Database["public"]["Enums"]["attendance_status"]
+          synced_from_offline?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_logs_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_logs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "training_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_user_id: string | null
+          created_at: string
+          domain: string
+          event_code: string
+          id: string
+          payload_diff: Json | null
+          sha256_hash: string
+          subject_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_user_id?: string | null
+          created_at?: string
+          domain: string
+          event_code: string
+          id?: string
+          payload_diff?: Json | null
+          sha256_hash: string
+          subject_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_user_id?: string | null
+          created_at?: string
+          domain?: string
+          event_code?: string
+          id?: string
+          payload_diff?: Json | null
+          sha256_hash?: string
+          subject_id?: string | null
+        }
+        Relationships: []
+      }
+      bap_archives: {
+        Row: {
+          created_at: string
+          id: string
+          incidents_count: number
+          letter_number: string
+          match_id: string
+          referee_id: string | null
+          sha256_hash: string
+          signed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          incidents_count?: number
+          letter_number: string
+          match_id: string
+          referee_id?: string | null
+          sha256_hash: string
+          signed_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          incidents_count?: number
+          letter_number?: string
+          match_id?: string
+          referee_id?: string | null
+          sha256_hash?: string
+          signed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bap_archives_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competitions: {
+        Row: {
+          age_category: string
+          created_at: string
+          end_date: string
+          id: string
+          name: string
+          organizer_id: string
+          sanction_p_ssi_number: string | null
+          start_date: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          age_category: string
+          created_at?: string
+          end_date: string
+          id?: string
+          name: string
+          organizer_id: string
+          sanction_p_ssi_number?: string | null
+          start_date: string
+          status?: string
+        }
+        Update: {
+          age_category?: string
+          created_at?: string
+          end_date?: string
+          id?: string
+          name?: string
+          organizer_id?: string
+          sanction_p_ssi_number?: string | null
+          start_date?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competitions_organizer_id_fkey"
+            columns: ["organizer_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consent_audit_trail: {
+        Row: {
+          action: string
+          created_at: string
+          evidence_hash: string
+          guardianship_id: string
+          id: string
+          ip_address: unknown
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          evidence_hash: string
+          guardianship_id: string
+          id?: string
+          ip_address?: unknown
+          reason?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          evidence_hash?: string
+          guardianship_id?: string
+          id?: string
+          ip_address?: unknown
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consent_audit_trail_guardianship_id_fkey"
+            columns: ["guardianship_id"]
+            isOneToOne: false
+            referencedRelation: "guardianships"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      filanesia_assessments: {
+        Row: {
+          created_at: string
+          evaluator_id: string
+          fisik: number
+          football_id: string
+          growth_phv_status: string | null
+          id: string
+          mental: number
+          notes: string | null
+          quarter: string
+          sosial: number
+          taktik: number
+          teknik: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          evaluator_id: string
+          fisik: number
+          football_id: string
+          growth_phv_status?: string | null
+          id?: string
+          mental: number
+          notes?: string | null
+          quarter: string
+          sosial: number
+          taktik: number
+          teknik: number
+        }
+        Update: {
+          created_at?: string
+          evaluator_id?: string
+          fisik?: number
+          football_id?: string
+          growth_phv_status?: string | null
+          id?: string
+          mental?: number
+          notes?: string | null
+          quarter?: string
+          sosial?: number
+          taktik?: number
+          teknik?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "filanesia_assessments_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      football_ids: {
+        Row: {
+          bid_number: string
+          birth_date: string
+          birth_place: string
+          created_at: string
+          gender: string
+          id: string
+          nik_hash: string
+          nisn: string | null
+          preferred_foot: string | null
+          primary_position: string | null
+          status: Database["public"]["Enums"]["verification_status"]
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bid_number: string
+          birth_date: string
+          birth_place: string
+          created_at?: string
+          gender?: string
+          id?: string
+          nik_hash: string
+          nisn?: string | null
+          preferred_foot?: string | null
+          primary_position?: string | null
+          status?: Database["public"]["Enums"]["verification_status"]
+          user_id?: string | null
+        }
+        Update: {
+          bid_number?: string
+          birth_date?: string
+          birth_place?: string
+          created_at?: string
+          gender?: string
+          id?: string
+          nik_hash?: string
+          nisn?: string | null
+          preferred_foot?: string | null
+          primary_position?: string | null
+          status?: Database["public"]["Enums"]["verification_status"]
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      guardianships: {
+        Row: {
+          consent_media: boolean
+          consent_medical: boolean
+          consent_safeguarding: boolean
+          consent_signed_at: string | null
+          created_at: string
+          id: string
+          parent_user_id: string
+          player_id: string
+          relation_type: string
+          revoked_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          consent_media?: boolean
+          consent_medical?: boolean
+          consent_safeguarding?: boolean
+          consent_signed_at?: string | null
+          created_at?: string
+          id?: string
+          parent_user_id: string
+          player_id: string
+          relation_type: string
+          revoked_at?: string | null
+          status?: string
+        }
+        Update: {
+          consent_media?: boolean
+          consent_medical?: boolean
+          consent_safeguarding?: boolean
+          consent_signed_at?: string | null
+          created_at?: string
+          id?: string
+          parent_user_id?: string
+          player_id?: string
+          relation_type?: string
+          revoked_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guardianships_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_incidents: {
+        Row: {
+          created_at: string
+          id: string
+          incident_type: string
+          match_id: string
+          minute: number
+          player_id: string | null
+          sub_in_player_id: string | null
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          incident_type: string
+          match_id: string
+          minute: number
+          player_id?: string | null
+          sub_in_player_id?: string | null
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          incident_type?: string
+          match_id?: string
+          minute?: number
+          player_id?: string | null
+          sub_in_player_id?: string | null
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_incidents_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_incidents_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_incidents_sub_in_player_id_fkey"
+            columns: ["sub_in_player_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_incidents_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matches: {
+        Row: {
+          away_score: number | null
+          away_team_id: string
+          competition_id: string
+          created_at: string
+          home_score: number | null
+          home_team_id: string
+          id: string
+          match_date: string
+          status: string
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          away_score?: number | null
+          away_team_id: string
+          competition_id: string
+          created_at?: string
+          home_score?: number | null
+          home_team_id: string
+          id?: string
+          match_date: string
+          status?: string
+          venue: string
+        }
+        Update: {
+          away_score?: number | null
+          away_team_id?: string
+          competition_id?: string
+          created_at?: string
+          home_score?: number | null
+          home_team_id?: string
+          id?: string
+          match_date?: string
+          status?: string
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matches_away_team_id_fkey"
+            columns: ["away_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_home_team_id_fkey"
+            columns: ["home_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          accreditation_star: number | null
+          city: string
+          created_at: string
+          id: string
+          is_verified: boolean
+          legal_name: string
+          org_type: string
+          province: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          accreditation_star?: number | null
+          city: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean
+          legal_name: string
+          org_type: string
+          province: string
+          slug: string
+        }
+        Update: {
+          accreditation_star?: number | null
+          city?: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean
+          legal_name?: string
+          org_type?: string
+          province?: string
+          slug?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          city: string | null
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          phone: string | null
+          province: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          city?: string | null
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          phone?: string | null
+          province?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          city?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          phone?: string | null
+          province?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      referee_appointments: {
+        Row: {
+          checked_in_at: string | null
+          created_at: string
+          id: string
+          letter_number: string
+          match_id: string
+          referee_user_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_in_at?: string | null
+          created_at?: string
+          id?: string
+          letter_number: string
+          match_id: string
+          referee_user_id?: string | null
+          status?: string
+        }
+        Update: {
+          checked_in_at?: string | null
+          created_at?: string
+          id?: string
+          letter_number?: string
+          match_id?: string
+          referee_user_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referee_appointments_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rosters: {
+        Row: {
+          created_at: string
+          football_id: string
+          id: string
+          is_active: boolean
+          jersey_number: number | null
+          position: string | null
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          football_id: string
+          id?: string
+          is_active?: boolean
+          jersey_number?: number | null
+          position?: string | null
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          football_id?: string
+          id?: string
+          is_active?: boolean
+          jersey_number?: number | null
+          position?: string | null
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rosters_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rosters_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ssb_curriculums: {
+        Row: {
+          accreditation_level: string
+          age_category: string
+          approved_by_asprov: boolean
+          created_at: string
+          document_summary: string | null
+          duration_weeks: number
+          id: string
+          organization_id: string
+          phases_json: Json | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          accreditation_level: string
+          age_category: string
+          approved_by_asprov?: boolean
+          created_at?: string
+          document_summary?: string | null
+          duration_weeks: number
+          id?: string
+          organization_id: string
+          phases_json?: Json | null
+          title: string
+        }
+        Update: {
+          accreditation_level?: string
+          age_category?: string
+          approved_by_asprov?: boolean
+          created_at?: string
+          document_summary?: string | null
+          duration_weeks?: number
+          id?: string
+          organization_id?: string
+          phases_json?: Json | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ssb_curriculums_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teams: {
+        Row: {
+          age_category: string
+          created_at: string
+          head_coach_id: string | null
+          id: string
+          name: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          age_category: string
+          created_at?: string
+          head_coach_id?: string | null
+          id?: string
+          name: string
+          organization_id: string
+        }
+        Update: {
+          age_category?: string
+          created_at?: string
+          head_coach_id?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teams_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_sessions: {
+        Row: {
+          coach_id: string
+          created_at: string
+          duration_minutes: number
+          id: string
+          phases_json: Json | null
+          rpe_load: number | null
+          session_date: string
+          start_time: string
+          team_id: string
+          title: string
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id: string
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          phases_json?: Json | null
+          rpe_load?: number | null
+          session_date: string
+          start_time: string
+          team_id: string
+          title: string
+          venue: string
+        }
+        Update: {
+          coach_id?: string
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          phases_json?: Json | null
+          rpe_load?: number | null
+          session_date?: string
+          start_time?: string
+          team_id?: string
+          title?: string
+          venue?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_sessions_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      batch_sync_field_attendance: { Args: { payload: Json }; Returns: Json }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role:
+        | "player"
+        | "parent"
+        | "coach"
+        | "academy"
+        | "competition"
+        | "apssi"
+        | "pssi"
+        | "referee"
+        | "scout"
+        | "club"
+        | "admin"
+      attendance_status: "hadir" | "izin" | "sakit" | "absen"
+      verification_status:
+        | "draft"
+        | "pending"
+        | "verified"
+        | "revision"
+        | "rejected"
+        | "expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +982,29 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: [
+        "player",
+        "parent",
+        "coach",
+        "academy",
+        "competition",
+        "apssi",
+        "pssi",
+        "referee",
+        "scout",
+        "club",
+        "admin",
+      ],
+      attendance_status: ["hadir", "izin", "sakit", "absen"],
+      verification_status: [
+        "draft",
+        "pending",
+        "verified",
+        "revision",
+        "rejected",
+        "expired",
+      ],
+    },
   },
 } as const
