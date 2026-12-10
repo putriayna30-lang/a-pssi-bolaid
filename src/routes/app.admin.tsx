@@ -1,99 +1,183 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Activity, Database, KeyRound, ShieldCheck } from "lucide-react";
-import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
+import { Activity, AlertTriangle, CheckCircle2, Download, Eye, FileText, Fingerprint, KeyRound, Lock, RefreshCw, Search, ShieldAlert, ShieldCheck, UserPlus, Users, Zap } from "lucide-react";
+import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
 
-const meta = "Pemantauan integritas integrasi, jejak audit, dan distribusi akses platform A-PSSI BoladID.";
-const integrations = [
-  { name: "NIK Dukcapil", description: "Validasi identitas pemain", status: "Tersinkron", latency: "Respons 180 ms" },
-  { name: "KTA APSSI", description: "Keanggotaan dan lisensi pelatih", status: "Tersinkron", latency: "Respons 240 ms" },
-  { name: "SIAP PSSI", description: "Registrasi dan kompetisi nasional", status: "Perlu pemeriksaan", latency: "Sinkronisasi terakhir 09:42" },
-];
-const auditEvents = [
-  { time: "10:18:42", actor: "Admin Pusat · Nadia S.", action: "Perubahan peran", detail: "Akun A-PS-0831 · Pelatih → Pengurus Asprov", status: "verified" as const },
-  { time: "09:57:10", actor: "Layanan KTA APSSI", action: "Penerbitan KTA", detail: "KTA-APSSI-32-004812 · Dimas Saputra", status: "verified" as const },
-  { time: "09:42:06", actor: "Admin Kompetisi · R. Firmansyah", action: "Persetujuan banding", detail: "BND-2026-119 · Liga Grassroots Jabar U-15", status: "verified" as const },
-  { time: "09:26:31", actor: "Layanan NIK Dukcapil", action: "Validasi identitas", detail: "Batch screening pemain · 127 data diproses", status: "pending" as const },
-];
-const regionalRoles = [
-  { region: "Jawa Barat", total: "12.480", coverage: 82 },
-  { region: "Jawa Timur", total: "9.316", coverage: 69 },
-  { region: "DKI Jakarta", total: "6.204", coverage: 58 },
-  { region: "Sulawesi Selatan", total: "4.861", coverage: 47 },
-  { region: "Wilayah lainnya", total: "16.049", coverage: 91 },
-];
-const roleDistribution = [
-  { role: "Pemain", count: 26400 },
-  { role: "Orang Tua / Wali", count: 9500 },
-  { role: "Pelatih", count: 6300 },
-  { role: "Akademi / SSB", count: 2600 },
-  { role: "Wasit & Match Official", count: 1200 },
-  { role: "Penyelenggara Kompetisi", count: 450 },
-  { role: "Pemandu Bakat", count: 320 },
-  { role: "Klub Profesional / EPA", count: 1400 },
-  { role: "APSSI", count: 400 },
-  { role: "PSSI / Asprov", count: 330 },
-  { role: "Platform Admin", count: 10 },
-];
+const meta = "Pengawasan tata usaha admin, jejak audit kriptografis lintas organisasi, dan manajemen hak akses granular A-PSSI BoladID.";
 
 export const Route = createFileRoute("/app/admin")({
-  head: () => ({ meta: [{ title: "Konsol Administrasi & Audit | A-PSSI BoladID" }, { name: "description", content: meta }, { property: "og:title", content: "Konsol Administrasi & Audit | A-PSSI BoladID" }, { property: "og:description", content: meta }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
-  component: Page,
+  head: () => ({
+    meta: [
+      { title: "Konsol Administrasi & Log Audit | A-PSSI BoladID" },
+      { name: "description", content: meta },
+      { property: "og:title", content: "Konsol Administrasi & Log Audit | A-PSSI BoladID" },
+      { property: "og:description", content: meta },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: AdminPage,
 });
 
-function Page() {
+interface AuditLogEvent {
+  id: string;
+  timestamp: string;
+  category: "dukcapil" | "transfer" | "kta" | "komdis" | "security";
+  severity: "info" | "warning" | "critical";
+  actor: { name: string; role: string; organization: string; ipAddress: string };
+  action: string;
+  target: { id: string; name: string; entityType: "Pemain" | "Pelatih" | "SSB" | "Klub" | "Admin" };
+  previousState?: string;
+  newState?: string;
+  hash: string;
+  status: "verified" | "flagged" | "reverted";
+}
+
+const initialAuditLogs: AuditLogEvent[] = [
+  { id: "LOG-2026-1210-0901", timestamp: "10 Des 2026 · 10:42:15 WIB", category: "dukcapil", severity: "info", actor: { name: "Gateway API Dukcapil", role: "Sistem Terotentikasi", organization: "Ditjen Dukcapil Kemendagri", ipAddress: "103.28.12.89" }, action: "Sinkronisasi & Rekonsiliasi NIK", target: { id: "BID-3273-0815-2011", name: "Rizky Ramadhan (KU-15)", entityType: "Pemain" }, previousState: "Status NIK: Belum Terpadu · Nama: Rizki Ramadhan", newState: "Status NIK: Valid 100% · Nama: Rizky Ramadhan · Tgl Lahir: 15/08/2011", hash: "a4f89d31c890e4fbc8712e09da4188b0932f1a66", status: "verified" },
+  { id: "LOG-2026-1210-0840", timestamp: "10 Des 2026 · 09:55:02 WIB", category: "transfer", severity: "warning", actor: { name: "Drs. Hendra Gunawan", role: "Sekretaris Umum", organization: "Asprov PSSI Jawa Barat", ipAddress: "180.252.64.12" }, action: "Pengesahan Mutasi Pemain Antar-SSB", target: { id: "TRF-2026-JBR-049", name: "Bintang Pratama (SSB Saswco → Persib Pro)", entityType: "Pemain" }, previousState: "Status: Menunggu Rekomendasi Asprov · Hak Latih: Rp 0", newState: "Status: Sah & Terdaftar · Hak Latih Terhitung: Rp 7.500.000 (Pasal 14 RSTP)", hash: "c983ef112ba990145efc11a0942851cb76b88490", status: "verified" },
+  { id: "LOG-2026-1210-0720", timestamp: "10 Des 2026 · 08:30:19 WIB", category: "kta", severity: "info", actor: { name: "Sekretariat DPD APSSI", role: "Admin Registrasi", organization: "APSSI Pusat", ipAddress: "103.11.204.55" }, action: "Penerbitan KTA Pelatih Nasional", target: { id: "KTA-APSSI-32-004812", name: "Dimas Saputra, S.Pd (Lisensi B AFC)", entityType: "Pelatih" }, previousState: "Status: Berkas Diajukan · Jam CPD: 25/25 Jam", newState: "Status: KTA Aktif · Berlaku s.d. 31 Des 2028 · Akreditasi Filanesia Valid", hash: "f81c900eefb123908acbe8991a030438cfeb2910", status: "verified" },
+  { id: "LOG-2026-1209-1740", timestamp: "09 Des 2026 · 17:40:50 WIB", category: "komdis", severity: "critical", actor: { name: "Komite Disiplin PSSI", role: "Panitera Sidang", organization: "Komdis PSSI Pusat", ipAddress: "114.124.81.9" }, action: "Pemberlakuan Sanksi Larangan Bertanding (SK Komdis)", target: { id: "BID-3578-0112-2009", name: "Ahmad Zaki Fauzan (Akademi Waskita)", entityType: "Pemain" }, previousState: "Status Disiplin: Bersih", newState: "Status Disiplin: Sanksi 3 Laga & Denda Rp 2.500.000 (SK No. 044/KD-PSSI/XII/2026)", hash: "3b290dfc98031254e019baf41019eaec884b6702", status: "verified" },
+  { id: "LOG-2026-1209-1415", timestamp: "09 Des 2026 · 14:15:33 WIB", category: "security", severity: "critical", actor: { name: "Ir. Bambang Pamungkas", role: "Superadmin Pusat", organization: "PSSI IT & Security Infrastructure", ipAddress: "36.88.190.201" }, action: "Pemberlakuan Break-Glass Emergency Access", target: { id: "SRV-DB-PRIMARY", name: "Kluster Database Utama (Perbaikan Deadlock)", entityType: "Admin" }, previousState: "Akses Superadmin: Normal Dual-Approval Enforced", newState: "Akses Darurat Aktif · Sesi: 60 Menit · Disetujui 2 Otoritas", hash: "77aa892010bfacde0914892c90821034ab18ef99", status: "verified" },
+];
+
+interface StaffPermission {
+  id: string;
+  name: string;
+  email: string;
+  scope: "Pusat" | "Asprov Jabar" | "Asprov Jatim" | "Askab Bandung" | "Askot Surabaya";
+  roleTitle: string;
+  verifyDukcapil: boolean;
+  approveTransfer: boolean;
+  sanctionComp: boolean;
+  breakGlassEligible: boolean;
+  mfaEnforced: boolean;
+  status: "Aktif" | "Ditangguhkan";
+}
+
+const initialStaffList: StaffPermission[] = [
+  { id: "STF-001", name: "Nadia Salsabila, S.Kom", email: "nadia.s@pssi.org", scope: "Pusat", roleTitle: "Lead Administrator Pusat", verifyDukcapil: true, approveTransfer: true, sanctionComp: true, breakGlassEligible: true, mfaEnforced: true, status: "Aktif" },
+  { id: "STF-002", name: "Drs. Hendra Gunawan", email: "hendra.g@asprovjabar.org", scope: "Asprov Jabar", roleTitle: "Sekretaris Umum Asprov", verifyDukcapil: true, approveTransfer: true, sanctionComp: false, breakGlassEligible: false, mfaEnforced: true, status: "Aktif" },
+  { id: "STF-003", name: "Fajar Wicaksono, S.Pd", email: "fajar.w@askab-bdg.org", scope: "Askab Bandung", roleTitle: "Petugas Registrasi Grassroots", verifyDukcapil: true, approveTransfer: false, sanctionComp: false, breakGlassEligible: false, mfaEnforced: true, status: "Aktif" },
+  { id: "STF-004", name: "R. Firmansyah, S.H.", email: "firmansyah.law@pssi.org", scope: "Pusat", roleTitle: "Panitera Komisi Disiplin", verifyDukcapil: false, approveTransfer: false, sanctionComp: true, breakGlassEligible: false, mfaEnforced: true, status: "Aktif" },
+];
+
+export function AdminPage() {
+  const [activeTab, setActiveTab] = useState("audit");
+  const [logs] = useState(initialAuditLogs);
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [severityFilter, setSeverityFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedLog, setSelectedLog] = useState<AuditLogEvent | null>(null);
+  const [staffList, setStaffList] = useState(initialStaffList);
+  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
+  const [isBreakGlassOpen, setIsBreakGlassOpen] = useState(false);
+  const [breakGlassReason, setBreakGlassReason] = useState("");
+  const [isDualApprovalChecked, setIsDualApprovalChecked] = useState(false);
+  const [pingLoading, setPingLoading] = useState(false);
+
+  const filteredLogs = logs.filter((log) => {
+    const matchCategory = categoryFilter === "all" || log.category === categoryFilter;
+    const matchSeverity = severityFilter === "all" || log.severity === severityFilter;
+    const matchSearch = !searchQuery || [log.action, log.actor.name, log.target.name, log.hash].some((value) => value.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchCategory && matchSeverity && matchSearch;
+  });
+
+  const togglePermission = (staffId: string, field: keyof StaffPermission) => {
+    setStaffList((previous) => previous.map((staff) => {
+      if (staff.id === staffId && typeof staff[field] === "boolean") {
+        toast.success(`Hak akses ${staff.name} diperbarui.`);
+        return { ...staff, [field]: !staff[field] };
+      }
+      return staff;
+    }));
+  };
+
+  const handleSimulateBreakGlass = () => {
+    if (!breakGlassReason.trim()) return toast.error("Alasan keadaan darurat wajib diisi secara rinci.");
+    if (!isDualApprovalChecked) return toast.error("Dual-Custody Approval dari otoritas kedua wajib dicentang.");
+    toast.success("Sesi Akses Darurat (Break-Glass) aktif selama 60 menit. Insiden dicatat di log audit.");
+    setIsBreakGlassOpen(false);
+    setBreakGlassReason("");
+    setIsDualApprovalChecked(false);
+  };
+
+  const handlePingIntegrations = () => {
+    setPingLoading(true);
+    setTimeout(() => {
+      setPingLoading(false);
+      toast.success("Konektivitas ke Dukcapil, APSSI KTA, dan SIAP PSSI prima (latensi rata-rata 185 ms).");
+    }, 900);
+  };
+
+  const handleExportAuditCSV = () => {
+    const rows = filteredLogs.map((log) => `"${log.id}","${log.timestamp}","${log.category}","${log.severity}","${log.actor.name}","${log.actor.organization}","${log.action}","${log.target.name}","${log.hash}"`).join("\n");
+    const link = document.createElement("a");
+    link.href = encodeURI(`data:text/csv;charset=utf-8,ID,Timestamp,Kategori,Tingkat,Aktor,Organisasi,Aksi,Subjek,Hash\n${rows}`);
+    link.download = `BoladID_Audit_Trail_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Log audit berhasil diunduh sebagai berkas CSV.");
+  };
+
   return (
     <>
-      <PageHeader title="Konsol Administrasi & Audit" subtitle="Integritas layanan, aktivitas terverifikasi, dan cakupan akses platform." />
+      <PageHeader title="Konsol Tata Usaha & Audit Lintas Organisasi" subtitle="Pengawasan integritas identitas, rantai bukti audit terdesentralisasi, dan tata kelola hak akses regional." />
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Pengguna terdaftar" value="48.910" hint="Seluruh Indonesia" />
-        <Stat label="Integrasi aktif" value="2 / 3" hint="Satu perlu pemeriksaan" />
-        <Stat label="Audit hari ini" value="1.284" hint="Semua peran dan layanan" />
-        <Stat label="Kesehatan platform" value="99,96%" hint="Ketersediaan 30 hari" />
+        <Stat label="Total Pengguna Terverifikasi" value="48.910" hint="100% NIK Dukcapil terpadu" />
+        <Stat label="Jejak Audit 24 Jam" value="1.284" hint="Hash SHA-256 terverifikasi" />
+        <Stat label="Wilayah Asprov / Askab" value="38 / 514" hint="Delegasi akses terkonfigurasi" />
+        <Stat label="Proteksi Break-Glass" value="Siaga" hint="Dual-custody verification aktif" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <Panel title="Status server & integritas data" action={<Activity className="h-4 w-4 text-muted-foreground" />}>
-          <ul className="divide-y">
-            {integrations.map((integration) => <li key={integration.name} className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div className="flex min-w-0 items-start gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-secondary text-accent"><Database className="h-4 w-4" /></div><div><div className="font-semibold">{integration.name}</div><div className="text-xs text-muted-foreground">{integration.description}</div><div className="mt-1 text-xs text-muted-foreground">{integration.latency}</div></div></div>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${integration.status === "Tersinkron" ? "bg-success/10 text-success" : "bg-warning/20 text-gold-foreground"}`}>{integration.status}</span>
-            </li>)}
-          </ul>
-          <div className="mt-3 flex items-center gap-2 border-t pt-4 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-success" /> Pemantauan diperbarui otomatis · 10:20 WIB</div>
-        </Panel>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList className="grid h-auto w-full grid-cols-2 p-1 sm:inline-flex sm:w-auto sm:grid-cols-4">
+          <TabsTrigger value="audit" className="py-2.5 text-xs sm:text-sm"><ShieldCheck className="mr-2 h-4 w-4" />Jejak Audit (Log)</TabsTrigger>
+          <TabsTrigger value="rbac" className="py-2.5 text-xs sm:text-sm"><KeyRound className="mr-2 h-4 w-4" />Hak Akses & RBAC</TabsTrigger>
+          <TabsTrigger value="resolution" className="py-2.5 text-xs sm:text-sm"><Fingerprint className="mr-2 h-4 w-4" />Resolusi Identitas</TabsTrigger>
+          <TabsTrigger value="integration" className="py-2.5 text-xs sm:text-sm"><Activity className="mr-2 h-4 w-4" />Integrasi & Server</TabsTrigger>
+        </TabsList>
 
-        <Panel title="Distribusi peran pengguna" action={<KeyRound className="h-4 w-4 text-muted-foreground" />}>
-          <div className="space-y-4">
-            {regionalRoles.map((region) => <div key={region.region}>
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-sm"><span className="font-medium">{region.region}</span><span className="text-muted-foreground">{region.total} akun</span></div>
-              <Progress value={region.coverage} aria-label={`Cakupan ${region.region} ${region.coverage}%`} />
-            </div>)}
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 text-sm"><div><div className="text-xs text-muted-foreground">Role dengan akses aktif</div><div className="mt-1 font-bold">11 kategori</div></div><div><div className="text-xs text-muted-foreground">Akun perlu tinjauan</div><div className="mt-1 font-bold">23 akun</div></div></div>
-        </Panel>
+        <TabsContent value="audit" className="space-y-6">
+          <Panel title="Log Kronologis Aktivitas Terverifikasi" subtitle="Perekaman otomatis setiap perubahan data identitas Dukcapil, mutasi pemain SSB, penerbitan KTA, dan sanksi Komdis." actions={<Button variant="outline" size="sm" onClick={handleExportAuditCSV} className="h-8 gap-1.5 text-xs"><Download className="h-3.5 w-3.5" />Ekspor BAP Audit (.csv)</Button>}>
+            <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input placeholder="Cari aktor, ID subjek, aksi, hash..." value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="pl-9 text-xs sm:text-sm" /></div>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}><SelectTrigger className="text-xs sm:text-sm"><SelectValue placeholder="Kategori Aktivitas" /></SelectTrigger><SelectContent><SelectItem value="all">Semua Domain Organisasi</SelectItem><SelectItem value="dukcapil">Identitas Dukcapil</SelectItem><SelectItem value="transfer">Mutasi Pemain Antar-SSB</SelectItem><SelectItem value="kta">Penerbitan KTA APSSI</SelectItem><SelectItem value="komdis">Sanksi Komdis PSSI</SelectItem><SelectItem value="security">Keamanan & Superadmin</SelectItem></SelectContent></Select>
+              <Select value={severityFilter} onValueChange={setSeverityFilter}><SelectTrigger className="text-xs sm:text-sm"><SelectValue placeholder="Tingkat Keparahan" /></SelectTrigger><SelectContent><SelectItem value="all">Semua Tingkat Keparahan</SelectItem><SelectItem value="info">Info (Operasional Rutin)</SelectItem><SelectItem value="warning">Peringatan (Mutasi / Anomali)</SelectItem><SelectItem value="critical">Kritis (Sanksi / Break-Glass)</SelectItem></SelectContent></Select>
+              <div className="flex items-center justify-end text-xs text-muted-foreground">Menampilkan <strong className="mx-1 text-foreground">{filteredLogs.length}</strong> dari {logs.length} kejadian</div>
+            </div>
+            <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[850px] text-left text-sm"><thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3 font-semibold">Waktu & Kode Log</th><th className="px-3 py-3 font-semibold">Domain</th><th className="px-3 py-3 font-semibold">Aktor Resmi</th><th className="px-3 py-3 font-semibold">Aksi & Perubahan</th><th className="px-3 py-3 font-semibold">Subjek Terkait</th><th className="px-3 py-3 font-semibold">Hash Integritas</th><th className="px-3 py-3 text-right font-semibold">Detail</th></tr></thead>
+              <tbody className="divide-y">{filteredLogs.map((log) => <tr key={log.id} className="hover:bg-muted/20"><td className="px-4 py-3.5"><div className="font-mono text-xs font-semibold">{log.id}</div><div className="text-[11px] text-muted-foreground">{log.timestamp}</div></td><td className="px-3 py-3.5"><Badge variant="outline" className={log.category === "komdis" || log.category === "security" ? "border-red-500/40 bg-red-500/10 text-red-600" : "border-blue-500/40 bg-blue-500/10 text-blue-600"}>{log.category === "transfer" ? "Mutasi SSB" : log.category === "kta" ? "KTA APSSI" : log.category === "komdis" ? "Komdis PSSI" : log.category === "security" ? "Break-Glass" : "Dukcapil"}</Badge></td><td className="px-3 py-3.5"><div className="text-xs font-semibold">{log.actor.name}</div><div className="text-[11px] text-muted-foreground">{log.actor.organization}</div><div className="font-mono text-[10px] text-muted-foreground">IP: {log.actor.ipAddress}</div></td><td className="px-3 py-3.5"><div className="text-xs font-medium">{log.action}</div>{log.severity === "critical" && <div className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-destructive"><AlertTriangle className="h-3 w-3" />Memerlukan Atensi Pengawas</div>}</td><td className="px-3 py-3.5"><div className="text-xs font-medium">{log.target.name}</div><div className="font-mono text-[11px] text-muted-foreground">{log.target.id}</div></td><td className="px-3 py-3.5 font-mono text-[11px] text-muted-foreground"><div className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-600" /><span>{log.hash.slice(0, 8)}...{log.hash.slice(-6)}</span></div></td><td className="px-3 py-3.5 text-right"><Button variant="ghost" size="sm" onClick={() => setSelectedLog(log)} className="h-8 w-8 p-0" title="Lihat Detail Log"><Eye className="h-4 w-4" /></Button></td></tr>)}</tbody>
+            </table></div>
+            <p className="mt-3 text-xs text-muted-foreground">Setiap catatan bersifat append-only dan diamankan dengan rantai hash SHA-256 untuk pemenuhan kepatuhan UU Perlindungan Data Pribadi (UU No. 27/2022).</p>
+          </Panel>
+        </TabsContent>
 
-        <Panel title="Audit trail terkini" className="lg:col-span-2" action={<ShieldCheck className="h-4 w-4 text-muted-foreground" />}>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-sm">
-              <thead className="border-b text-xs uppercase text-muted-foreground"><tr><th className="pb-3 pr-4 font-medium">Waktu</th><th className="px-3 pb-3 font-medium">Aktor</th><th className="px-3 pb-3 font-medium">Aktivitas</th><th className="px-3 pb-3 font-medium">Rincian</th><th className="pb-3 pl-3 font-medium">Status</th></tr></thead>
-              <tbody className="divide-y">{auditEvents.map((event) => <tr key={`${event.time}-${event.action}`}><td className="py-3 pr-4 font-mono text-xs">{event.time}</td><td className="px-3 py-3">{event.actor}</td><td className="px-3 py-3 font-semibold">{event.action}</td><td className="px-3 py-3 text-xs text-muted-foreground">{event.detail}</td><td className="py-3 pl-3"><StatusBadge status={event.status} /></td></tr>)}</tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">Jejak audit bersifat baca-saja dan mencatat perubahan akses maupun transaksi layanan.</p>
-        </Panel>
-      </div>
-      <Panel title="Distribusi role nasional" className="mt-6">
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          {roleDistribution.map((item) => {
-            const share = Math.round((item.count / 48910) * 100);
-            return <div key={item.role}>
-              <div className="mb-1.5 flex items-center justify-between gap-3 text-sm"><span className="font-medium">{item.role}</span><span className="shrink-0 text-muted-foreground">{new Intl.NumberFormat("id-ID").format(item.count)} · {share}%</span></div>
-              <Progress value={share} aria-label={`${item.role}: ${share}% dari akun terdaftar`} />
-            </div>;
-          })}
-        </div>
-      </Panel>
+        <TabsContent value="rbac" className="space-y-6"><div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]"><Panel title="Matriks Wewenang Staf Wilayah (Asprov / Askab)" subtitle="Pemberian izin granular per departemen tanpa memberikan hak superadmin penuh." actions={<Button size="sm" onClick={() => setIsAddStaffOpen(true)} className="h-8 gap-1 text-xs"><UserPlus className="h-3.5 w-3.5" />Tambah Staf Baru</Button>}><div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3 font-semibold">Nama & Wilayah</th><th className="px-2 py-3 text-center">Verif NIK</th><th className="px-2 py-3 text-center">Mutasi SSB</th><th className="px-2 py-3 text-center">Sanksi Komdis</th><th className="px-2 py-3 text-center">Break-Glass</th><th className="px-3 py-3 text-center">Status MFA</th></tr></thead><tbody className="divide-y">{staffList.map((staff) => <tr key={staff.id} className="hover:bg-muted/20"><td className="px-4 py-3"><div className="text-xs font-semibold">{staff.name}</div><div className="text-[11px] text-muted-foreground">{staff.roleTitle} · <span className="font-medium text-foreground">{staff.scope}</span></div><div className="text-[10px] text-muted-foreground">{staff.email}</div></td><td className="px-2 py-3 text-center"><Switch checked={staff.verifyDukcapil} onCheckedChange={() => togglePermission(staff.id, "verifyDukcapil")} /></td><td className="px-2 py-3 text-center"><Switch checked={staff.approveTransfer} onCheckedChange={() => togglePermission(staff.id, "approveTransfer")} /></td><td className="px-2 py-3 text-center"><Switch checked={staff.sanctionComp} onCheckedChange={() => togglePermission(staff.id, "sanctionComp")} /></td><td className="px-2 py-3 text-center"><Switch checked={staff.breakGlassEligible} onCheckedChange={() => togglePermission(staff.id, "breakGlassEligible")} disabled={staff.scope !== "Pusat"} /></td><td className="px-3 py-3 text-center"><Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-600">MFA Aktif</Badge></td></tr>)}</tbody></table></div></Panel>
+          <div className="space-y-6"><Panel title="Protokol Break-Glass Darurat" subtitle="Akses superadmin istimewa dengan proteksi Dual-Custody untuk insiden kritis." action={<ShieldAlert className="h-4 w-4 text-destructive" />}><div className="space-y-4 text-xs"><div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-amber-900 dark:text-amber-200"><div className="flex items-center gap-2 font-semibold"><Lock className="h-4 w-4 shrink-0 text-amber-600" />Dual-Custody Enforcement Aktif</div><p className="mt-1 text-[11px] leading-relaxed">Sistem mengunci perubahan skema kritis. Akses darurat ditandatangani oleh 2 pejabat pusat dan kedaluwarsa dalam 60 menit.</p></div><div className="space-y-2 border-t pt-3"><div className="flex justify-between"><span className="text-muted-foreground">Status Sistem:</span><strong>Terkunci (Normal Protected)</strong></div><div className="flex justify-between"><span className="text-muted-foreground">Akun Berwenang:</span><strong>2 Pejabat Pusat</strong></div><div className="flex justify-between"><span className="text-muted-foreground">Log Akses Terakhir:</span><span className="font-mono text-[11px]">09 Des · 14:15 WIB</span></div></div><Button variant="destructive" className="w-full gap-2 text-xs font-semibold" onClick={() => setIsBreakGlassOpen(true)}><Zap className="h-3.5 w-3.5" />Ajukan Akses Break-Glass Darurat</Button></div></Panel>
+          <Panel title="Distribusi Akses Regional" action={<Users className="h-4 w-4 text-muted-foreground" />}><div className="space-y-3 text-xs"><div><div className="mb-1 flex justify-between font-medium"><span>Asprov Jawa Barat</span><span className="text-muted-foreground">82%</span></div><Progress value={82} /></div><div><div className="mb-1 flex justify-between font-medium"><span>Asprov Jawa Timur</span><span className="text-muted-foreground">69%</span></div><Progress value={69} /></div><div><div className="mb-1 flex justify-between font-medium"><span>Asprov DKI Jakarta</span><span className="text-muted-foreground">58%</span></div><Progress value={58} /></div><div className="border-t pt-3 text-[11px] text-muted-foreground">Semua staf wajib memperbarui kata sandi setiap 90 hari dan menggunakan otentikasi 2 faktor.</div></div></Panel></div></div></TabsContent>
+
+        <TabsContent value="resolution" className="space-y-6"><Panel title="Antrean Rekonsiliasi & Resolusi Identitas" subtitle="Penanganan anomali NIK ganda, perbedaan ejaan nama, dan validasi Dukcapil tertunda."><div className="space-y-3"><div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-600">Diskrepansi Ejaan</Badge><span className="text-sm font-semibold">Muhammad Rizky vs M. Rizki</span></div><p className="mt-1 text-xs text-muted-foreground">NIK: 3273081520110002 · Tanggal lahir cocok · SSB Saswco Bandung KU-15.</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast.success("Dokumen Akta & KIA diselaraskan.")}>Tinjau Dokumen</Button><Button size="sm" onClick={() => toast.success("Identitas berhasil disahkan sesuai Dukcapil.")}>Sahkan Data NIK</Button></div></div><div className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-600">Verifikasi Wali</Badge><span className="text-sm font-semibold">Pembaruan Kuasa Asuh Anak</span></div><p className="mt-1 text-xs text-muted-foreground">Pemain: Farhan Nugraha (KU-13) · Surat pengadilan 112/Pdt.P/2026.</p></div><Button size="sm" onClick={() => toast.success("Klausul kuasa asuh telah disetujui.")}>Verifikasi Kuasa Asuh</Button></div></div></Panel></TabsContent>
+
+        <TabsContent value="integration" className="space-y-6"><Panel title="Kesehatan Integrasi & Endpoint Layanan Eksternal" subtitle="Pemantauan API Dukcapil Kemendagri, SIAP PSSI, dan Direktori KTA APSSI." actions={<Button variant="outline" size="sm" onClick={handlePingIntegrations} disabled={pingLoading} className="h-8 gap-1.5 text-xs"><RefreshCw className={`h-3.5 w-3.5 ${pingLoading ? "animate-spin" : ""}`} />Uji Latensi / Ping Sekarang</Button>}><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg border p-4"><div className="flex items-center justify-between"><span className="text-sm font-semibold">NIK Dukcapil</span><Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-600">Normal</Badge></div><div className="mt-3 text-2xl font-bold">180 ms</div><p className="text-xs text-muted-foreground">Latensi rata-rata · 99,98% uptime</p></div><div className="rounded-lg border p-4"><div className="flex items-center justify-between"><span className="text-sm font-semibold">KTA APSSI</span><Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-600">Normal</Badge></div><div className="mt-3 text-2xl font-bold">240 ms</div><p className="text-xs text-muted-foreground">Sinkronisasi lisensi & CPD pelatih</p></div><div className="rounded-lg border p-4"><div className="flex items-center justify-between"><span className="text-sm font-semibold">SIAP PSSI</span><Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-600">Inspeksi</Badge></div><div className="mt-3 text-2xl font-bold">420 ms</div><p className="text-xs text-muted-foreground">Antrean batch sinkronisasi kompetisi</p></div></div></Panel></TabsContent>
+      </Tabs>
+
+      <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}><DialogContent className="max-w-2xl"><DialogHeader><div className="flex items-center gap-2"><Badge variant="outline" className="font-mono text-xs">{selectedLog?.id}</Badge><Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-600">Integritas Terverifikasi</Badge></div><DialogTitle>Detail Peristiwa Audit Lintas Organisasi</DialogTitle><DialogDescription>Pencatatan bukti kepatuhan operasional untuk sidang Komdis atau audit kepatuhan UU PDP.</DialogDescription></DialogHeader>{selectedLog && <div className="space-y-4 py-2 text-xs"><div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3"><div><span className="text-muted-foreground">Waktu:</span><div className="font-semibold">{selectedLog.timestamp}</div></div><div><span className="text-muted-foreground">Aktor:</span><div className="font-semibold">{selectedLog.actor.name} ({selectedLog.actor.organization})</div></div><div><span className="text-muted-foreground">IP:</span><div className="font-mono">{selectedLog.actor.ipAddress}</div></div><div><span className="text-muted-foreground">Subjek:</span><div className="font-semibold">{selectedLog.target.name}</div></div></div><div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3"><div className="font-semibold text-red-600">State Sebelum</div><div className="mt-1 font-mono text-[11px] text-muted-foreground">{selectedLog.previousState || "Nilai awal kosong"}</div></div><div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3"><div className="font-semibold text-emerald-600">State Sesudah</div><div className="mt-1 font-mono text-[11px]">{selectedLog.newState}</div></div></div><div className="rounded-lg border bg-muted/40 p-3"><div className="flex justify-between"><span className="font-semibold">Hash SHA-256:</span><span className="flex items-center gap-1 text-emerald-600"><CheckCircle2 className="h-3 w-3" />Hash Rantai Sah</span></div><div className="mt-1.5 break-all rounded bg-background p-2 font-mono text-[11px]">{selectedLog.hash}</div></div></div>}<DialogFooter><Button variant="outline" onClick={() => { toast.success("Berita Acara Pemeriksaan (BAP) Audit telah diekspor sebagai PDF."); setSelectedLog(null); }}><FileText className="mr-1.5 h-3.5 w-3.5" />Cetak BAP (PDF)</Button><Button onClick={() => setSelectedLog(null)}>Tutup</Button></DialogFooter></DialogContent></Dialog>
+
+      <Dialog open={isBreakGlassOpen} onOpenChange={setIsBreakGlassOpen}><DialogContent className="max-w-lg"><DialogHeader><div className="flex items-center gap-2 text-destructive"><ShieldAlert className="h-5 w-5" /><DialogTitle>Protokol Akses Darurat (Break-Glass)</DialogTitle></div><DialogDescription>Akses ini melompati RBAC regional hanya untuk pemulihan bencana atau investigasi mendesak.</DialogDescription></DialogHeader><div className="space-y-4 py-2 text-xs"><div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive"><strong>Peringatan Keamanan:</strong> Seluruh aktivitas direkam dan dilaporkan ke Sekretariat Jenderal PSSI.</div><div className="space-y-1.5"><label className="font-semibold">Alasan & Nomor Tiket Insiden:</label><Input placeholder="Contoh: INC-2026-8812 - Perbaikan inkonsistensi data mutasi..." value={breakGlassReason} onChange={(event) => setBreakGlassReason(event.target.value)} /></div><div className="flex items-start gap-2 rounded-lg border p-3"><input type="checkbox" id="dualApproval" checked={isDualApprovalChecked} onChange={(event) => setIsDualApprovalChecked(event.target.checked)} className="mt-0.5 rounded border-gray-300" /><label htmlFor="dualApproval" className="cursor-pointer text-xs leading-relaxed text-muted-foreground">Saya mengonfirmasi persetujuan resmi oleh Otoritas Kedua (Dual-Custody Approval).</label></div></div><DialogFooter><Button variant="outline" onClick={() => setIsBreakGlassOpen(false)}>Batalkan</Button><Button variant="destructive" onClick={handleSimulateBreakGlass}>Aktifkan Sesi 60 Menit</Button></DialogFooter></DialogContent></Dialog>
+
+      <Dialog open={isAddStaffOpen} onOpenChange={setIsAddStaffOpen}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Tambah Penugasan Staf Wilayah</DialogTitle><DialogDescription>Tentukan delegasi wilayah administratif dan batas wewenang operasional.</DialogDescription></DialogHeader><div className="space-y-3 py-2 text-xs"><div className="space-y-1"><label className="font-semibold">Nama Lengkap & Gelar:</label><Input placeholder="Contoh: Ahmad Fauzi, S.Pd" /></div><div className="space-y-1"><label className="font-semibold">Email Dinas Resmi:</label><Input placeholder="ahmad.f@asprovjabar.org" /></div><div className="space-y-1"><label className="font-semibold">Wilayah Penugasan:</label><Select defaultValue="Asprov Jabar"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Pusat">PSSI Pusat</SelectItem><SelectItem value="Asprov Jabar">Asprov PSSI Jawa Barat</SelectItem><SelectItem value="Asprov Jatim">Asprov PSSI Jawa Timur</SelectItem><SelectItem value="Askab Bandung">Askab PSSI Bandung</SelectItem></SelectContent></Select></div><div className="space-y-1"><label className="font-semibold">Jabatan Struktural:</label><Input placeholder="Petugas Verifikasi Mutasi" /></div></div><DialogFooter><Button variant="outline" onClick={() => setIsAddStaffOpen(false)}>Batal</Button><Button onClick={() => { toast.success("Penugasan staf baru berhasil didaftarkan."); setIsAddStaffOpen(false); }}>Simpan Penugasan</Button></DialogFooter></DialogContent></Dialog>
     </>
   );
 }
