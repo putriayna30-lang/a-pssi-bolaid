@@ -121,8 +121,8 @@ export function AnalyticsWorkspacePage() {
   const [exportScope, setExportScope] = useState("squad");
   const [isExporting, setIsExporting] = useState(false);
 
-  const playerA = PLAYERS.find((player) => player.id === playerAId) ?? PLAYERS[0];
-  const playerB = PLAYERS.find((player) => player.id === playerBId) ?? PLAYERS[1];
+  const playerA = PLAYERS.find((player) => player.id === playerAId) ?? PLAYERS[0]!;
+  const playerB = PLAYERS.find((player) => player.id === playerBId) ?? PLAYERS[1]!;
 
   const generateInsight = () => {
     setIsAiLoading(true);

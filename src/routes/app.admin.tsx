@@ -104,8 +104,8 @@ export function AdminPage() {
   };
 
   const handleSimulateBreakGlass = () => {
-    if (!breakGlassReason.trim()) return toast.error("Alasan keadaan darurat wajib diisi secara rinci.");
-    if (!isDualApprovalChecked) return toast.error("Dual-Custody Approval dari otoritas kedua wajib dicentang.");
+    if (!breakGlassReason.trim()) { toast.error("Alasan keadaan darurat wajib diisi secara rinci."); return; }
+    if (!isDualApprovalChecked) { toast.error("Dual-Custody Approval dari otoritas kedua wajib dicentang."); return; }
     toast.success("Sesi Akses Darurat (Break-Glass) aktif selama 60 menit. Insiden dicatat di log audit.");
     setIsBreakGlassOpen(false);
     setBreakGlassReason("");

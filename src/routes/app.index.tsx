@@ -208,7 +208,7 @@ function ParentHome() {
   };
 
   const saveConsents = () => {
-    setKids((current) => current.map((kid) => kid.id === activeChild.id ? { ...kid, consents } : kid));
+    setKids((current) => current.map((kid) => kid.id === activeChild?.id ? { ...kid, consents } : kid));
     setIsConsentOpen(false);
     toast.success("Preferensi Safeguarding & PDP Disimpan", { description: "Persetujuan hanya berlaku untuk profil anak yang sedang aktif." });
   };
