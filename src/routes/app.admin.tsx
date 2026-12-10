@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Activity, AlertTriangle, CheckCircle2, Download, Eye, FileText, Fingerprint, KeyRound, Lock, RefreshCw, Search, ShieldAlert, ShieldCheck, UserPlus, Users, Zap } from "lucide-react";
 import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { fetchAdminAuditLogs } from "@/lib/data-adapter";
 
 const meta = "Pengawasan tata usaha admin, jejak audit kriptografis lintas organisasi, dan manajemen hak akses granular A-PSSI BoladID.";
 
@@ -74,7 +75,7 @@ const initialStaffList: StaffPermission[] = [
 
 export function AdminPage() {
   const [activeTab, setActiveTab] = useState("audit");
-  const [logs] = useState(initialAuditLogs);
+  const [logs, setAuditLogs] = useState(initialAuditLogs);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -85,6 +86,12 @@ export function AdminPage() {
   const [breakGlassReason, setBreakGlassReason] = useState("");
   const [isDualApprovalChecked, setIsDualApprovalChecked] = useState(false);
   const [pingLoading, setPingLoading] = useState(false);
+
+  useEffect(() => {
+    void fetchAdminAuditLogs().then((cloudLogs) => {
+      if (cloudLogs && cloudLogs.length > 0) setAuditLogs(cloudLogs);
+    });
+  }, []);
 
   const filteredLogs = logs.filter((log) => {
     const matchCategory = categoryFilter === "all" || log.category === categoryFilter;

@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Activity, CheckCircle2, ChevronRight, Clock, FileCheck2, History, Info, Medal, MessageSquareQuote, PlayCircle, Plus, Target, Trophy, UserCheck, Video } from "lucide-react";
 import { toast } from "sonner";
+import { fetchPlayerFilanesiaAssessments } from "@/lib/data-adapter";
 
 import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -87,6 +88,8 @@ function FilanesiaRadarChart({ assessments }: { assessments: FilanesiaAssessment
 }
 
 function PlayerJourneyPage() {
+  const [filanesiaRadar, setFilanesiaRadar] = useState(playerFilanesiaRadarData);
+  const [currentQuarter, setCurrentQuarter] = useState("Q3-2026");
   const [selectedPillar, setSelectedPillar] = useState<FilanesiaPillar>("Teknik");
   const [selectedMatch, setSelectedMatch] = useState<PlayerMatchLog | null>(null);
   const [goals, setGoals] = useState<PlayerGoalItem[]>(initialPlayerGoals);
@@ -96,7 +99,14 @@ function PlayerJourneyPage() {
   const [goalPillar, setGoalPillar] = useState<FilanesiaPillar>("Teknik");
   const [goalDate, setGoalDate] = useState("");
 
-  const pillarData = playerFilanesiaRadarData.find((item) => item.pillar === selectedPillar) ?? playerFilanesiaRadarData[0];
+  useEffect(() => {
+    void fetchPlayerFilanesiaAssessments().then((res) => {
+      setFilanesiaRadar(res.radarData);
+      setCurrentQuarter(res.quarter);
+    });
+  }, []);
+
+  const pillarData = filanesiaRadar.find((item) => item.pillar === selectedPillar) ?? filanesiaRadar[0];
   const filteredGoals = goals.filter((goal) => goalFilter === "all" || goal.status === goalFilter);
 
   const toggleGoal = (goalId: string) => {
@@ -149,11 +159,11 @@ function PlayerJourneyPage() {
         <TabsContent value="filanesia" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
             <Panel title="Profil Radar Filanesia (5 Pilar Pembinaan)" action={<Badge variant="outline" className="border-primary/40 text-primary">Standar PSSI Filanesia</Badge>}>
-              <FilanesiaRadarChart assessments={playerFilanesiaRadarData} />
+              <FilanesiaRadarChart assessments={filanesiaRadar} />
               <div className="mt-4 border-t pt-4">
                 <div className="text-xs font-semibold text-muted-foreground">Pilih Pilar untuk Evaluasi Rinci</div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {playerFilanesiaRadarData.map((item) => (
+                  {filanesiaRadar.map((item) => (
                     <Button key={item.pillar} size="sm" variant={selectedPillar === item.pillar ? "default" : "outline"} onClick={() => setSelectedPillar(item.pillar)} className="min-h-11 text-xs">{item.pillar} ({item.score})</Button>
                   ))}
                 </div>

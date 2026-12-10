@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Check, CheckCircle2, ClipboardCheck, Download, Flag, MapPin, Send, ShieldCheck, XCircle } from "lucide-react";
 import { PageHeader, Panel, StatusBadge } from "@/components/boladid/ui-bits";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { initialRefereeAppointments, refereeMatch, type RefereeAppointmentItem } from "@/lib/boladid-data";
+import { fetchRefereeAppointmentsData } from "@/lib/data-adapter";
 
 const meta = "Digital match sheet, konfirmasi surat tugas Asprov, check-in stadion GPS, dan pencatatan insiden laga resmi.";
 
@@ -31,6 +32,12 @@ function Page() {
   const [decliningAptId, setDecliningAptId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState("");
   const match = refereeMatch;
+
+  useEffect(() => {
+    void fetchRefereeAppointmentsData().then((res) => {
+      if (res.hasCloudData) setAppointments(res.appointments);
+    });
+  }, []);
 
   const handleAcceptAppointment = (id: string) => {
     setAppointments((current) => current.map((appointment) => appointment.id === id ? { ...appointment, status: "accepted" as const } : appointment));

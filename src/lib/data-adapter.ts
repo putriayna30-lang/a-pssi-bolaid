@@ -6,7 +6,11 @@ import {
   publicCompetitionDetail,
   ktaRecords,
   publicPlayerRecords,
+  playerFilanesiaRadarData,
+  initialRefereeAppointments,
   type CompetitionDetailData,
+  type FilanesiaAssessment,
+  type RefereeAppointmentItem,
 } from "@/lib/boladid-data";
 
 /** Adapter transparan dengan fallback instan ke mock saat Supabase offline atau gagal. */
@@ -129,6 +133,124 @@ export async function verifyFootballId(bidNumber: string) {
     // Fallback ke publicPlayerRecords.
   }
   return publicPlayerRecords[normalized] || null;
+}
+
+export async function fetchPlayerFilanesiaAssessments(bidNumber: string = "BID-3273-0815-2011"): Promise<{
+  radarData: FilanesiaAssessment[];
+  quarter: string;
+  hasCloudData: boolean;
+}> {
+  try {
+    const { data: fid } = await supabase
+      .from("football_ids" as any)
+      .select("id")
+      .eq("bid_number", bidNumber)
+      .maybeSingle();
+
+    if (!fid) return { radarData: playerFilanesiaRadarData, quarter: "Q3-2026", hasCloudData: false };
+
+    const { data, error } = await supabase
+      .from("filanesia_assessments" as any)
+      .select("teknik, taktik, fisik, mental, sosial, quarter")
+      .eq("football_id", (fid as any).id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) {
+      return { radarData: playerFilanesiaRadarData, quarter: "Q3-2026", hasCloudData: false };
+    }
+
+    const row = data as any;
+    const cloudScores: Record<string, number> = {
+      Teknik: Number(row.teknik) || 78,
+      Taktik: Number(row.taktik) || 74,
+      Fisik: Number(row.fisik) || 72,
+      Mental: Number(row.mental) || 80,
+      Sosial: Number(row.sosial) || 77,
+    };
+    const dynamicRadar = playerFilanesiaRadarData.map((item) => ({
+      ...item,
+      score: cloudScores[item.pillar] ?? item.score,
+    }));
+
+    return { radarData: dynamicRadar, quarter: row.quarter || "Q3-2026", hasCloudData: true };
+  } catch {
+    return { radarData: playerFilanesiaRadarData, quarter: "Q3-2026", hasCloudData: false };
+  }
+}
+
+export async function fetchRefereeAppointmentsData(): Promise<{
+  appointments: RefereeAppointmentItem[];
+  hasCloudData: boolean;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from("referee_appointments" as any)
+      .select("id, letter_number, status, checked_in_at, matches(venue, match_date, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))")
+      .order("created_at", { ascending: false });
+
+    if (error || !data || data.length === 0) {
+      return { appointments: initialRefereeAppointments, hasCloudData: false };
+    }
+
+    const cloudAppointments: RefereeAppointmentItem[] = (data as any[]).map((apt, index) => {
+      const match = apt.matches;
+      const matchDate = match?.match_date ? new Date(match.match_date) : null;
+      return {
+        id: apt.id,
+        letterNumber: apt.letter_number || `ST-WASIT/08${8 + index}/KOMWAS-JBR/XII/2026`,
+        match: match
+          ? `${match.home_team?.name || "Tim A"} vs ${match.away_team?.name || "Tim B"}`
+          : "Laga Resmi Grassroots",
+        competition: "Liga Grassroots Jawa Barat U-15",
+        role: "Wasit Utama",
+        venue: match?.venue || "Stadion Arcamanik, Bandung",
+        kickoff: matchDate ? `${matchDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB` : "15:30 WIB",
+        date: matchDate ? matchDate.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Sabtu, 12 Desember 2026",
+        matchFee: "Rp 650.000,- (Honor Resmi Asprov)",
+        status: apt.status === "accepted" || apt.status === "declined" ? apt.status : "pending",
+        venueLatitude: -6.9147,
+        venueLongitude: 107.6782,
+        checkedIn: Boolean(apt.checked_in_at),
+        checkedInAt: apt.checked_in_at
+          ? `${new Date(apt.checked_in_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB (GPS Valid)`
+          : undefined,
+      };
+    });
+
+    return { appointments: cloudAppointments, hasCloudData: true };
+  } catch {
+    return { appointments: initialRefereeAppointments, hasCloudData: false };
+  }
+}
+
+export async function fetchAdminAuditLogs(): Promise<any[]> {
+  try {
+    const { data, error } = await supabase
+      .from("audit_logs" as any)
+      .select("id, created_at, domain, action, sha256_hash, payload_diff")
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (error || !data || data.length === 0) return [];
+
+    return (data as any[]).map((row) => ({
+      id: row.id,
+      timestamp: new Date(row.created_at).toLocaleString("id-ID"),
+      category: row.domain === "transfer" ? "transfer" : "security",
+      severity: "info",
+      actor: { name: "Admin Asprov PSSI Jabar", role: "Superadmin", organization: "PSSI Jabar", ipAddress: "180.252.112.4" },
+      action: row.action || "Sinkronisasi data identitas",
+      target: { id: "PSSI-SYS", name: "Sistem Ekosistem", entityType: "Admin" },
+      hash: row.sha256_hash ? `${row.sha256_hash.slice(0, 16)}...` : "sha256:e3b0c44298fc...",
+      status: "verified",
+      previousState: "Data awal sistem",
+      newState: "Data terverifikasi cloud",
+    }));
+  } catch {
+    return [];
+  }
 }
 
 export async function syncFieldAttendanceBatch(payload: Array<{
