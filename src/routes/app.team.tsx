@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Award, ClipboardCheck, Clock, Flame, Plus, Save, Share2, Sparkles, Users, Zap } from "lucide-react";
+import { Award, Barcode, ClipboardCheck, Clock, Flame, Plus, Save, Share2, Sparkles, Users, Zap } from "lucide-react";
 
+import { FieldAttendanceScannerModal } from "@/components/boladid/field-attendance-scanner";
 import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -203,6 +204,7 @@ const formationsCatalog: FormationProfile[] = [
 function Page() {
   const [activeTab, setActiveTab] = useState("tactics");
   const [marks, setMarks] = useState<Record<string, Mark>>({});
+  const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
   const [evaluatingPlayer, setEvaluatingPlayer] = useState<(typeof roster)[number] | null>(null);
   const [filanesia, setFilanesia] = useState<FilanesiaReport>(initialReport);
   const [phases, setPhases] = useState<TrainingPhase[]>(initialPhases);
@@ -275,7 +277,7 @@ function Page() {
 
   return (
     <>
-      <PageHeader title="Ruang Kerja Pelatih & Filanesia" subtitle="U-15 Elite SSB Garuda Muda · Lisensi B PSSI / Diploma APSSI" actions={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => toast.info("Lembar Taktik & Jadwal diekspor")}><Share2 className="mr-1.5 h-4 w-4" />Ekspor Lembar Sesi</Button><Button size="sm" onClick={handleSavePlanner}><Save className="mr-1.5 h-4 w-4" />Simpan & Sinkronisasi</Button></div>} />
+      <PageHeader title="Ruang Kerja Pelatih & Filanesia" subtitle="U-15 Elite SSB Garuda Muda · Lisensi B PSSI / Diploma APSSI" actions={<div className="flex flex-wrap items-center gap-2"><Button onClick={() => setIsBarcodeScannerOpen(true)} className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"><Barcode className="h-4 w-4" /> Presensi Barcode Lapangan</Button><Button variant="outline" size="sm" onClick={() => toast.info("Lembar Taktik & Jadwal diekspor")}><Share2 className="mr-1.5 h-4 w-4" />Ekspor Lembar Sesi</Button><Button size="sm" onClick={handleSavePlanner}><Save className="mr-1.5 h-4 w-4" />Simpan & Sinkronisasi</Button></div>} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Total Skuad U-15" value={`${roster.length} Pemain`} hint="Kategori Kompetitif" />
@@ -333,6 +335,13 @@ function Page() {
       <Dialog open={Boolean(evaluatingPlayer)} onOpenChange={(open) => { if (!open) setEvaluatingPlayer(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle className="flex items-center gap-2"><Award className="h-5 w-5 text-accent" />Evaluasi Filanesia — {evaluatingPlayer?.name}</DialogTitle><DialogDescription>Penilaian lima pilar Filanesia pada skala 1–100.</DialogDescription></DialogHeader><div className="space-y-5">{dimensions.map(({ key, label, details }) => <label key={key} className="block space-y-2"><span className="flex items-center justify-between text-sm font-semibold"><span>{label}<span className="mt-0.5 block text-xs font-normal text-muted-foreground">{details}</span></span><span className="text-accent">{filanesia[key]}/100</span></span><input type="range" min="1" max="100" value={filanesia[key]} onChange={(event) => setFilanesia((current) => ({ ...current, [key]: Number(event.target.value) }))} aria-label={`Nilai ${label}`} className="w-full accent-primary" /></label>)}<label className="grid gap-2 text-sm font-medium">Catatan Kualitatif Pelatih<Textarea value={filanesia.note} onChange={(event) => setFilanesia((current) => ({ ...current, note: event.target.value }))} rows={3} /></label><label className="grid gap-2 text-sm font-medium">Target Perkembangan Mingguan<Input value={filanesia.target} onChange={(event) => setFilanesia((current) => ({ ...current, target: event.target.value }))} placeholder="Contoh: Pemindaian 3x sebelum menerima bola" /></label></div><DialogFooter><Button variant="outline" onClick={() => setEvaluatingPlayer(null)}>Batal</Button><Button onClick={() => { toast.success("Rapor Filanesia Berhasil Disimpan", { description: `Penilaian untuk ${evaluatingPlayer?.name} tersinkronisasi ke Paspor Digital Pemain.` }); setEvaluatingPlayer(null); }}>Simpan ke Paspor Digital Pemain</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={isAddPhaseOpen} onOpenChange={setIsAddPhaseOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent" />Tambah Drill Latihan</DialogTitle><DialogDescription>Tambahkan latihan ke rencana sesi 90 menit.</DialogDescription></DialogHeader><form onSubmit={submitPhase} className="space-y-4"><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Kategori<select value={newPhase.category} onChange={(event) => setNewPhase((current) => ({ ...current, category: event.target.value as PhaseCategory }))} className="min-h-11 rounded-md border bg-background px-3 py-2 text-sm normal-case text-foreground"><option value="Pemanasan">Pemanasan</option><option value="Inti 1">Latihan Inti 1</option><option value="Inti 2 (Game)">Game Aplikasi</option><option value="Refleksi">Refleksi</option></select></label><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Nama Drill<Input value={newPhase.drillName ?? ""} onChange={(event) => setNewPhase((current) => ({ ...current, drillName: event.target.value }))} /></label><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Tujuan Taktis<Input value={newPhase.objective ?? ""} onChange={(event) => setNewPhase((current) => ({ ...current, objective: event.target.value }))} /></label><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Deskripsi<Textarea value={newPhase.description ?? ""} onChange={(event) => setNewPhase((current) => ({ ...current, description: event.target.value }))} rows={3} /></label><DialogFooter><Button type="button" variant="outline" onClick={() => setIsAddPhaseOpen(false)}>Batal</Button><Button type="submit">Tambahkan ke Rencana</Button></DialogFooter></form></DialogContent></Dialog>
+
+      <FieldAttendanceScannerModal
+        open={isBarcodeScannerOpen}
+        onOpenChange={setIsBarcodeScannerOpen}
+        sessionTitle="Latihan Taktikal U-15 · Lap. Siliwangi"
+        onAttendanceSync={(records) => setMarks(records)}
+      />
     </>
   );
 }
