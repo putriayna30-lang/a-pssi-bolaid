@@ -517,7 +517,7 @@ export async function submitReviewDecision(input: {
     const { data: updatedOrganization, error: updateError } = await supabase
       .from("organizations")
       .update({
-        verification_status: input.decision === "verified" ? "verified" : input.decision === "rejected" ? "rejected" : "pending",
+        is_verified: input.decision === "verified",
       })
       .eq("slug", input.applicationId)
       .select("id")
