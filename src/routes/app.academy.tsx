@@ -53,7 +53,7 @@ import {
   type SSBStudentTransfer,
   type SSBLegalProfile,
 } from "@/lib/boladid-data";
-import { fetchAcademyWorkspaceData } from "@/lib/data-adapter";
+import { fetchAcademyWorkspaceData, submitAcademyUpgradeRequest, submitStudentTransfer } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta =
@@ -87,7 +87,7 @@ function AcademyWorkspacePage() {
   const [profile, setProfile] = useState<SSBLegalProfile>(ssbProfileData);
   const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>(ssbCurriculumsData);
   const [hasCloudData, setHasCloudData] = useState(false);
-  const [ageGroups] = useState<SSBAgeGroup[]>(ssbAgeGroupsData);
+  const [ageGroups, setAgeGroups] = useState<SSBAgeGroup[]>(ssbAgeGroupsData);
   const [inventory, setInventory] = useState<SSBInventoryItem[]>(ssbInventoryData);
   const [transfers, setTransfers] = useState<SSBStudentTransfer[]>(ssbTransfersData);
   const [searchTerm, setSearchTerm] = useState("");
@@ -115,8 +115,9 @@ function AcademyWorkspacePage() {
     void fetchAcademyWorkspaceData().then((res) => {
       setProfile(res.profile);
       setCurriculums(res.curriculums);
+      setAgeGroups(res.ageGroups);
       setHasCloudData(res.hasCloudData);
-    });
+    }).catch(() => undefined);
   }, []);
 
   const totalStudents = ageGroups.reduce((total, group) => total + group.enrolled, 0);
@@ -155,14 +156,28 @@ function AcademyWorkspacePage() {
     toast.success("Barang inventaris berhasil ditambahkan.");
   };
 
-  const handleCreateTransfer = (event: FormEvent<HTMLFormElement>) => {
+  const handleCreateTransfer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!newTransfer.playerName.trim() || !newTransfer.otherClub.trim()) {
       toast.error("Lengkapi data pemain dan klub tujuan/asal.");
       return;
     }
+    try {
+      const request = await submitStudentTransfer({
+        playerName: newTransfer.playerName.trim(),
+        footballId: newTransfer.footballId.trim(),
+        ageGroup: newTransfer.ageGroup,
+        type: newTransfer.type,
+        otherClub: newTransfer.otherClub.trim(),
+        compensation: newTransfer.compensation.trim(),
+        reason: newTransfer.reason.trim() || "Mutasi pembinaan sepak bola",
+      });
+    } catch (error) {
+      toast.error("Pengajuan mutasi belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+      return;
+    }
     setTransfers((current) => [{
-      id: `trf-${Date.now()}`,
+      id: request.id,
       playerName: newTransfer.playerName.trim(),
       footballId: newTransfer.footballId.trim() || "BID-3273-TBD",
       ageGroup: newTransfer.ageGroup,
@@ -181,11 +196,14 @@ function AcademyWorkspacePage() {
     });
   };
 
-  const handleRequestUpgrade = () => {
-    setIsUpgradeModalOpen(false);
-    toast.success(
-      "Permohonan Akreditasi Bintang 3 PSSI telah dikirim ke Tim Verifikator Asprov Jawa Barat.",
-    );
+  const handleRequestUpgrade = async () => {
+    try {
+      await submitAcademyUpgradeRequest();
+      setIsUpgradeModalOpen(false);
+      toast.success("Permohonan Akreditasi Bintang 3 PSSI telah dikirim ke Tim Verifikator Asprov Jawa Barat.");
+    } catch (error) {
+      toast.error("Pengajuan akreditasi belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    }
   };
 
   const openAddItemDialog = () => {
@@ -205,7 +223,7 @@ function AcademyWorkspacePage() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
-              {hasCloudData ? "Cloud Terkoneksi" : "Mode Mock Lokal"}
+              {hasCloudData ? "🟢 Cloud Database Aktif" : "Mode Mock Lokal"}
             </Badge>
             <Badge
               variant="secondary"

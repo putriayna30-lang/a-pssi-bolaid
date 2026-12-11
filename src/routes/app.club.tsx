@@ -44,7 +44,7 @@ import {
   type ClubPlayer,
   type EPACategory,
 } from "@/lib/boladid-data";
-import { fetchClubWorkspaceData } from "@/lib/data-adapter";
+import { fetchClubWorkspaceData, submitClubTransfer } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta = "Manajemen skuad Elite Pro Academy, kepatuhan homegrown, dan mutasi pemain dari SSB.";
@@ -128,7 +128,7 @@ function ClubWorkspacePage() {
     });
   };
 
-  const handleCreateTransfer = (event: FormEvent<HTMLFormElement>) => {
+  const handleCreateTransfer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const compensation = Number(formData.compensation);
     if (
@@ -143,9 +143,22 @@ function ClubWorkspacePage() {
       return;
     }
 
-    const sequence = String(transfers.length + 1).padStart(3, "0");
+    try {
+      const request = await submitClubTransfer({
+        playerName: formData.playerName.trim(),
+        footballId: formData.footballId.trim(),
+        category: formData.category,
+        fromSsb: formData.fromSsb.trim(),
+        compensation,
+        suratKeluarNo: formData.suratKeluarNo.trim(),
+      });
+    } catch (error) {
+      toast.error("Pengajuan transfer belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+      return;
+    }
+
     const newRecord: ClubTransferRecord = {
-      id: `TRF-2026-${sequence}`,
+      id: request.id,
       footballId: formData.footballId.trim(),
       playerName: formData.playerName.trim(),
       category: formData.category,
@@ -178,7 +191,7 @@ function ClubWorkspacePage() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
           <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
-            {hasCloudData ? "Cloud Terkoneksi" : "Mode Mock Lokal"}
+            {hasCloudData ? "Cloud EPA Aktif" : "Mode Mock Lokal"}
           </Badge>
           <Button
             onClick={() => setIsTransferDialogOpen(true)}

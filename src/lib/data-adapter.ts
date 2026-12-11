@@ -17,6 +17,7 @@ import {
   clubProfile,
   epaSquad,
   type CompetitionDetailData,
+  type Application,
   type FilanesiaAssessment,
   type RefereeAppointmentItem,
   type SSBLegalProfile,
@@ -287,15 +288,36 @@ export async function fetchAcademyWorkspaceData(orgSlug: string = "ssb-garuda-mu
   hasCloudData: boolean;
 }> {
   try {
+    const normalizedOrgSlug = orgSlug === "ssb-garuda-muda-bandung" ? "ssb-garuda-muda" : orgSlug;
     const { data: orgData, error: orgError } = await supabase
       .from("organizations")
       .select("id, legal_name, accreditation_star, city, province, is_verified, slug")
-      .eq("slug", orgSlug)
+      .eq("slug", normalizedOrgSlug)
       .maybeSingle();
 
     let cloudCurriculums: SSBCurriculumItem[] = ssbCurriculumsData;
+    let cloudAgeGroups: SSBAgeGroup[] = ssbAgeGroupsData;
     const mappedOrgData = orgData;
     if (mappedOrgData?.id) {
+      const { data: teamsData, error: teamsError } = await supabase
+        .from("teams")
+        .select("id, name, age_category, rosters(id, is_active)")
+        .eq("organization_id", mappedOrgData.id);
+
+      if (!teamsError && teamsData && teamsData.length > 0) {
+        cloudAgeGroups = teamsData.map((team) => {
+          const activeCount = (team.rosters ?? []).filter((roster) => roster.is_active).length;
+          const fallback = ssbAgeGroupsData.find((group) => group.ku === team.age_category) ?? ssbAgeGroupsData[0]!;
+          return {
+            ...fallback,
+            id: team.id,
+            ku: (team.age_category || fallback.ku) as SSBAgeGroup["ku"],
+            name: team.name,
+            enrolled: activeCount > 0 ? activeCount : fallback.enrolled,
+          };
+        });
+      }
+
       const { data: currData } = await supabase
         .from("ssb_curriculums")
         .select("id, title, age_category, accreditation_level, approved_by_asprov, created_at, document_summary, duration_weeks")
@@ -340,7 +362,7 @@ export async function fetchAcademyWorkspaceData(orgSlug: string = "ssb-garuda-mu
       status: mappedOrgData.is_verified ? "verified" : "pending",
     };
 
-    return { profile: mappedProfile, ageGroups: ssbAgeGroupsData, curriculums: cloudCurriculums, hasCloudData: true };
+    return { profile: mappedProfile, ageGroups: cloudAgeGroups, curriculums: cloudCurriculums, hasCloudData: true };
   } catch {
     return { profile: ssbProfileData, ageGroups: ssbAgeGroupsData, curriculums: ssbCurriculumsData, hasCloudData: false };
   }
@@ -413,6 +435,126 @@ export async function fetchClubWorkspaceData(clubSlug: string = "persib-bandung-
   }
 }
 
+type AuditPayloadValue = string | number | boolean | null;
+
+async function submitAuditRequest(eventCode: string, domain: string, action: string, payload: Record<string, AuditPayloadValue>) {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) throw new Error("Sesi pengguna tidak valid untuk mengirim pengajuan.");
+
+  const requestId = crypto.randomUUID();
+  const auditPayload = { request_id: requestId, ...payload };
+  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(auditPayload)));
+  const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const { error } = await supabase.from("audit_logs").insert({
+    actor_user_id: authData.user.id,
+    event_code: eventCode,
+    domain,
+    action,
+    subject_id: requestId,
+    sha256_hash: sha256Hash,
+    payload_diff: auditPayload,
+  });
+
+  if (error) throw new Error(error.message);
+  return { success: true, id: requestId };
+}
+
+export async function submitStudentTransfer(input: {
+  playerName: string;
+  footballId: string;
+  ageGroup: string;
+  type: "masuk" | "keluar";
+  otherClub: string;
+  compensation: string;
+  reason: string;
+}) {
+  return submitAuditRequest("ssb_student_transfer", "transfer", "ssb_student_transfer", {
+    organization_slug: "ssb-garuda-muda",
+    organization_name: "SSB Garuda Muda Bandung",
+    player_name: input.playerName,
+    football_id: input.footballId,
+    age_group: input.ageGroup,
+    transfer_type: input.type,
+    other_club: input.otherClub,
+    compensation: input.compensation,
+    reason: input.reason,
+  });
+}
+
+export async function submitClubTransfer(input: {
+  playerName: string;
+  footballId: string;
+  category: string;
+  fromSsb: string;
+  compensation: number;
+  suratKeluarNo: string;
+}) {
+  return submitAuditRequest("club_transfer_request", "transfer", "club_transfer_request", {
+    organization_slug: "persib-bandung-pro-academy",
+    organization_name: "Persib Bandung Pro Academy",
+    player_name: input.playerName,
+    football_id: input.footballId,
+    category: input.category,
+    from_ssb: input.fromSsb,
+    compensation: input.compensation,
+    surat_keluar_no: input.suratKeluarNo,
+  });
+}
+
+export async function submitAcademyUpgradeRequest() {
+  return submitAuditRequest("academy_upgrade_request", "academy", "academy_upgrade_request", {
+    organization_slug: "ssb-garuda-muda",
+    organization_name: "SSB Garuda Muda Bandung",
+    requested_accreditation: "Bintang 3",
+  });
+}
+
+export async function fetchPendingAuditReviewRequests(): Promise<Array<Application & { isAuditRequest: true }>> {
+  try {
+    const eventCodes = ["ssb_student_transfer", "club_transfer_request", "academy_upgrade_request", "review_decision"];
+    const { data, error } = await supabase
+      .from("audit_logs")
+      .select("id, event_code, action, subject_id, payload_diff, created_at")
+      .in("event_code", eventCodes)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error || !data) return [];
+
+    const decidedRequestIds = new Set(
+      data.filter((row) => row.event_code === "review_decision" && row.subject_id).map((row) => row.subject_id!),
+    );
+    const pendingEvents = new Set(eventCodes.filter((eventCode) => eventCode !== "review_decision"));
+
+    return data
+      .filter((row) => pendingEvents.has(row.event_code) && row.subject_id && !decidedRequestIds.has(row.subject_id))
+      .map((row) => {
+        const payload = row.payload_diff && typeof row.payload_diff === "object" && !Array.isArray(row.payload_diff)
+          ? row.payload_diff as Record<string, unknown>
+          : {};
+        const text = (key: string, fallback: string) => typeof payload[key] === "string" ? payload[key] as string : fallback;
+        const eventName = row.event_code === "ssb_student_transfer"
+          ? `Mutasi ${text("transfer_type", "siswa")} Siswa SSB`
+          : row.event_code === "club_transfer_request"
+            ? "Transfer Masuk EPA"
+            : "Peningkatan Akreditasi SSB";
+
+        return {
+          id: row.subject_id!,
+          name: text("player_name", text("organization_name", "Pengajuan Organisasi")),
+          type: eventName,
+          region: "Bandung, Jawa Barat",
+          submitted: new Date(row.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+          status: "pending" as const,
+          license: text("football_id", text("requested_accreditation", text("surat_keluar_no", "Permohonan audit"))),
+          isAuditRequest: true as const,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
 export async function updateRefereeAppointment(id: string, update: {
   status?: string;
   checkedInAt?: string;
@@ -476,6 +618,7 @@ export async function submitReviewDecision(input: {
   applicantType: "coach" | "organization";
   decision: "verified" | "revision" | "rejected";
   notes?: string;
+  updateOrganization?: boolean;
 }) {
   const { data: userAuth, error: authError } = await supabase.auth.getUser();
   if (authError || !userAuth.user) {
@@ -513,7 +656,7 @@ export async function submitReviewDecision(input: {
     console.warn("Gagal menulis audit_logs, melanjutkan mutasi status:", auditError);
   }
 
-  if (input.applicantType === "organization") {
+  if (input.applicantType === "organization" && input.updateOrganization !== false) {
     const { data: updatedOrganization, error: updateError } = await supabase
       .from("organizations")
       .update({

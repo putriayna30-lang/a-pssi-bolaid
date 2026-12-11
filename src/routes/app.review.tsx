@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
 import { applications, orgQueue, type Application, type Status } from "@/lib/boladid-data";
-import { submitReviewDecision } from "@/lib/data-adapter";
+import { fetchPendingAuditReviewRequests, submitReviewDecision } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/review")({
@@ -15,18 +15,33 @@ export const Route = createFileRoute("/app/review")({
 function Page() {
   const { role } = useRole();
   const source = role === "apssi" ? applications : orgQueue;
-  const [items, setItems] = useState<Application[]>(source);
+  const [items, setItems] = useState<Array<Application & { isAuditRequest?: boolean }>>(source);
   const [selId, setSelId] = useState(source[0]?.id ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const sel = items.find((i) => i.id === selId);
+
+  useEffect(() => {
+    if (role === "apssi") return;
+    let active = true;
+    void fetchPendingAuditReviewRequests().then((requests) => {
+      if (!active || requests.length === 0) return;
+      setItems((current) => {
+        const requestIds = new Set(requests.map((request) => request.id));
+        return [...requests, ...current.filter((item) => !requestIds.has(item.id))];
+      });
+    });
+    return () => { active = false; };
+  }, [role]);
+
   const decide = async (status: Status, msg: string) => {
     if (!sel || (status !== "verified" && status !== "revision" && status !== "rejected")) return;
     setIsSubmitting(true);
     try {
       const result = await submitReviewDecision({
         applicationId: sel.id,
-        applicantType: role === "apssi" ? "coach" : "organization",
+        applicantType: sel.isAuditRequest || role !== "apssi" ? "organization" : "coach",
         decision: status,
+        updateOrganization: !sel.isAuditRequest,
       });
       setItems((current) => current.map((item) => (item.id === sel.id ? { ...item, status } : item)));
       if (result.auditLogged) {
