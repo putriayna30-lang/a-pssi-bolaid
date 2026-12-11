@@ -13,8 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
 import { useFieldResilience } from "@/components/boladid/field-resilience";
-import { applications, initialConsentAudits, orgQueue, parentKidsList, person, refereeMatch, roles, roster, schedule, scoutProfiles, screeningDocs, skills, weeklyFixtures, type ChildRecord, type ConsentAuditItem } from "@/lib/boladid-data";
-import { fetchPlayerDashboardData, mapPlayerProfile, submitPlayerAttendance, type PlayerWorkspaceData } from "@/lib/data-adapter";
+import { initialConsentAudits, parentKidsList, person, roles, roster, schedule, skills, type ChildRecord, type ConsentAuditItem, type RefereeAppointmentItem } from "@/lib/boladid-data";
+import { fetchAcademyWorkspaceData, fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchClubWorkspaceData, fetchCompetitionWorkspaceData, fetchPendingAuditReviewRequests, fetchPlayerDashboardData, fetchRefereeAppointmentsData, fetchScoutWorkspaceData, fetchTeamWorkspaceData, mapPlayerProfile, submitPlayerAttendance, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Beranda — A-PSSI BoladID" }, { name: "description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:title", content: "Beranda — A-PSSI BoladID" }, { property: "og:description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -262,111 +262,196 @@ function ParentHome() {
 }
 
 function CoachHome() {
+  const [workspace, setWorkspace] = useState<Awaited<ReturnType<typeof fetchTeamWorkspaceData>> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchTeamWorkspaceData().then((result) => {
+      if (active) setWorkspace(result);
+    });
+    return () => { active = false; };
+  }, []);
+
   return (
     <>
-      <PageHeader title="Dasbor Pelatih" subtitle="U-15 Elite · SSB Garuda Muda" actions={<Link to="/app/team" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">Mulai absensi</Link>} />
-      <div className="grid gap-4 sm:grid-cols-4"><Stat label="Pemain" value="22" /><Stat label="Sesi minggu ini" value="3" /><Stat label="Asesmen tertunda" value="5" /><Stat label="KTA APSSI" value="Aktif" hint="s.d. Des 2027" /></div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Schedule />
-        <Panel title="Snapshot tim" action={<Users className="h-4 w-4 text-muted-foreground" />}>
-          <ul className="divide-y text-sm">{roster.slice(0, 5).map((p) => (<li key={p.name} className="flex justify-between py-2"><span>{p.name} <span className="text-muted-foreground">· {p.pos}</span></span><span className="font-semibold">{p.rating}</span></li>))}</ul>
-        </Panel>
-      </div>
+      <PageHeader title="Dasbor Pelatih" subtitle={workspace?.hasCloudData ? `${workspace.ageCategory} · ${workspace.teamName}` : "Ringkasan mengikuti tim yang ditugaskan ke akun ini."} actions={<Link to="/app/team" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">Buka ruang tim</Link>} />
+      <div className="grid gap-4 sm:grid-cols-3"><Stat label="Pemain aktif" value={workspace ? workspace.rosterCount ?? "—" : "…"} /><Stat label="Sesi mendatang" value={workspace ? workspace.upcomingSessionCount ?? "—" : "…"} /><Stat label="Tim terhubung" value={workspace?.hasCloudData ? "1" : workspace ? "0" : "…"} /></div>
+      <Panel title="Ruang kerja tim" className="mt-6" action={<Users className="h-4 w-4 text-muted-foreground" />}>
+        <p className="text-sm text-muted-foreground">{workspace?.hasCloudData ? `${workspace.teamName} · ${workspace.ageCategory}` : workspace ? "Belum ada tim yang ditugaskan kepada akun pelatih ini." : "Memuat data tim…"}</p>
+      </Panel>
     </>
   );
 }
 
 function AcademyHome() {
+  const [workspace, setWorkspace] = useState<Awaited<ReturnType<typeof fetchAcademyWorkspaceData>> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchAcademyWorkspaceData().then((result) => {
+      if (active) setWorkspace(result);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const playerCount = workspace?.ageGroups.reduce((total, group) => total + group.enrolled, 0) ?? 0;
   return (
     <>
-      <PageHeader
-        title="SSB Garuda Muda"
-        subtitle="Organisasi terverifikasi · Bandung"
-        actions={<Link to="/app/academy" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pusat SSB & Legalitas</Link>}
-      />
-      <div className="grid gap-4 sm:grid-cols-4"><Stat label="Pemain aktif" value="186" /><Stat label="Tim" value="9" /><Stat label="Pelatih" value="14" hint="12 ber-KTA APSSI" /><Stat label="Iuran terbayar" value="84%" hint="Desember" /></div>
+      <PageHeader title={workspace?.profile?.name ?? "Beranda Akademi"} subtitle={workspace?.profile?.address || "Organisasi mengikuti assignment akun aktif."} actions={<Link to="/app/academy" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pusat SSB & Legalitas</Link>} />
+      <div className="grid gap-4 sm:grid-cols-3"><Stat label="Pemain aktif" value={workspace ? playerCount : "…"} /><Stat label="Kelompok usia" value={workspace ? workspace.ageGroups.length : "…"} /><Stat label="Kurikulum tersimpan" value={workspace ? workspace.curriculums.length : "…"} /></div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Panel title="Permintaan afiliasi" action={<Link to="/app/review" className="text-sm font-semibold text-accent">Kelola</Link>}>
-          <ul className="space-y-2 text-sm"><li className="flex justify-between rounded-lg border p-3"><span>Arkan Maulana · U-12</span><StatusBadge status="pending" /></li><li className="flex justify-between rounded-lg border p-3"><span>Raka Firmansyah · U-15</span><StatusBadge status="pending" /></li><li className="flex justify-between rounded-lg border p-3"><span>Coach Lukman · Pelatih</span><StatusBadge status="revision" /></li></ul>
+        <Panel title="Kelompok usia">
+          {workspace?.ageGroups.length ? <ul className="divide-y">{workspace.ageGroups.slice(0, 4).map((group) => <li key={group.id} className="flex justify-between gap-3 py-3 text-sm"><span>{group.ku} · {group.name}</span><span className="text-muted-foreground">{group.enrolled} pemain</span></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">{workspace ? "Belum ada kelompok usia pada organisasi ini." : "Memuat data organisasi…"}</p>}
         </Panel>
-        <Schedule />
+        <Panel title="Membership organisasi"><p className="text-sm text-muted-foreground">{workspace?.hasCloudData ? "Organisasi tertaut ke akun aktif." : workspace ? "Belum ada assignment organisasi." : "Memuat assignment…"}</p></Panel>
       </div>
     </>
   );
 }
 
 function GovHome({ kind }: { kind: "apssi" | "pssi" }) {
-  const list = kind === "apssi" ? applications : orgQueue;
+  const [requests, setRequests] = useState<Array<Awaited<ReturnType<typeof fetchPendingAuditReviewRequests>>[number]>>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchPendingAuditReviewRequests(kind).then((items) => {
+      if (active) setRequests(items);
+    }).finally(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => { active = false; };
+  }, [kind]);
+
   return (
     <>
-      <PageHeader title={kind === "apssi" ? "Dasbor APSSI" : "Dasbor Asprov Jawa Barat"} subtitle={roles[kind].scope} actions={<Link to="/app/review" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Antrian review</Link>} />
-      <div className="grid gap-4 sm:grid-cols-4">
-        {kind === "apssi" ? (<><Stat label="Anggota aktif" value="12.480" /><Stat label="Menunggu review" value="38" /><Stat label="KTA terbit bulan ini" value="412" /><Stat label="Perlu perpanjangan" value="1.206" hint="< 60 hari" /></>) : (<><Stat label="Organisasi terdaftar" value="642" /><Stat label="Verifikasi tertunda" value="17" /><Stat label="Kompetisi aktif" value="23" /><Stat label="Pemain terdaftar" value="48.910" /></>)}
-      </div>
-      <Panel title="Antrian terbaru" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
-        <ul className="divide-y">{list.map((a) => (<li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"><div className="min-w-0"><div className="truncate font-semibold">{a.name}</div><div className="text-xs text-muted-foreground">{a.type} · {a.region} · {a.submitted}</div></div><StatusBadge status={a.status} /></li>))}</ul>
+      <PageHeader title={kind === "apssi" ? "Dasbor APSSI" : "Dasbor PSSI / Asprov"} subtitle="Data mengikuti organisasi yang ditugaskan ke akun aktif." actions={<Link to="/app/review" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Antrian review</Link>} />
+      <div className="grid gap-4 sm:grid-cols-2"><Stat label="Permohonan menunggu" value={isLoading ? "…" : requests.length} /><Stat label="Cakupan" value="Assignment organisasi" /></div>
+      <Panel title="Permohonan organisasi tertaut" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
+        {requests.length ? <ul className="divide-y">{requests.slice(0, 5).map((request) => (<li key={request.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"><div className="min-w-0"><div className="truncate font-semibold">{request.name}</div><div className="text-xs text-muted-foreground">{request.type} · {request.region} · {request.submitted}</div></div><StatusBadge status={request.status} /></li>))}</ul> : <p className="py-3 text-sm text-muted-foreground">{isLoading ? "Memuat permohonan…" : "Belum ada permohonan untuk assignment organisasi akun ini."}</p>}
       </Panel>
     </>
   );
 }
 
 function RefereeHome() {
+  const [appointments, setAppointments] = useState<RefereeAppointmentItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchRefereeAppointmentsData()
+      .then((result) => {
+        if (active) setAppointments(result.appointments);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const nextAppointment = appointments[0];
   return (
     <>
-      <PageHeader title="Dasbor Wasit" subtitle={roles.referee.scope} actions={<Link to="/app/referee" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka lembar pertandingan</Link>} />
-      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Laga hari ini" value="1" hint="Penugasan aktif" /><Stat label="Berita acara terbuka" value="1" hint="Stadion Arcamanik" /><Stat label="Lisensi" value="C1 Nasional" hint="Aktif s.d. Des 2027" /></div>
-      <Panel title="Laga berikutnya" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
-        <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="font-display text-lg font-bold">{refereeMatch.home} vs {refereeMatch.away}</div><div className="mt-1 text-sm text-muted-foreground">{refereeMatch.venue} · Kickoff {refereeMatch.kickoff}</div><div className="mt-1 text-xs text-accent">{refereeMatch.period} · Menit {refereeMatch.minute}&apos;</div></div><Link to="/app/referee" className="rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Kelola DSP</Link></div>
+      <PageHeader title="Dasbor Wasit" subtitle="Penugasan mengikuti akun wasit aktif." actions={<Link to="/app/referee" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka lembar pertandingan</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Penugasan" value={isLoading ? "…" : appointments.length} /><Stat label="Menunggu konfirmasi" value={isLoading ? "…" : appointments.filter((appointment) => appointment.status === "pending").length} /><Stat label="Sudah check-in" value={isLoading ? "…" : appointments.filter((appointment) => appointment.checkedIn).length} /></div>
+      <Panel title="Penugasan terkini" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
+        {nextAppointment ? <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="font-display text-lg font-bold">{nextAppointment.match}</div><div className="mt-1 text-sm text-muted-foreground">{nextAppointment.venue} · {nextAppointment.date} · {nextAppointment.kickoff}</div><div className="mt-1 text-xs text-muted-foreground">{nextAppointment.competition} · {nextAppointment.letterNumber}</div></div><Link to="/app/referee" className="rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Kelola DSP</Link></div> : <p className="py-3 text-sm text-muted-foreground">{isLoading ? "Memuat penugasan…" : "Belum ada penugasan untuk akun ini."}</p>}
       </Panel>
     </>
   );
 }
 
 function CompetitionHome() {
-  const pending = screeningDocs.filter((document) => document.status === "pending" || document.status === "revision").length;
+  const [workspace, setWorkspace] = useState<Awaited<ReturnType<typeof fetchCompetitionWorkspaceData>> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCompetitionWorkspaceData().then((result) => {
+      if (active) setWorkspace(result);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const upcomingMatches = workspace?.matches.filter((match) => match.status !== "completed") ?? [];
   return (
     <>
-      <PageHeader title="Dasbor Penyelenggara" subtitle={roles.competition.scope} actions={<Link to="/app/competition" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pusat turnamen</Link>} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Tim peserta" value="24" /><Stat label="Pemain lolos" value="432" /><Stat label="Laga pekan ini" value="8" /><Stat label="Antrean berkas" value={String(pending)} hint="Butuh keputusan" /></div>
-      <Panel title="Jadwal pekan ini" className="mt-6" action={<Trophy className="h-4 w-4 text-muted-foreground" />}>
-        <ul className="divide-y">{weeklyFixtures.slice(0, 3).map((fixture) => <li key={fixture.match} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-semibold">{fixture.match}</div><div className="text-xs text-muted-foreground">{fixture.kickoff} · {fixture.venue}</div></div><span className="text-xs font-medium text-muted-foreground">{fixture.status}</span></li>)}</ul>
+      <PageHeader title="Dasbor Penyelenggara" subtitle={workspace?.organizationName ?? "Organisasi mengikuti assignment akun aktif."} actions={<Link to="/app/competition" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Pusat turnamen</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Kompetisi organisasi" value={workspace ? workspace.competitions.length : "…"} /><Stat label="Pertandingan terdaftar" value={workspace ? workspace.matches.length : "…"} /><Stat label="Jadwal belum selesai" value={workspace ? upcomingMatches.length : "…"} /></div>
+      <Panel title="Jadwal organisasi" className="mt-6" action={<Trophy className="h-4 w-4 text-muted-foreground" />}>
+        {upcomingMatches.length ? <ul className="divide-y">{upcomingMatches.slice(0, 3).map((match) => <li key={match.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-semibold">{match.homeTeam} vs {match.awayTeam}</div><div className="text-xs text-muted-foreground">{match.competitionName} · {new Date(match.date).toLocaleString("id-ID")} · {match.venue}</div></div><span className="text-xs font-medium text-muted-foreground">{match.status}</span></li>)}</ul> : <p className="py-3 text-sm text-muted-foreground">{workspace ? "Belum ada kompetisi atau pertandingan untuk organisasi ini." : "Memuat jadwal organisasi…"}</p>}
       </Panel>
     </>
   );
 }
 
 function ScoutHome() {
+  const [workspace, setWorkspace] = useState<Awaited<ReturnType<typeof fetchScoutWorkspaceData>> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchScoutWorkspaceData().then((result) => {
+      if (active) setWorkspace(result);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const latestObservation = workspace?.observations[0];
   return (
     <>
-      <PageHeader title="Watchlist Pemandu Bakat" subtitle={roles.scout.scope} actions={<Link to="/app/scout" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka Talent Radar</Link>} />
-      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Pantauan utama" value="2" hint="Prioritas A" /><Stat label="Agenda pekan ini" value="3" hint="Festival dan laga" /><Stat label="Prospek tersimpan" value={String(scoutProfiles.length)} /></div>
-      <Panel title="Prioritas pantauan" className="mt-6" action={<Users className="h-4 w-4 text-muted-foreground" />}>
-        <ul className="divide-y">{scoutProfiles.slice(0, 3).map((profile) => <li key={profile.name} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><div className="font-semibold">{profile.name}</div><div className="text-xs text-muted-foreground">{profile.club} · {profile.position} · {profile.goals} gol / {profile.assists} assist</div></div><span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">Potensi {profile.potential}</span></li>)}</ul>
+      <PageHeader title="Workspace Pemandu Bakat" subtitle="Observasi mengikuti akun scout aktif." actions={<Link to="/app/scout" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka Talent Radar</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Observasi tersimpan" value={workspace ? workspace.observations.length : "…"} /><Stat label="Jadwal pertandingan publik" value={workspace ? workspace.agenda.length : "…"} /><Stat label="Observasi final" value={workspace ? workspace.observations.filter((item) => item.status === "Finalized").length : "…"} /></div>
+      <Panel title="Observasi terbaru" className="mt-6" action={<Users className="h-4 w-4 text-muted-foreground" />}>
+        {latestObservation ? <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="font-semibold">{latestObservation.playerName}</div><div className="text-xs text-muted-foreground">{latestObservation.matchEvent} · {latestObservation.date} · {latestObservation.minutesObserved} menit</div></div><span className="text-sm font-medium">{latestObservation.recommendation}</span></div> : <p className="py-3 text-sm text-muted-foreground">{workspace ? "Belum ada observasi pada akun ini." : "Memuat observasi…"}</p>}
       </Panel>
     </>
   );
 }
 
 function ClubHome() {
+  const [workspace, setWorkspace] = useState<Awaited<ReturnType<typeof fetchClubWorkspaceData>> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchClubWorkspaceData().then((result) => {
+      if (active) setWorkspace(result);
+    });
+    return () => { active = false; };
+  }, []);
+
   return (
     <>
-      <PageHeader title="Akademi Elit Pro U-16" subtitle={roles.club.scope} actions={<Link to="/app/team" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Kelola skuad</Link>} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Pemain terdaftar" value="32" hint="U-16 Elite" /><Stat label="Pemain terverifikasi" value="29" /><Stat label="Pelatih berlisensi" value="4" /><Stat label="Kompetisi aktif" value="2" /></div>
+      <PageHeader title={workspace?.profile?.name ?? "Beranda Klub"} subtitle={workspace?.profile?.city || "Organisasi mengikuti assignment akun aktif."} actions={<Link to="/app/club" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Kelola skuad</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Pemain roster" value={workspace ? workspace.squad.length : "…"} /><Stat label="Pemain aktif" value={workspace ? workspace.squad.filter((player) => player.status === "active").length : "…"} /><Stat label="Organisasi" value={workspace?.profile?.isVerified ? "Terverifikasi" : workspace ? "Menunggu" : "…"} /></div>
       <Panel title="Kesiapan administrasi skuad" className="mt-6" action={<Building2 className="h-4 w-4 text-muted-foreground" />}>
-        <p className="text-sm text-muted-foreground">29 dari 32 pemain memiliki Football ID aktif. Tiga berkas masih memerlukan verifikasi sebelum pendaftaran kompetisi.</p>
-        <Link to="/app/football-id" className="mt-4 inline-flex rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Tinjau registrasi pemain</Link>
+        <p className="text-sm text-muted-foreground">{workspace?.squad.length ? `${workspace.squad.filter((player) => player.footballId.startsWith("BID-")).length} Football ID tercatat pada ${workspace.squad.length} roster.` : workspace ? "Belum ada roster pada organisasi ini." : "Memuat roster…"}</p>
+        {workspace?.squad.length ? <Link to="/app/club" className="mt-4 inline-flex rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Tinjau skuad klub</Link> : null}
       </Panel>
     </>
   );
 }
 
 function AdminHome() {
+  const [membershipData, setMembershipData] = useState<Awaited<ReturnType<typeof fetchAdminOrganizationMemberships>> | null>(null);
+  const [auditCount, setAuditCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchAdminOrganizationMemberships().then((result) => {
+      if (active) setMembershipData(result);
+    });
+    void fetchAdminAuditLogs().then((logs) => {
+      if (active) setAuditCount(logs.length);
+    });
+    return () => { active = false; };
+  }, []);
+
   return (
     <>
-      <PageHeader title="Sistem Metrik Platform" subtitle={roles.admin.scope} actions={<Link to="/app/admin" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka Konsol Admin</Link>} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Pengguna" value="48.910" hint="Seluruh Indonesia" /><Stat label="Integrasi tersinkron" value="2 / 3" /><Stat label="Audit hari ini" value="1.284" /><Stat label="Ketersediaan" value="99,96%" hint="30 hari terakhir" /></div>
-      <Panel title="Kesehatan layanan" className="mt-6" action={<Activity className="h-4 w-4 text-muted-foreground" />}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-success" /> NIK Dukcapil dan KTA APSSI tersinkron</div><Link to="/app/admin" className="text-sm font-semibold text-accent">Tinjau integritas data</Link></div>
+      <PageHeader title="Administrasi Platform" subtitle="Assignment organisasi dan jejak audit." actions={<Link to="/app/admin" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Buka Konsol Admin</Link>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Pengguna terdaftar" value={membershipData ? membershipData.users.length : "…"} /><Stat label="Assignment organisasi" value={membershipData ? membershipData.memberships.length : "…"} /><Stat label="Catatan audit dimuat" value={auditCount === null ? "…" : auditCount} /></div>
+      <Panel title="Operasi administrasi" className="mt-6" action={<Activity className="h-4 w-4 text-muted-foreground" />}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4 text-primary" /> Kelola assignment role ke organisasi</div><Link to="/app/admin" className="text-sm font-semibold text-accent">Buka panel RBAC</Link></div>
       </Panel>
     </>
   );

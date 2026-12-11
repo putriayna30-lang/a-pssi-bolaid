@@ -41,7 +41,7 @@ interface MatchObservationRecord {
   pillars: { teknik: number; taktik: number; fisik: number; kecepatan: number; mental: number };
   strengths: string;
   weaknesses: string;
-  recommendation: "Trial EPA Segera" | "Pantau Berkala" | "Belum Memenuhi";
+  recommendation: "Trial EPA Segera" | "Pantau Berkala" | "Belum Memenuhi" | "Belum direkomendasikan";
   status: "Draft" | "Finalized";
 }
 

@@ -550,16 +550,16 @@ export interface ClubPlayer {
   id: string;
   footballId: string;
   name: string;
-  age: number;
+  age: number | null;
   category: EPACategory;
-  position: "GK" | "DF" | "MF" | "FW";
-  number: number;
+  position: string;
+  number: number | null;
   originSsb: string;
-  contractType: "Beasiswa Penuh" | "Kontrak Semi-Pro" | "Magang EPA";
-  minutesPlayed: number;
-  matchesPlayed: number;
-  isHomegrown: boolean;
-  status: "active" | "injured" | "called_national_team";
+  contractType: "Beasiswa Penuh" | "Kontrak Semi-Pro" | "Magang EPA" | "Belum tercatat";
+  minutesPlayed: number | null;
+  matchesPlayed: number | null;
+  isHomegrown: boolean | null;
+  status: "active" | "injured" | "called_national_team" | "inactive";
 }
 
 export interface ClubTransferRecord {
@@ -708,28 +708,28 @@ export interface SSBLegalProfile {
   name: string;
   legalName?: string;
   affiliationNumber?: string;
-  accreditationLevel?: "Bintang 1" | "Bintang 2" | "Bintang 3";
-  accreditationScore?: number;
+  accreditationLevel?: "Bintang 1" | "Bintang 2" | "Bintang 3" | "Belum tercatat";
+  accreditationScore?: number | null;
   address?: string;
   status?: "verified" | "pending";
-  badgeLevel: "Bintang 1" | "Bintang 2" | "Bintang 3";
-  score: number;
+  badgeLevel: "Bintang 1" | "Bintang 2" | "Bintang 3" | "Belum tercatat";
+  score: number | null;
   skKemenkumham: string;
   npwp: string;
   asprovRec: string;
-  safeguardingPact: boolean;
+  safeguardingPact: boolean | null;
   documents: Array<{ name: string; number: string; status: "verified" | "pending" | "revision"; validUntil: string }>;
 }
 
 export interface SSBAgeGroup {
   id: string;
-  ku: "KU-10" | "KU-12" | "KU-14" | "KU-16";
+  ku: string;
   name: string;
   headCoach: string;
   coachLicense: string;
   coachKta: string;
   enrolled: number;
-  capacity: number;
+  capacity: number | null;
   coachRatio: string;
   homeGround: string;
   schedule: string;
@@ -1070,8 +1070,8 @@ export interface SSBCurriculumItem {
   ageCategory: string;
   focus: string;
   durationWeeks: number;
-  accreditationLevel: "Bintang 1" | "Bintang 2" | "Bintang 3";
-  sessionsCount: number;
+  accreditationLevel: "Bintang 1" | "Bintang 2" | "Bintang 3" | "Belum tercatat";
+  sessionsCount: number | null;
   approvedByAsprov: boolean;
   documentSummary: string;
   phases: Array<{ name: string; minutes: number; objective: string }>;
@@ -1169,8 +1169,8 @@ export interface RefereeAppointmentItem {
   date: string;
   matchFee: string;
   status: "pending" | "accepted" | "declined";
-  venueLatitude: number;
-  venueLongitude: number;
+  venueLatitude?: number;
+  venueLongitude?: number;
   checkedIn: boolean;
   checkedInAt?: string;
   declineReason?: string;

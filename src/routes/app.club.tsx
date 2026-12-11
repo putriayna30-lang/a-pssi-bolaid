@@ -37,14 +37,11 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  clubProfile,
-  epaSquad,
-  initialClubTransfers,
   type ClubTransferRecord,
   type ClubPlayer,
   type EPACategory,
 } from "@/lib/boladid-data";
-import { fetchClubWorkspaceData, submitClubTransfer } from "@/lib/data-adapter";
+import { fetchClubWorkspaceData, submitClubTransfer, type ClubWorkspaceProfile } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta = "Manajemen skuad Elite Pro Academy, kepatuhan homegrown, dan mutasi pemain dari SSB.";
@@ -82,12 +79,13 @@ function formatIDR(value: number) {
 }
 
 function ClubWorkspacePage() {
-  const [profile, setProfile] = useState(clubProfile);
-  const [squad, setSquad] = useState<ClubPlayer[]>(epaSquad);
+  const [profile, setProfile] = useState<ClubWorkspaceProfile | null>(null);
+  const [squad, setSquad] = useState<ClubPlayer[]>([]);
   const [hasCloudData, setHasCloudData] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | EPACategory>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [transfers, setTransfers] = useState<ClubTransferRecord[]>(initialClubTransfers);
+  const [transfers, setTransfers] = useState<ClubTransferRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isTransferDialogOpen, setIsTransferDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
     footballId: "",
@@ -99,11 +97,18 @@ function ClubWorkspacePage() {
   });
 
   useEffect(() => {
-    void fetchClubWorkspaceData().then((res) => {
-      setProfile(res.profile);
-      setSquad(res.squad);
-      setHasCloudData(res.hasCloudData);
-    });
+    let active = true;
+    void fetchClubWorkspaceData()
+      .then((res) => {
+        if (!active) return;
+        setProfile(res.profile);
+        setSquad(res.squad);
+        setHasCloudData(res.hasCloudData);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const filteredSquad = squad.filter((player) => {
@@ -130,6 +135,10 @@ function ClubWorkspacePage() {
 
   const handleCreateTransfer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!profile) {
+      toast.error("Organisasi klub belum ditautkan ke akun ini.");
+      return;
+    }
     const compensation = Number(formData.compensation);
     if (
       !formData.footballId.trim() ||
@@ -182,17 +191,21 @@ function ClubWorkspacePage() {
   const activeTransfers = transfers.filter(
     (transfer) => transfer.status === "pending_apssi",
   ).length;
-  const homegrownCount = squad.filter((player) => player.isHomegrown).length;
+  const homegrownCount = squad.filter((player) => player.isHomegrown === true).length;
+  const hasHomegrownData = squad.some((player) => player.isHomegrown !== null);
+
+  if (isLoading) return <PageHeader title="Memuat ruang kerja klub…" />;
+  if (!profile) return <><PageHeader title="Organisasi klub belum ditautkan" subtitle="Workspace ini hanya menampilkan data organisasi yang ditugaskan ke akun aktif." /><Panel><p className="text-sm text-muted-foreground">Minta admin platform menetapkan organisasi untuk role Klub Anda.</p></Panel></>;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={profile.name}
-        subtitle={`${profile.nickname} · ${profile.asprov} · ${profile.licenseGrade} · ${profile.homeGround}`}
+        subtitle={`${profile.city || "Lokasi belum tercatat"} · ${profile.isVerified ? "Organisasi terverifikasi" : "Menunggu verifikasi"}`}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
           <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
-            {hasCloudData ? "Cloud EPA Aktif" : "Mode Mock Lokal"}
+            {hasCloudData ? "Organisasi tertaut" : "Data cloud belum tersedia"}
           </Badge>
           <Button
             onClick={() => setIsTransferDialogOpen(true)}
@@ -330,21 +343,21 @@ function ClubWorkspacePage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Total Atlet EPA"
-          value={String(profile.totalPlayers)}
-          hint="Kelompok U-16, U-18, dan U-20"
+          label="Pemain roster"
+          value={String(squad.length)}
+          hint="Dari tim organisasi tertaut"
         />
         <Stat
           label="Rasio Homegrown"
-          value={profile.homegrownRatio}
-          hint="Pemain binaan klub dan mitra SSB"
+          value={hasHomegrownData ? `${homegrownCount}/${squad.length}` : "—"}
+          hint={hasHomegrownData ? "Berdasarkan status roster" : "Belum tercatat"}
         />
         <Stat
           label="Mutasi Aktif"
           value={String(activeTransfers)}
-          hint="Menunggu verifikasi APSSI/PSSI"
+          hint="Permohonan pada sesi ini"
         />
-        <Stat label="Lisensi Klub" value="Grade A" hint="PSSI Pro Club Licensing 2026" />
+        <Stat label="Status organisasi" value={profile.isVerified ? "Terverifikasi" : "Menunggu"} hint="Dari data organisasi" />
       </div>
 
       <Panel className="border-primary/20 bg-primary/5">
@@ -352,15 +365,15 @@ function ClubWorkspacePage() {
           <div className="flex items-start gap-3">
             <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div>
-              <div className="text-xs font-medium text-muted-foreground">Kepala Akademi</div>
-              <div className="font-semibold">{profile.headOfAcademy}</div>
+              <div className="text-xs font-medium text-muted-foreground">Organisasi</div>
+              <div className="font-semibold">{profile.name}</div>
             </div>
           </div>
           <div className="flex items-start gap-3">
             <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <div>
-              <div className="text-xs font-medium text-muted-foreground">Markas Latihan</div>
-              <div className="font-semibold">{profile.homeGround}</div>
+              <div className="text-xs font-medium text-muted-foreground">Lokasi</div>
+              <div className="font-semibold">{profile.city || "Belum tercatat"}</div>
             </div>
           </div>
         </div>
@@ -457,9 +470,9 @@ function ClubWorkspacePage() {
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        <span className="font-mono font-bold">#{player.number}</span>
+                        <span className="font-mono font-bold">{player.number === null ? "—" : `#${player.number}`}</span>
                         <span className="ml-2 text-muted-foreground">
-                          {positionLabels[player.position]}
+                          {positionLabels[player.position as keyof typeof positionLabels] ?? player.position}
                         </span>
                       </td>
                       <td className="px-3 py-3">
@@ -468,21 +481,21 @@ function ClubWorkspacePage() {
                       <td className="px-3 py-3 text-muted-foreground">{player.originSsb}</td>
                       <td className="px-3 py-3">{player.contractType}</td>
                       <td className="px-3 py-3 font-mono">
-                        {player.minutesPlayed}&apos;{" "}
+                        {player.minutesPlayed === null ? "Belum tercatat" : `${player.minutesPlayed}'`}{" "}
                         <span className="text-[10px] text-muted-foreground">
-                          ({player.matchesPlayed} laga)
+                          ({player.matchesPlayed === null ? "laga belum tercatat" : `${player.matchesPlayed} laga`})
                         </span>
                       </td>
                       <td className="px-3 py-3">
                         <Badge
-                          variant={player.isHomegrown ? "secondary" : "outline"}
+                          variant={player.isHomegrown === true ? "secondary" : "outline"}
                           className={
-                            player.isHomegrown
+                            player.isHomegrown === true
                               ? "border-success/20 bg-success/10 text-success"
                               : "text-muted-foreground"
                           }
                         >
-                          {player.isHomegrown ? "Homegrown" : "Rekrutan"}
+                          {player.isHomegrown === null ? "Belum tercatat" : player.isHomegrown ? "Homegrown" : "Non-homegrown"}
                         </Badge>
                       </td>
                       <td className="px-3 py-3">
@@ -511,6 +524,7 @@ function ClubWorkspacePage() {
                             Dipanggil Timnas
                           </Badge>
                         )}
+                        {player.status === "inactive" && <Badge variant="outline">Roster nonaktif</Badge>}
                       </td>
                     </tr>
                   ))}
@@ -615,110 +629,11 @@ function ClubWorkspacePage() {
         </TabsContent>
 
         <TabsContent value="regulations">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Kepatuhan Kuota Pemain Homegrown">
-              <div className="space-y-5">
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-                    <span>Rasio pemain binaan lokal EPA</span>
-                    <span className="font-mono text-success">
-                      {profile.homegrownRatio} · Target 60%
-                    </span>
-                  </div>
-                  <Progress value={74} className="mt-2 h-2" />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Pemain homegrown memenuhi rasio minimum berdasarkan pemantauan lisensi klub
-                    musim berjalan.
-                  </p>
-                </div>
-                <div className="rounded-lg border bg-secondary/30 p-3">
-                  <div className="flex items-start gap-2">
-                    <Users className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <div>
-                      <div className="text-sm font-semibold">
-                        Minimal lima pemain binaan lokal di skuad utama
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Daftar contoh saat ini menunjukkan {homegrownCount} pemain homegrown;
-                        pemenuhan akhir diverifikasi dari skuad utama terdaftar.
-                      </p>
-                    </div>
-                  </div>
-                  <Progress
-                    value={Math.min((homegrownCount / 5) * 100, 100)}
-                    className="mt-3 h-2"
-                  />
-                  <div className="mt-1 text-right text-xs font-semibold text-muted-foreground">
-                    {homegrownCount} / 5 pemain contoh
-                  </div>
-                </div>
-              </div>
-            </Panel>
-            <Panel title="Menit Bermain Pemain U-20 di Tim Senior">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-2xl font-bold text-primary">
-                    540{" "}
-                    <span className="text-sm font-medium text-muted-foreground">/ 450 menit</span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Target monitoring pemain muda U-20 pada kompetisi senior.
-                  </p>
-                </div>
-                <Badge variant="secondary" className="border-success/20 bg-success/10 text-success">
-                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                  Target tercapai
-                </Badge>
-              </div>
-              <Progress value={100} className="mt-4 h-2" />
-              <div className="mt-4 rounded-lg border bg-secondary/30 p-3 text-xs text-muted-foreground">
-                <div className="flex items-start gap-2">
-                  <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  <p>
-                    Rekap menit bermain adalah simulasi monitoring regulasi. Verifikasi akhir
-                    mengacu pada laporan pertandingan resmi.
-                  </p>
-                </div>
-              </div>
-            </Panel>
-            <Panel title="Lisensi Pelatih Akademi" className="lg:col-span-2">
-              <div className="grid gap-3 md:grid-cols-3">
-                {[
-                  {
-                    role: "Direktur Akademi",
-                    standard: "Minimal Lisensi A AFC",
-                    license: "A AFC · Valid",
-                  },
-                  {
-                    role: "Pelatih EPA U-18 & U-20",
-                    standard: "Minimal Lisensi B AFC",
-                    license: "B AFC · Valid",
-                  },
-                  {
-                    role: "Pelatih EPA U-16",
-                    standard: "Lisensi C AFC/PSSI",
-                    license: "C AFC · Valid",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.role}
-                    className="flex items-center justify-between gap-3 rounded-lg border p-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold">{item.role}</div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">{item.standard}</div>
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className="shrink-0 border-success/20 bg-success/10 text-success"
-                    >
-                      {item.license}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </Panel>
-          </div>
+          <Panel title="Data kepatuhan klub">
+            <p className="text-sm text-muted-foreground">
+              Rasio homegrown, menit bermain senior, dan lisensi staf belum tersedia pada sumber data organisasi.
+            </p>
+          </Panel>
         </TabsContent>
       </Tabs>
     </div>

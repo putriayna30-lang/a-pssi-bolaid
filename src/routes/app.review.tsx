@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
-import { applications, orgQueue, type Application, type Status } from "@/lib/boladid-data";
+import type { Application, RoleKey, Status } from "@/lib/boladid-data";
 import { fetchPendingAuditReviewRequests, submitReviewDecision } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
@@ -14,34 +14,44 @@ export const Route = createFileRoute("/app/review")({
 
 function Page() {
   const { role } = useRole();
-  const source = role === "apssi" ? applications : orgQueue;
-  const [items, setItems] = useState<Array<Application & { isAuditRequest?: boolean }>>(source);
-  const [selId, setSelId] = useState(source[0]?.id ?? "");
+  const [items, setItems] = useState<Array<Application & { isAuditRequest?: boolean; organizationId?: string }>>([]);
+  const [selId, setSelId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const reviewerRole: Extract<RoleKey, "apssi" | "pssi"> | null = role === "apssi" || role === "pssi" ? role : null;
   const sel = items.find((i) => i.id === selId);
 
   useEffect(() => {
-    if (role === "apssi") return;
+    if (!reviewerRole) {
+      setItems([]);
+      setIsLoading(false);
+      return;
+    }
     let active = true;
-    void fetchPendingAuditReviewRequests().then((requests) => {
-      if (!active || requests.length === 0) return;
-      setItems((current) => {
-        const requestIds = new Set(requests.map((request) => request.id));
-        return [...requests, ...current.filter((item) => !requestIds.has(item.id))];
+    setIsLoading(true);
+    void fetchPendingAuditReviewRequests(reviewerRole)
+      .then((requests) => {
+        if (!active) return;
+        setItems(requests);
+        setSelId(requests[0]?.id ?? "");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
       });
-    });
     return () => { active = false; };
-  }, [role]);
+  }, [reviewerRole]);
 
   const decide = async (status: Status, msg: string) => {
-    if (!sel || (status !== "verified" && status !== "revision" && status !== "rejected")) return;
+    if (!sel || !reviewerRole || !sel.organizationId || (status !== "verified" && status !== "revision" && status !== "rejected")) return;
     setIsSubmitting(true);
     try {
       const result = await submitReviewDecision({
         applicationId: sel.id,
-        applicantType: sel.isAuditRequest || role !== "apssi" ? "organization" : "coach",
+        organizationId: sel.organizationId,
+        reviewerRole,
+        applicantType: "organization",
         decision: status,
-        updateOrganization: !sel.isAuditRequest,
+        updateOrganization: false,
       });
       setItems((current) => current.map((item) => (item.id === sel.id ? { ...item, status } : item)));
       if (result.auditLogged) {
@@ -50,9 +60,8 @@ function Page() {
         toast.warning(msg, { description: "Status tersimpan, tetapi audit_logs gagal ditulis." });
       }
     } catch (error) {
-      setItems((current) => current.map((item) => (item.id === sel.id ? { ...item, status } : item)));
-      toast.error("Keputusan disimpan lokal", {
-        description: error instanceof Error ? error.message : "Database tidak tersedia; perubahan hanya berlaku di tampilan ini.",
+      toast.error("Keputusan belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
       });
     } finally {
       setIsSubmitting(false);
@@ -60,10 +69,10 @@ function Page() {
   };
   return (
     <>
-      <PageHeader title={role === "apssi" ? "Review Keanggotaan Pelatih" : "Verifikasi Organisasi & Kompetisi"} subtitle="Setiap keputusan tercatat dan dapat diaudit." />
+      <PageHeader title={role === "apssi" ? "Review Permohonan Organisasi" : "Verifikasi Organisasi & Kompetisi"} subtitle="Daftar mengikuti organisasi yang ditugaskan ke akun ini." />
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Panel>
-          <ul className="divide-y">
+          {isLoading ? <p className="py-4 text-sm text-muted-foreground">Memuat permohonan…</p> : items.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Belum ada permohonan untuk organisasi tertaut.</p> : <ul className="divide-y">
             {items.map((a) => (
               <li key={a.id}>
                 <button onClick={() => setSelId(a.id)} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-3 text-left", a.id === selId && "bg-secondary")}>
@@ -72,7 +81,7 @@ function Page() {
                 </button>
               </li>
             ))}
-          </ul>
+          </ul>}
         </Panel>
         {sel && (
           <Panel title="Detail permohonan">

@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { fetchAdminAuditLogs } from "@/lib/data-adapter";
+import { fetchAdminAuditLogs, fetchAdminOrganizationMemberships, saveAdminOrganizationMembership, deleteAdminOrganizationMembership, type AdminOrganizationMembershipData } from "@/lib/data-adapter";
 
 const meta = "Pengawasan tata usaha admin, jejak audit kriptografis lintas organisasi, dan manajemen hak akses granular A-PSSI BoladID.";
 
@@ -30,27 +30,112 @@ export const Route = createFileRoute("/app/admin")({
   component: AdminPage,
 });
 
+type OrganizationMembershipRole = AdminOrganizationMembershipData["memberships"][number]["role"];
+
+function OrganizationMembershipPanel({ onBack }: { onBack: () => void }) {
+  const [data, setData] = useState<AdminOrganizationMembershipData | null>(null);
+  const [userId, setUserId] = useState("");
+  const [role, setRole] = useState<OrganizationMembershipRole>("academy");
+  const [organizationId, setOrganizationId] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const load = async () => {
+    setIsLoading(true);
+    const result = await fetchAdminOrganizationMemberships();
+    setData(result);
+    setUserId((current) => current || result.users.find((user) => user.roles.length)?.id || "");
+    setOrganizationId((current) => current || result.organizations[0]?.id || "");
+    setIsLoading(false);
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const eligibleUsers = data?.users.filter((user) => user.roles.includes(role)) ?? [];
+
+  const assign = async () => {
+    if (!userId || !organizationId || !eligibleUsers.some((user) => user.id === userId)) {
+      toast.error("Pilih pengguna dengan role aktif dan organisasi.");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await saveAdminOrganizationMembership({ userId, organizationId, role });
+      toast.success("Assignment organisasi tersimpan.");
+      await load();
+    } catch (error) {
+      toast.error("Assignment belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const remove = async (membership: AdminOrganizationMembershipData["memberships"][number]) => {
+    try {
+      await deleteAdminOrganizationMembership({ userId: membership.userId, role: membership.role });
+      toast.success("Assignment organisasi dihapus.");
+      await load();
+    } catch (error) {
+      toast.error("Assignment belum dihapus", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    }
+  };
+
+  const userNames = new Map((data?.users ?? []).map((user) => [user.id, `${user.name}${user.email ? ` · ${user.email}` : ""}`]));
+  const organizationNames = new Map((data?.organizations ?? []).map((organization) => [organization.id, organization.name]));
+
+  return (
+    <>
+      <PageHeader title="Assignment Organisasi" subtitle="Tetapkan satu organisasi untuk setiap role aktif pengguna." actions={<Button variant="outline" onClick={onBack}>Kembali ke audit</Button>} />
+      <Panel title="Penugasan baru atau penggantian">
+        {isLoading ? <p className="text-sm text-muted-foreground">Memuat pengguna, role, dan organisasi…</p> : <div className="grid gap-3 md:grid-cols-[1.4fr_0.8fr_1.4fr_auto] md:items-end">
+          <label className="grid gap-1.5 text-xs font-medium">Pengguna dengan role aktif
+            <Select value={userId} onValueChange={setUserId}>
+              <SelectTrigger><SelectValue placeholder="Pilih pengguna" /></SelectTrigger>
+              <SelectContent>{eligibleUsers.map((user) => <SelectItem key={user.id} value={user.id}>{userNames.get(user.id)}</SelectItem>)}</SelectContent>
+            </Select>
+          </label>
+          <label className="grid gap-1.5 text-xs font-medium">Role
+            <Select value={role} onValueChange={(value) => {
+              const nextRole = value as OrganizationMembershipRole;
+              setRole(nextRole);
+              const firstUser = data?.users.find((user) => user.roles.includes(nextRole));
+              setUserId(firstUser?.id ?? "");
+            }}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="academy">Akademi / SSB</SelectItem><SelectItem value="club">Klub</SelectItem><SelectItem value="competition">Penyelenggara kompetisi</SelectItem><SelectItem value="apssi">APSSI</SelectItem><SelectItem value="pssi">PSSI / Asprov</SelectItem></SelectContent>
+            </Select>
+          </label>
+          <label className="grid gap-1.5 text-xs font-medium">Organisasi
+            <Select value={organizationId} onValueChange={setOrganizationId}>
+              <SelectTrigger><SelectValue placeholder="Pilih organisasi" /></SelectTrigger>
+              <SelectContent>{(data?.organizations ?? []).map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name} · {organization.type}</SelectItem>)}</SelectContent>
+            </Select>
+          </label>
+          <Button disabled={isSaving || isLoading || !eligibleUsers.length || !data?.organizations.length} onClick={() => void assign()}>{isSaving ? "Menyimpan…" : "Tetapkan"}</Button>
+        </div>}
+      </Panel>
+      <Panel title={`Assignment aktif (${data?.memberships.length ?? 0})`} className="mt-5">
+        {isLoading ? <p className="text-sm text-muted-foreground">Memuat assignment…</p> : data?.memberships.length ? <div className="divide-y">{data.memberships.map((membership) => <div key={`${membership.userId}-${membership.role}`} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><div className="truncate text-sm font-semibold">{userNames.get(membership.userId) ?? "Pengguna tidak ditemukan"}</div><div className="text-xs text-muted-foreground">{membership.role} · {organizationNames.get(membership.organizationId) ?? membership.organizationId}</div></div><Button size="sm" variant="outline" onClick={() => void remove(membership)}>Hapus assignment</Button></div>)}</div> : <p className="text-sm text-muted-foreground">Belum ada assignment organisasi.</p>}
+      </Panel>
+    </>
+  );
+}
+
 interface AuditLogEvent {
   id: string;
   timestamp: string;
-  category: "dukcapil" | "transfer" | "kta" | "komdis" | "security";
-  severity: "info" | "warning" | "critical";
+  category: string;
+  severity: "info" | "warning" | "critical" | "unknown";
   actor: { name: string; role: string; organization: string; ipAddress: string };
   action: string;
-  target: { id: string; name: string; entityType: "Pemain" | "Pelatih" | "SSB" | "Klub" | "Admin" };
+  target: { id: string; name: string; entityType: string };
   previousState?: string;
   newState?: string;
   hash: string;
-  status: "verified" | "flagged" | "reverted";
+  status: "recorded" | "flagged" | "reverted";
 }
 
-const initialAuditLogs: AuditLogEvent[] = [
-  { id: "LOG-2026-1210-0901", timestamp: "10 Des 2026 · 10:42:15 WIB", category: "dukcapil", severity: "info", actor: { name: "Gateway API Dukcapil", role: "Sistem Terotentikasi", organization: "Ditjen Dukcapil Kemendagri", ipAddress: "103.28.12.89" }, action: "Sinkronisasi & Rekonsiliasi NIK", target: { id: "BID-3273-0815-2011", name: "Rizky Ramadhan (KU-15)", entityType: "Pemain" }, previousState: "Status NIK: Belum Terpadu · Nama: Rizki Ramadhan", newState: "Status NIK: Valid 100% · Nama: Rizky Ramadhan · Tgl Lahir: 15/08/2011", hash: "a4f89d31c890e4fbc8712e09da4188b0932f1a66", status: "verified" },
-  { id: "LOG-2026-1210-0840", timestamp: "10 Des 2026 · 09:55:02 WIB", category: "transfer", severity: "warning", actor: { name: "Drs. Hendra Gunawan", role: "Sekretaris Umum", organization: "Asprov PSSI Jawa Barat", ipAddress: "180.252.64.12" }, action: "Pengesahan Mutasi Pemain Antar-SSB", target: { id: "TRF-2026-JBR-049", name: "Bintang Pratama (SSB Saswco → Persib Pro)", entityType: "Pemain" }, previousState: "Status: Menunggu Rekomendasi Asprov · Hak Latih: Rp 0", newState: "Status: Sah & Terdaftar · Hak Latih Terhitung: Rp 7.500.000 (Pasal 14 RSTP)", hash: "c983ef112ba990145efc11a0942851cb76b88490", status: "verified" },
-  { id: "LOG-2026-1210-0720", timestamp: "10 Des 2026 · 08:30:19 WIB", category: "kta", severity: "info", actor: { name: "Sekretariat DPD APSSI", role: "Admin Registrasi", organization: "APSSI Pusat", ipAddress: "103.11.204.55" }, action: "Penerbitan KTA Pelatih Nasional", target: { id: "KTA-APSSI-32-004812", name: "Dimas Saputra, S.Pd (Lisensi B AFC)", entityType: "Pelatih" }, previousState: "Status: Berkas Diajukan · Jam CPD: 25/25 Jam", newState: "Status: KTA Aktif · Berlaku s.d. 31 Des 2028 · Akreditasi Filanesia Valid", hash: "f81c900eefb123908acbe8991a030438cfeb2910", status: "verified" },
-  { id: "LOG-2026-1209-1740", timestamp: "09 Des 2026 · 17:40:50 WIB", category: "komdis", severity: "critical", actor: { name: "Komite Disiplin PSSI", role: "Panitera Sidang", organization: "Komdis PSSI Pusat", ipAddress: "114.124.81.9" }, action: "Pemberlakuan Sanksi Larangan Bertanding (SK Komdis)", target: { id: "BID-3578-0112-2009", name: "Ahmad Zaki Fauzan (Akademi Waskita)", entityType: "Pemain" }, previousState: "Status Disiplin: Bersih", newState: "Status Disiplin: Sanksi 3 Laga & Denda Rp 2.500.000 (SK No. 044/KD-PSSI/XII/2026)", hash: "3b290dfc98031254e019baf41019eaec884b6702", status: "verified" },
-  { id: "LOG-2026-1209-1415", timestamp: "09 Des 2026 · 14:15:33 WIB", category: "security", severity: "critical", actor: { name: "Ir. Bambang Pamungkas", role: "Superadmin Pusat", organization: "PSSI IT & Security Infrastructure", ipAddress: "36.88.190.201" }, action: "Pemberlakuan Break-Glass Emergency Access", target: { id: "SRV-DB-PRIMARY", name: "Kluster Database Utama (Perbaikan Deadlock)", entityType: "Admin" }, previousState: "Akses Superadmin: Normal Dual-Approval Enforced", newState: "Akses Darurat Aktif · Sesi: 60 Menit · Disetujui 2 Otoritas", hash: "77aa892010bfacde0914892c90821034ab18ef99", status: "verified" },
-];
+const initialAuditLogs: AuditLogEvent[] = [];
 
 interface StaffPermission {
   id: string;
@@ -66,12 +151,28 @@ interface StaffPermission {
   status: "Aktif" | "Ditangguhkan";
 }
 
-const initialStaffList: StaffPermission[] = [
-  { id: "STF-001", name: "Nadia Salsabila, S.Kom", email: "nadia.s@pssi.org", scope: "Pusat", roleTitle: "Lead Administrator Pusat", verifyDukcapil: true, approveTransfer: true, sanctionComp: true, breakGlassEligible: true, mfaEnforced: true, status: "Aktif" },
-  { id: "STF-002", name: "Drs. Hendra Gunawan", email: "hendra.g@asprovjabar.org", scope: "Asprov Jabar", roleTitle: "Sekretaris Umum Asprov", verifyDukcapil: true, approveTransfer: true, sanctionComp: false, breakGlassEligible: false, mfaEnforced: true, status: "Aktif" },
-  { id: "STF-003", name: "Fajar Wicaksono, S.Pd", email: "fajar.w@askab-bdg.org", scope: "Askab Bandung", roleTitle: "Petugas Registrasi Grassroots", verifyDukcapil: true, approveTransfer: false, sanctionComp: false, breakGlassEligible: false, mfaEnforced: true, status: "Aktif" },
-  { id: "STF-004", name: "R. Firmansyah, S.H.", email: "firmansyah.law@pssi.org", scope: "Pusat", roleTitle: "Panitera Komisi Disiplin", verifyDukcapil: false, approveTransfer: false, sanctionComp: true, breakGlassEligible: false, mfaEnforced: true, status: "Aktif" },
-];
+const initialStaffList: StaffPermission[] = [];
+
+function AdminAuditWorkspace({ logs, onManageMembership }: { logs: AuditLogEvent[]; onManageMembership: () => void }) {
+  const [query, setQuery] = useState("");
+  const visibleLogs = logs.filter((log) => !query || [log.id, log.category, log.action, log.actor.name, log.target.name].some((value) => value.toLowerCase().includes(query.toLowerCase())));
+  const hashedLogs = logs.filter((log) => Boolean(log.hash)).length;
+
+  return (
+    <>
+      <PageHeader title="Audit Platform" subtitle="Catatan yang dimuat dari audit_logs. Hash tersimpan tidak berarti sudah diverifikasi." actions={<Button variant="outline" onClick={onManageMembership}>Assignment organisasi</Button>} />
+      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Catatan dimuat" value={logs.length} hint="20 baris terbaru" /><Stat label="Hash tersedia" value={hashedLogs} hint="Verifikasi hash belum tersedia" /><Stat label="Domain tercatat" value={new Set(logs.map((log) => log.category)).size} hint="Dari data yang dimuat" /></div>
+      <Panel title="Catatan audit" className="mt-5">
+        <Input aria-label="Cari catatan audit" placeholder="Cari domain, aktor, aksi, atau ID" value={query} onChange={(event) => setQuery(event.target.value)} className="mb-3 max-w-md" />
+        {visibleLogs.length ? <div className="divide-y">{visibleLogs.map((log) => <article key={log.id} className="grid gap-2 py-3 text-sm sm:grid-cols-[150px_minmax(0,1fr)_minmax(0,1fr)]"><div><div className="font-mono text-xs font-semibold">{log.id}</div><div className="text-xs text-muted-foreground">{log.timestamp}</div></div><div className="min-w-0"><div className="font-semibold">{log.action}</div><div className="text-xs text-muted-foreground">{log.category} · {log.actor.name} · {log.actor.organization}</div></div><div className="min-w-0"><div className="truncate text-xs">{log.target.name}</div><div className="truncate font-mono text-[10px] text-muted-foreground">SHA-256 tersimpan · {log.hash}</div></div></article>)}</div> : <p className="py-4 text-sm text-muted-foreground">{logs.length ? "Tidak ada catatan yang cocok." : "Belum ada catatan audit yang dapat dibaca."}</p>}
+      </Panel>
+    </>
+  );
+}
+
+function AdminUnavailableWorkspace({ title, message, onBack }: { title: string; message: string; onBack: () => void }) {
+  return <><PageHeader title={title} actions={<Button variant="outline" onClick={onBack}>Kembali ke audit</Button>} /><Panel><p className="text-sm text-muted-foreground">{message}</p></Panel></>;
+}
 
 export function AdminPage() {
   const [activeTab, setActiveTab] = useState("audit");
@@ -89,7 +190,7 @@ export function AdminPage() {
 
   useEffect(() => {
     void fetchAdminAuditLogs().then((cloudLogs) => {
-      if (cloudLogs && cloudLogs.length > 0) setAuditLogs(cloudLogs);
+      setAuditLogs(cloudLogs);
     });
   }, []);
 
@@ -111,20 +212,11 @@ export function AdminPage() {
   };
 
   const handleSimulateBreakGlass = () => {
-    if (!breakGlassReason.trim()) { toast.error("Alasan keadaan darurat wajib diisi secara rinci."); return; }
-    if (!isDualApprovalChecked) { toast.error("Dual-Custody Approval dari otoritas kedua wajib dicentang."); return; }
-    toast.success("Sesi Akses Darurat (Break-Glass) aktif selama 60 menit. Insiden dicatat di log audit.");
-    setIsBreakGlassOpen(false);
-    setBreakGlassReason("");
-    setIsDualApprovalChecked(false);
+    toast.error("Break-glass belum terhubung ke layanan otorisasi dan audit.");
   };
 
   const handlePingIntegrations = () => {
-    setPingLoading(true);
-    setTimeout(() => {
-      setPingLoading(false);
-      toast.success("Konektivitas ke Dukcapil, APSSI KTA, dan SIAP PSSI prima (latensi rata-rata 185 ms).");
-    }, 900);
+    toast.error("Telemetri integrasi belum tersedia.");
   };
 
   const handleExportAuditCSV = () => {
@@ -138,14 +230,19 @@ export function AdminPage() {
     toast.success("Log audit berhasil diunduh sebagai berkas CSV.");
   };
 
+  if (activeTab === "audit") return <AdminAuditWorkspace logs={logs} onManageMembership={() => setActiveTab("rbac")} />;
+  if (activeTab === "rbac") return <OrganizationMembershipPanel onBack={() => setActiveTab("audit")} />;
+  if (activeTab === "resolution") return <AdminUnavailableWorkspace title="Resolusi identitas" message="Antrean rekonsiliasi identitas belum memiliki sumber data operasional yang dapat ditampilkan." onBack={() => setActiveTab("audit")} />;
+  if (activeTab === "integration") return <AdminUnavailableWorkspace title="Telemetri integrasi" message="Status konektivitas dan latensi belum tersedia dari sumber monitoring." onBack={() => setActiveTab("audit")} />;
+
   return (
     <>
       <PageHeader title="Konsol Tata Usaha & Audit Lintas Organisasi" subtitle="Pengawasan integritas identitas, rantai bukti audit terdesentralisasi, dan tata kelola hak akses regional." />
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Total Pengguna Terverifikasi" value="48.910" hint="100% NIK Dukcapil terpadu" />
-        <Stat label="Jejak Audit 24 Jam" value="1.284" hint="Hash SHA-256 terverifikasi" />
-        <Stat label="Wilayah Asprov / Askab" value="38 / 514" hint="Delegasi akses terkonfigurasi" />
-        <Stat label="Proteksi Break-Glass" value="Siaga" hint="Dual-custody verification aktif" />
+        <Stat label="Log audit dimuat" value={String(logs.length)} hint="20 catatan terbaru" />
+        <Stat label="Hash tersimpan" value={String(logs.filter((log) => Boolean(log.hash)).length)} hint="Hash belum diverifikasi oleh UI" />
+        <Stat label="Domain audit" value={String(new Set(logs.map((log) => log.category)).size)} hint="Dari catatan yang dimuat" />
+        <Stat label="Integritas audit" value="Belum diverifikasi" hint="Verifier kriptografis belum tersedia" />
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">

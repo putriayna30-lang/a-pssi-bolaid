@@ -41,12 +41,6 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  ssbAgeGroupsData,
-  ssbCurriculumsData,
-  ssbInventoryData,
-  ssbProfileData,
-  ssbStaffData,
-  ssbTransfersData,
   type SSBAgeGroup,
   type SSBCurriculumItem,
   type SSBInventoryItem,
@@ -84,12 +78,13 @@ const inventoryCategories: InventoryCategory[] = [
 
 function AcademyWorkspacePage() {
   const [activeTab, setActiveTab] = useState("legalitas");
-  const [profile, setProfile] = useState<SSBLegalProfile>(ssbProfileData);
-  const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>(ssbCurriculumsData);
+  const [profile, setProfile] = useState<SSBLegalProfile | null>(null);
+  const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>([]);
   const [hasCloudData, setHasCloudData] = useState(false);
-  const [ageGroups, setAgeGroups] = useState<SSBAgeGroup[]>(ssbAgeGroupsData);
-  const [inventory, setInventory] = useState<SSBInventoryItem[]>(ssbInventoryData);
-  const [transfers, setTransfers] = useState<SSBStudentTransfer[]>(ssbTransfersData);
+  const [ageGroups, setAgeGroups] = useState<SSBAgeGroup[]>([]);
+  const [inventory, setInventory] = useState<SSBInventoryItem[]>([]);
+  const [transfers, setTransfers] = useState<SSBStudentTransfer[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
@@ -112,16 +107,24 @@ function AcademyWorkspacePage() {
   const [newItemLocation, setNewItemLocation] = useState("Gudang Arcamanik");
 
   useEffect(() => {
-    void fetchAcademyWorkspaceData().then((res) => {
-      setProfile(res.profile);
-      setCurriculums(res.curriculums);
-      setAgeGroups(res.ageGroups);
-      setHasCloudData(res.hasCloudData);
-    }).catch(() => undefined);
+    let active = true;
+    void fetchAcademyWorkspaceData()
+      .then((res) => {
+        if (!active) return;
+        setProfile(res.profile);
+        setCurriculums(res.curriculums);
+        setAgeGroups(res.ageGroups);
+        setHasCloudData(res.hasCloudData);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const totalStudents = ageGroups.reduce((total, group) => total + group.enrolled, 0);
-  const totalCapacity = ageGroups.reduce((total, group) => total + group.capacity, 0);
+  const capacityIsAvailable = ageGroups.length > 0 && ageGroups.every((group) => group.capacity !== null && group.capacity > 0);
+  const totalCapacity = capacityIsAvailable ? ageGroups.reduce((total, group) => total + (group.capacity ?? 0), 0) : null;
   const filteredInventory = inventory.filter((item) => {
     const query = searchTerm.trim().toLocaleLowerCase("id-ID");
     const matchesText =
@@ -133,27 +136,8 @@ function AcademyWorkspacePage() {
 
   const handleAddItem = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const quantity = Number(newItemQty);
-    if (!newItemName.trim() || !newItemLocation.trim() || !Number.isInteger(quantity) || quantity < 1) {
-      toast.error("Lengkapi nama barang, jumlah, dan penanggung jawab dengan benar.");
-      return;
-    }
-    const item: SSBInventoryItem = {
-      id: `INV-${Date.now().toString().slice(-4)}`,
-      name: newItemName.trim(),
-      category: newItemCategory,
-      qty: quantity,
-      unit: newItemUnit.trim() || "Unit",
-      condition: "Baik",
-      location: newItemLocation.trim(),
-      lastChecked: "Hari ini",
-    };
-    setInventory((current) => [item, ...current]);
     setIsAddItemModalOpen(false);
-    setNewItemName("");
-    setNewItemQty("10");
-    setNewItemLocation("Gudang Arcamanik");
-    toast.success("Barang inventaris berhasil ditambahkan.");
+    toast.error("Inventaris belum dapat disimpan karena sumber datanya belum tersedia.");
   };
 
   const handleCreateTransfer = async (event: FormEvent<HTMLFormElement>) => {
@@ -221,24 +205,22 @@ function AcademyWorkspacePage() {
     }
   };
 
+  if (isLoading) return <PageHeader title="Memuat ruang kerja akademi…" />;
+  if (!profile) return <><PageHeader title="Organisasi akademi belum ditautkan" subtitle="Workspace ini hanya menampilkan data organisasi yang ditugaskan ke akun aktif." /><Panel><p className="text-sm text-muted-foreground">Minta admin platform menetapkan organisasi untuk role Akademi/SSB Anda.</p></Panel></>;
+
   const openAddItemDialog = () => {
-    setNewItemName("");
-    setNewItemCategory("Bola & Rompi");
-    setNewItemQty("10");
-    setNewItemUnit("Buah");
-    setNewItemLocation("Gudang Arcamanik");
-    setIsAddItemModalOpen(true);
+    toast.info("Pencatatan inventaris belum tersedia untuk organisasi ini.");
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={profile.name}
-        subtitle="Akademi Sepak Bola Terakreditasi PSSI · Bandung, Jawa Barat"
+        subtitle={`${profile.address || "Lokasi belum tercatat"} · ${profile.status === "verified" ? "Organisasi terverifikasi" : "Menunggu verifikasi"}`}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
-              {hasCloudData ? "🟢 Cloud Database Aktif" : "Mode Mock Lokal"}
+              {hasCloudData ? "Organisasi tertaut" : "Data cloud belum tersedia"}
             </Badge>
             <Badge
               variant="secondary"
@@ -262,23 +244,23 @@ function AcademyWorkspacePage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Siswa Aktif"
-          value={`${totalStudents} / ${totalCapacity}`}
-          hint={`${Math.round((totalStudents / totalCapacity) * 100)}% kapasitas terisi`}
+          value={capacityIsAvailable ? `${totalStudents} / ${totalCapacity}` : String(totalStudents)}
+          hint={capacityIsAvailable ? `${Math.round((totalStudents / (totalCapacity ?? 1)) * 100)}% kapasitas terisi` : "Kapasitas belum tercatat"}
         />
         <Stat
           label="Kelompok Usia"
           value={String(ageGroups.length)}
-          hint="KU-10, KU-12, KU-14, KU-16"
+          hint={ageGroups.map((group) => group.ku).join(", ") || "Belum ada kelompok usia"}
         />
         <Stat
-          label="Skor Audit PSSI"
-          value={`${profile.score}/100`}
-          hint="Masa berlaku hingga 31 Des 2027"
+          label="Akreditasi PSSI"
+          value={profile.badgeLevel}
+          hint={profile.status === "verified" ? "Organisasi terverifikasi" : "Status verifikasi menunggu"}
         />
         <Stat
-          label="Staf & Pelatih"
-          value={String(ssbStaffData.length)}
-          hint="Data lisensi dan Safeguarding"
+          label="Staf tercatat"
+          value="—"
+          hint="Sumber data staf belum tersedia"
         />
       </div>
 
@@ -324,6 +306,7 @@ function AcademyWorkspacePage() {
                     statusLabel="Terverifikasi"
                   />
                 ))}
+                {profile.documents.length === 0 && <p className="text-sm text-muted-foreground">Belum ada dokumen hukum yang tercatat untuk organisasi ini.</p>}
                 <div className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -334,16 +317,16 @@ function AcademyWorkspacePage() {
                       Komitmen perlindungan pemain dari kekerasan, pelecehan, dan penelantaran.
                     </p>
                     <p className="text-xs font-medium text-primary">
-                      {profile.safeguardingPact ? "Pakta aktif dan terverifikasi" : "Belum ditandatangani"}
+                      {profile.safeguardingPact === null ? "Status pakta belum tercatat" : profile.safeguardingPact ? "Pakta aktif dan terverifikasi" : "Pakta belum terverifikasi"}
                     </p>
                   </div>
                   <Badge
-                    variant={profile.safeguardingPact ? "secondary" : "outline"}
-                    className={profile.safeguardingPact
+                    variant={profile.safeguardingPact === true ? "secondary" : "outline"}
+                    className={profile.safeguardingPact === true
                       ? "shrink-0 border-success/20 bg-success/10 text-success"
                       : "shrink-0 text-muted-foreground"}
                   >
-                    {profile.safeguardingPact ? "Dipatuhi" : "Perlu Tindakan"}
+                    {profile.safeguardingPact === null ? "Belum tercatat" : profile.safeguardingPact ? "Dipatuhi" : "Perlu Tindakan"}
                   </Badge>
                 </div>
               </div>
@@ -351,16 +334,12 @@ function AcademyWorkspacePage() {
 
             <Panel title="Indikator Akreditasi Bintang PSSI">
               <div className="mb-4 rounded-lg border bg-muted/30 p-4 text-center">
-                <div className="text-3xl font-black text-foreground">
-                  {profile.score}
-                  <span className="text-lg text-muted-foreground"> / 100</span>
-                </div>
+                <div className="text-3xl font-black text-foreground">{profile.badgeLevel}</div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  Indeks Kepatuhan Standar SSB Indonesia
+                  Tingkat akreditasi yang tercatat pada organisasi
                 </div>
-                <Progress value={profile.score} className="mt-3 h-2" />
                 <div className="mt-2 text-xs text-muted-foreground">
-                  Akreditasi masa berlaku 31 Des 2027
+                  Skor audit dan masa berlaku belum tercatat
                 </div>
               </div>
               <div className="space-y-3">
@@ -385,6 +364,7 @@ function AcademyWorkspacePage() {
                       </Badge>
                     </li>
                   ))}
+                  {profile.documents.length === 0 && <li className="text-sm text-muted-foreground">Belum ada dokumen kelayakan yang tercatat.</li>}
                 </ul>
               </div>
             </Panel>
@@ -412,7 +392,9 @@ function AcademyWorkspacePage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {ageGroups.map((group) => {
-              const capacity = Math.round((group.enrolled / group.capacity) * 100);
+              const capacity = group.capacity && group.capacity > 0
+                ? Math.round((group.enrolled / group.capacity) * 100)
+                : null;
               return (
                 <Panel
                   key={group.id}
@@ -424,10 +406,10 @@ function AcademyWorkspacePage() {
                       <div className="mb-1.5 flex justify-between gap-3 text-xs">
                         <span className="text-muted-foreground">Kapasitas siswa</span>
                         <strong>
-                          {group.enrolled} dari {group.capacity} siswa · {capacity}%
+                          {capacity === null ? `${group.enrolled} siswa · kapasitas belum tercatat` : `${group.enrolled} dari ${group.capacity} siswa · ${capacity}%`}
                         </strong>
                       </div>
-                      <Progress value={capacity} className="h-2" />
+                      {capacity !== null && <Progress value={capacity} className="h-2" />}
                     </div>
                     <div className="grid gap-3 rounded-lg bg-muted/40 p-3 text-xs sm:grid-cols-2">
                       <div>
@@ -505,7 +487,7 @@ function AcademyWorkspacePage() {
                   <p className="text-sm text-muted-foreground">{curriculum.documentSummary}</p>
                   <dl className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3 text-xs">
                     <div><dt className="text-muted-foreground">Durasi</dt><dd className="mt-1 font-bold">{curriculum.durationWeeks} minggu</dd></div>
-                    <div><dt className="text-muted-foreground">Sesi</dt><dd className="mt-1 font-bold">{curriculum.sessionsCount} sesi</dd></div>
+                    <div><dt className="text-muted-foreground">Sesi</dt><dd className="mt-1 font-bold">{curriculum.sessionsCount ?? "Belum tercatat"}</dd></div>
                     <div><dt className="text-muted-foreground">Fokus</dt><dd className="mt-1 font-bold">{curriculum.focus}</dd></div>
                   </dl>
                   <Button variant="outline" onClick={() => setSelectedCurriculum(curriculum)} className="gap-2">
@@ -519,24 +501,7 @@ function AcademyWorkspacePage() {
 
         <TabsContent value="inventaris" className="space-y-6">
           <Panel title="Staf Pelatih & Tenaga Pendukung Akademi">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {ssbStaffData.map((staff) => (
-                <article key={staff.id} className="space-y-3 rounded-lg border bg-card p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div><h3 className="text-sm font-bold">{staff.name}</h3><div className="mt-0.5 text-xs font-medium text-primary">{staff.role}</div></div>
-                    <BadgeCheck className="h-4 w-4 shrink-0 text-success" />
-                  </div>
-                  <dl className="space-y-2 border-t pt-3 text-xs">
-                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Lisensi</dt><dd className="text-right font-semibold">{staff.license}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">KTA APSSI</dt><dd className="break-all text-right font-mono">{staff.ktaNumber}</dd></div>
-                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Penugasan</dt><dd className="text-right font-medium">{staff.assignedKU}</dd></div>
-                  </dl>
-                  <Badge variant="secondary" className="border-success/20 bg-success/10 text-success">
-                    {staff.safeguardingCertified ? "Safeguarding Tersertifikasi" : "Safeguarding Perlu Dilengkapi"}
-                  </Badge>
-                </article>
-              ))}
-            </div>
+            <p className="text-sm text-muted-foreground">Data staf dan sertifikasi belum tersedia pada sumber organisasi.</p>
           </Panel>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-2 sm:flex-row">

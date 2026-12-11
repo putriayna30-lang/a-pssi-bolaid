@@ -83,12 +83,16 @@ function Page() {
     }
     navigator.geolocation.getCurrentPosition(async (position) => {
       const appointment = appointments.find((item) => item.id === id);
-      if (appointment) {
-        const distance = distanceMeters(position.coords.latitude, position.coords.longitude, appointment.venueLatitude, appointment.venueLongitude);
-        if (distance > 50) {
-          toast.error("Check-in di luar radius stadion", { description: `Anda berada sekitar ${Math.round(distance)} meter dari venue.` });
-          return;
-        }
+      const venueLatitude = appointment?.venueLatitude;
+      const venueLongitude = appointment?.venueLongitude;
+      if (venueLatitude == null || venueLongitude == null) {
+        toast.error("Koordinat venue belum tersedia", { description: "Check-in geofence belum dapat divalidasi untuk pertandingan ini." });
+        return;
+      }
+      const distance = distanceMeters(position.coords.latitude, position.coords.longitude, venueLatitude, venueLongitude);
+      if (distance > 50) {
+        toast.error("Check-in di luar radius stadion", { description: `Anda berada sekitar ${Math.round(distance)} meter dari venue.` });
+        return;
       }
       const now = new Date();
       const checkedInAt = now.toISOString();

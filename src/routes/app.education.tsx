@@ -243,12 +243,12 @@ function Page() {
         explanation: question.explanation,
       }));
 
-  const handleApproveSanction = () => {
+  const handleApproveSanction = (_sanctionId: string) => {
     toast.error("Persetujuan rekomendasi belum terhubung ke database.");
     setEvaluatingSanction(null);
   };
 
-  const handleDownloadDoc = () => {
+  const handleDownloadDoc = (_title: string) => {
     toast.error("Dokumen regulasi belum tersedia dari database.");
   };
 
