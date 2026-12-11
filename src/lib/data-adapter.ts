@@ -1643,3 +1643,164 @@ export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: strin
   }
   return { success: true, count: payload.length };
 }
+
+export type InboxNotificationKind = "Pembayaran" | "Persetujuan" | "Surat Tugas" | "Lisensi" | "Audit" | "Insiden";
+
+export interface InboxNotification {
+  id: string;
+  kind: InboxNotificationKind;
+  title: string;
+  from: string;
+  time: string;
+  createdAt: string;
+  actionTo?: "/app/finance" | "/app/referee" | "/app/education" | "/app/admin" | "/app/competition";
+  actionLabel?: string;
+  guardianshipId?: string;
+}
+
+function formatInboxTime(iso: string) {
+  return new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+const rupiah = (value: number) => `Rp ${Number(value).toLocaleString("id-ID")}`;
+
+/** Notifications derived from real operational rows, scoped per active role. Never returns sample data. */
+export async function fetchInboxNotifications(role: RoleKey): Promise<{ hasCloudData: boolean; items: InboxNotification[]; error?: string }> {
+  try {
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) return { hasCloudData: false, items: [], error: "Sesi tidak ditemukan." };
+    const userId = userData.user.id;
+    const items: InboxNotification[] = [];
+
+    if (role === "player" || role === "parent" || role === "academy") {
+      const { data } = await supabase
+        .from("invoices")
+        .select("id, title, amount, due_date, status, created_at, organizations(legal_name)")
+        .eq("user_id", userId)
+        .in("status", ["unpaid", "overdue"])
+        .order("due_date", { ascending: true })
+        .limit(20);
+      for (const row of data ?? []) {
+        items.push({
+          id: `inv-${row.id}`,
+          kind: "Pembayaran",
+          title: `${row.status === "overdue" ? "Tagihan lewat jatuh tempo" : "Tagihan belum dibayar"}: ${row.title} · ${rupiah(Number(row.amount))}`,
+          from: row.organizations?.legal_name ?? "Organisasi",
+          time: `Jatuh tempo ${new Date(row.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`,
+          createdAt: row.created_at,
+          actionTo: "/app/finance",
+          actionLabel: "Buka Tagihan",
+        });
+      }
+    }
+
+    if (role === "parent") {
+      const { data } = await supabase
+        .from("guardianships")
+        .select("id, created_at, consent_signed_at, football_ids(bid_number)")
+        .eq("parent_user_id", userId)
+        .eq("status", "active")
+        .is("consent_signed_at", null)
+        .is("revoked_at", null);
+      for (const row of data ?? []) {
+        items.push({
+          id: `gdn-${row.id}`,
+          kind: "Persetujuan",
+          title: `Persetujuan wali: izin medis, media & safeguarding (${row.football_ids?.bid_number ?? "anak terhubung"})`,
+          from: "Platform A-PSSI BoladID",
+          time: formatInboxTime(row.created_at),
+          createdAt: row.created_at,
+          guardianshipId: row.id,
+        });
+      }
+    }
+
+    if (role === "referee") {
+      const { data } = await supabase
+        .from("referee_appointments")
+        .select("id, letter_number, status, created_at, matches(match_date, venue)")
+        .eq("referee_user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      for (const row of data ?? []) {
+        if (["declined", "completed", "cancelled"].includes(row.status)) continue;
+        items.push({
+          id: `ref-${row.id}`,
+          kind: "Surat Tugas",
+          title: `Surat tugas ${row.letter_number}${row.matches?.venue ? ` · ${row.matches.venue}` : ""}`,
+          from: "Komite Wasit",
+          time: row.matches?.match_date ? formatInboxTime(row.matches.match_date) : formatInboxTime(row.created_at),
+          createdAt: row.created_at,
+          actionTo: "/app/referee",
+          actionLabel: "Tinjau Penugasan",
+        });
+      }
+    }
+
+    if (role === "coach") {
+      const { data } = await supabase
+        .from("coach_licenses")
+        .select("id, kta_number, license_level, valid_until, created_at")
+        .eq("coach_user_id", userId);
+      const soon = Date.now() + 90 * 24 * 60 * 60 * 1000;
+      for (const row of data ?? []) {
+        if (new Date(row.valid_until).getTime() > soon) continue;
+        items.push({
+          id: `lic-${row.id}`,
+          kind: "Lisensi",
+          title: `Lisensi ${row.license_level} (${row.kta_number}) berakhir ${new Date(row.valid_until).toLocaleDateString("id-ID")}`,
+          from: "APSSI",
+          time: formatInboxTime(row.created_at),
+          createdAt: row.created_at,
+          actionTo: "/app/education",
+          actionLabel: "Perpanjang via CPD",
+        });
+      }
+    }
+
+    if (role === "competition" || role === "pssi") {
+      const { data } = await supabase
+        .from("match_incidents")
+        .select("id, minute, incident_type, player_name, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      for (const row of data ?? []) {
+        items.push({
+          id: `inc-${row.id}`,
+          kind: "Insiden",
+          title: `Insiden ${row.incident_type} menit ${row.minute}${row.player_name ? ` · ${row.player_name}` : ""}`,
+          from: "Operator Pertandingan",
+          time: formatInboxTime(row.created_at),
+          createdAt: row.created_at,
+          actionTo: "/app/competition",
+          actionLabel: "Lihat Konsol",
+        });
+      }
+    }
+
+    if (role === "admin") {
+      const { data } = await supabase
+        .from("audit_logs")
+        .select("id, event_code, domain, action, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      for (const row of data ?? []) {
+        items.push({
+          id: `aud-${row.id}`,
+          kind: "Audit",
+          title: `${row.event_code} · ${row.action}`,
+          from: `Domain ${row.domain}`,
+          time: formatInboxTime(row.created_at),
+          createdAt: row.created_at,
+          actionTo: "/app/admin",
+          actionLabel: "Buka Audit",
+        });
+      }
+    }
+
+    items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return { hasCloudData: true, items };
+  } catch (error) {
+    return { hasCloudData: false, items: [], error: error instanceof Error ? error.message : "Gagal memuat notifikasi." };
+  }
+}

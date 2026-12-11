@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Download, Eye, FileCheck, ShieldCheck, Inbox } from "lucide-react";
@@ -13,9 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { inbox, type RoleKey } from "@/lib/boladid-data";
+import type { RoleKey } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
-import { fetchInboxData, submitGuardianConsent } from "@/lib/data-adapter";
+import { fetchInboxData, fetchInboxNotifications, submitGuardianConsent, type InboxNotification, type InboxNotificationKind } from "@/lib/data-adapter";
 import { useRole } from "@/components/boladid/role-context";
 
 export const Route = createFileRoute("/app/inbox")({
@@ -46,45 +46,29 @@ interface BAPArchiveItem {
 }
 
 const inboxTabsByRole: Record<RoleKey, string[]> = {
-  player: ["Semua", "Jadwal & Tim", "Status Identitas", "Pengumuman"],
-  parent: ["Semua", "Persetujuan Wali", "Notifikasi Anak", "Iuran"],
-  coach: ["Semua", "Jadwal Latihan", "Pengingat Lisensi", "Mutasi Tim"],
-  academy: ["Semua", "Surat Mutasi Siswa", "Pendaftaran Kompetisi", "Akreditasi"],
-  competition: ["Semua", "Arsip BAP Resmi", "Surat Tugas / Rekomendasi", "Insiden Lapangan"],
-  referee: ["Semua", "Arsip BAP Resmi", "Surat Tugas / Rekomendasi", "Insiden Lapangan"],
-  pssi: ["Semua", "Arsip BAP Resmi", "Surat Tugas / Rekomendasi", "Insiden Lapangan"],
-  admin: ["Semua", "Audit Sistem", "Peringatan Sinkronisasi", "Log Keamanan"],
-  apssi: ["Semua", "Surat & Notifikasi"],
-  scout: ["Semua", "Pengumuman"],
-  club: ["Semua", "Surat & Notifikasi"],
+  player: ["Semua", "Tagihan"],
+  parent: ["Semua", "Persetujuan Wali", "Tagihan"],
+  coach: ["Semua", "Pengingat Lisensi"],
+  academy: ["Semua", "Tagihan"],
+  competition: ["Semua", "Arsip BAP Resmi", "Insiden Lapangan"],
+  referee: ["Semua", "Arsip BAP Resmi", "Surat Tugas"],
+  pssi: ["Semua", "Arsip BAP Resmi", "Insiden Lapangan"],
+  admin: ["Semua", "Audit Sistem"],
+  apssi: ["Semua"],
+  scout: ["Semua"],
+  club: ["Semua"],
 };
 
 const bapRoles: RoleKey[] = ["competition", "referee", "pssi"];
 
-function inboxAudience(item: (typeof inbox)[number]): RoleKey[] {
-  if (item.kind === "Persetujuan") return ["parent"];
-  if (item.kind === "Pembayaran") return ["parent", "player", "academy"];
-  if (item.kind === "Undangan") return ["player", "parent"];
-  if (item.kind === "Notifikasi") return ["player"];
-  return [];
-}
-
-function inboxCategory(role: RoleKey, item: (typeof inbox)[number]): string | null {
-  if (role === "parent") {
-    if (item.kind === "Persetujuan") return "Persetujuan Wali";
-    if (item.kind === "Pembayaran") return "Iuran";
-    if (item.kind === "Undangan" || item.kind === "Notifikasi") return "Notifikasi Anak";
-  }
-  if (role === "player") {
-    if (item.kind === "Undangan") return "Jadwal & Tim";
-    if (item.kind === "Notifikasi") return "Pengumuman";
-  }
-  if (["competition", "referee", "pssi"].includes(role) && item.kind === "Undangan") {
-    return "Surat Tugas / Rekomendasi";
-  }
-  if (["apssi", "scout"].includes(role) && item.kind === "Undangan") return "Surat & Notifikasi";
-  return null;
-}
+const categoryByKind: Record<InboxNotificationKind, string> = {
+  Pembayaran: "Tagihan",
+  Persetujuan: "Persetujuan Wali",
+  "Surat Tugas": "Surat Tugas",
+  Lisensi: "Pengingat Lisensi",
+  Audit: "Audit Sistem",
+  Insiden: "Insiden Lapangan",
+};
 
 function Page() {
   const { role } = useRole();
@@ -93,7 +77,10 @@ function Page() {
   const tab = tabsForRole.includes(requestedTab) ? requestedTab : "Semua";
   const canViewBap = bapRoles.includes(role);
   const [done, setDone] = useState<string[]>([]);
-  const [consentItem, setConsentItem] = useState<(typeof inbox)[number] | null>(null);
+  const [consentItem, setConsentItem] = useState<InboxNotification | null>(null);
+  const [notifications, setNotifications] = useState<InboxNotification[]>([]);
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(true);
+  const [notificationError, setNotificationError] = useState<string | null>(null);
   const [selectedBAP, setSelectedBAP] = useState<BAPArchiveItem | null>(null);
   const [clauses, setClauses] = useState({ medical: false, media: false, safeguarding: false });
   const [guardianName, setGuardianName] = useState("");
@@ -114,7 +101,20 @@ function Page() {
     return () => { active = false; };
   }, []);
 
-  const openConsent = (item: (typeof inbox)[number]) => {
+  useEffect(() => {
+    let active = true;
+    setIsLoadingNotifications(true);
+    void fetchInboxNotifications(role).then((result) => {
+      if (!active) return;
+      setNotifications(result.items);
+      setNotificationError(result.hasCloudData ? null : result.error ?? "Notifikasi belum dapat dimuat.");
+    }).finally(() => {
+      if (active) setIsLoadingNotifications(false);
+    });
+    return () => { active = false; };
+  }, [role]);
+
+  const openConsent = (item: InboxNotification) => {
     if (role !== "parent") return;
     setConsentItem(item);
     setClauses({ medical: false, media: false, safeguarding: false });
@@ -131,7 +131,7 @@ function Page() {
         media: clauses.media,
         safeguarding: clauses.safeguarding,
       });
-      setDone((current) => [...current, consentItem.title]);
+      setDone((current) => [...current, consentItem.id]);
       setConsentItem(null);
       toast.success("Persetujuan wali tersimpan resmi dengan stempel waktu");
     } catch (error) {
@@ -153,11 +153,7 @@ function Page() {
     toast.success("Salinan Formulir C-01 BAP berhasil diunduh");
   };
 
-  const filtered = inbox.filter((item) => {
-    if (!inboxAudience(item).includes(role)) return false;
-    const category = inboxCategory(role, item);
-    return category !== null && (tab === "Semua" || category === tab);
-  });
+  const filtered = notifications.filter((item) => tab === "Semua" || categoryByKind[item.kind] === tab);
 
   return (
     <>
@@ -223,6 +219,10 @@ function Page() {
             </div>
           )}
         </div>
+      ) : isLoadingNotifications ? (
+        <p className="py-8 text-center text-sm text-muted-foreground" role="status">Memuat notifikasi dari database...</p>
+      ) : notificationError ? (
+        <EmptyState icon={Inbox} title="Notifikasi Belum Dapat Dimuat" description={notificationError} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Inbox}
@@ -247,20 +247,19 @@ function Page() {
       ) : (
         <ul className="space-y-3">
           {filtered.map((item) => (
-            <li key={item.title} className="rounded-xl border bg-card p-4 transition-all">
+            <li key={item.id} className="rounded-xl border bg-card p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-accent">{item.kind}</div>
-              <div className="font-semibold">{item.title}</div>
+              <div className="font-semibold break-words">{item.title}</div>
               <div className="text-xs text-muted-foreground">{item.from} · {item.time}</div>
-              {item.action && (
-                done.includes(item.title) ? (
-                  <div className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" /> Tanggapan resmi telah tercatat di log audit</div>
+              {item.kind === "Persetujuan" && role === "parent" ? (
+                done.includes(item.id) ? (
+                  <div className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" /> Persetujuan tercatat di log audit</div>
                 ) : (
-                  <div className="mt-3 flex gap-2">
-                    <button onClick={() => item.kind === "Persetujuan" ? openConsent(item) : (setDone((current) => [...current, item.title]), toast.success("Disetujui"))} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Setujui</button>
-                    <button onClick={() => { setDone((current) => [...current, item.title]); toast("Ditolak"); }} className="rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-secondary">Tolak</button>
-                  </div>
+                  <Button size="sm" className="mt-3 min-h-11" onClick={() => openConsent(item)}>Tinjau &amp; Tanda Tangani</Button>
                 )
-              )}
+              ) : item.actionTo ? (
+                <Button asChild size="sm" variant="outline" className="mt-3 min-h-11"><Link to={item.actionTo}>{item.actionLabel ?? "Buka"}</Link></Button>
+              ) : null}
             </li>
           ))}
         </ul>
