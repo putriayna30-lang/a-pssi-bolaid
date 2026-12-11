@@ -57,7 +57,7 @@ INSERT INTO public.football_ids (
   id, user_id, bid_number, nik_hash, nisn, birth_date, birth_place, gender, preferred_foot, primary_position, status
 ) VALUES (
   'f1111111-1111-1111-1111-111111111101', NULL, 'BID-3273-009121',
-  encode(digest('3273010101100001', 'sha256'), 'hex'),
+  encode(extensions.digest('3273010101100001', 'sha256'), 'hex'),
   '0091234567',
   '2010-05-14',
   'Bandung',
@@ -72,7 +72,7 @@ INSERT INTO public.guardianships (
   id, parent_user_id, player_id, relation_type, consent_medical, consent_media, consent_safeguarding, status, consent_signed_at
 )
 SELECT
-  'g1111111-1111-1111-1111-111111111101'::uuid,
+  'a1111111-1111-1111-1111-111111111101'::uuid,
   u.id,
   'f1111111-1111-1111-1111-111111111101'::uuid,
   'Ayah Kandung',
@@ -87,27 +87,27 @@ INSERT INTO public.consent_audit_trail (
 )
 SELECT
   'c1111111-1111-1111-1111-111111111101'::uuid,
-  'g1111111-1111-1111-1111-111111111101'::uuid,
+  'a1111111-1111-1111-1111-111111111101'::uuid,
   'GRANT',
   'Persetujuan partisipasi penuh program Filanesia dan perlindungan anak',
-  encode(digest('CONSENT-PROOF-2026-001', 'sha256'), 'hex'),
+  encode(extensions.digest('CONSENT-PROOF-2026-001', 'sha256'), 'hex'),
   '180.252.160.10'::inet
-WHERE EXISTS (SELECT 1 FROM public.guardianships WHERE id = 'g1111111-1111-1111-1111-111111111101')
+WHERE EXISTS (SELECT 1 FROM public.guardianships WHERE id = 'a1111111-1111-1111-1111-111111111101')
 ON CONFLICT (id) DO NOTHING;
 
 -- 6. Roster Atlet di SSB Garuda Muda & Persib EPA
 INSERT INTO public.rosters (
   id, team_id, football_id, jersey_number, position, is_active
 ) VALUES
-  ('r1111111-1111-1111-1111-111111111101', '33333333-3333-3333-3333-333333333335', 'f1111111-1111-1111-1111-111111111101', 10, 'Gelandang Serang', true),
-  ('r1111111-1111-1111-1111-111111111102', '66666666-6666-6666-6666-666666666661', 'f1111111-1111-1111-1111-111111111101', 19, 'Penyerang Sayap', true)
+  ('b1111111-1111-1111-1111-111111111101', '33333333-3333-3333-3333-333333333335', 'f1111111-1111-1111-1111-111111111101', 10, 'Gelandang Serang', true),
+  ('b1111111-1111-1111-1111-111111111102', '66666666-6666-6666-6666-666666666661', 'f1111111-1111-1111-1111-111111111101', 19, 'Penyerang Sayap', true)
 ON CONFLICT (team_id, football_id) DO NOTHING;
 
 -- 7. Asuransi Atlet
 INSERT INTO public.insurance_policies (
   id, athlete_football_id, provider_name, policy_number, coverage_type, premium_amount, valid_from, valid_until, status
 ) VALUES (
-  'p1111111-1111-1111-1111-111111111101',
+  'd1111111-1111-1111-1111-111111111101',
   'f1111111-1111-1111-1111-111111111101',
   'BPJS Ketenagakerjaan Atlet PSSI',
   'POL-BPJS-TK-ATLET-2026-9901',
@@ -141,7 +141,7 @@ INSERT INTO public.scout_observations (
   pillars, strengths, weaknesses, recommendation, status
 )
 SELECT
-  's1111111-1111-1111-1111-111111111101'::uuid,
+  'e1111111-1111-1111-1111-111111111101'::uuid,
   u.id,
   'f1111111-1111-1111-1111-111111111101'::uuid,
   CURRENT_DATE - 10,
@@ -165,7 +165,7 @@ INSERT INTO public.match_incidents (
   id, match_id, minute, incident_type, team_id, player_id
 )
 SELECT
-  'm1111111-1111-1111-1111-111111111101'::uuid,
+  '51111111-1111-1111-1111-111111111101'::uuid,
   m.id,
   38,
   'goal',
@@ -193,7 +193,7 @@ INSERT INTO public.football_ids (
 SELECT
   gen_random_uuid(),
   'BID-TEST-' || lpad(i::text, 4, '0'),
-  encode(digest('NIK-STRESS-TEST-' || i::text, 'sha256'), 'hex'),
+  encode(extensions.digest('NIK-STRESS-TEST-' || i::text, 'sha256'), 'hex'),
   lpad((1000000000 + i)::text, 10, '0'),
   DATE '2012-01-01' + (i % 365),
   'Bandung',
@@ -249,7 +249,7 @@ SELECT
   'SYSTEM',
   'EXECUTE_COMPREHENSIVE_TEST_SUITE',
   'TEST-SUITE-2026-12',
-  encode(digest('TEST-SUITE-EXECUTION-HASH', 'sha256'), 'hex'),
+  encode(extensions.digest('TEST-SUITE-EXECUTION-HASH', 'sha256'), 'hex'),
   jsonb_build_object(
     'test_type', 'SMOKE_E2E_B2B_STRESS',
     'total_batch_athletes', 100,

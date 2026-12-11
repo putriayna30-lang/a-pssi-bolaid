@@ -1009,6 +1009,249 @@ export async function fetchOwnCoachLicense() {
   }
 }
 
+export interface CPDCourse {
+  id: string;
+  title: string;
+  category: string;
+  format: string;
+  dateStart: string;
+  dateEnd: string;
+  venue: string;
+  cpdHours: number;
+  quota: number;
+  enrolledCount: number;
+  status: "draft" | "open" | "closed" | "completed";
+}
+
+export interface CPDMaterial {
+  id: string;
+  courseId: string | null;
+  moduleCode: string;
+  title: string;
+  category: string;
+  summary: string;
+  contentBody: string;
+  attachmentUrl: string | null;
+  estimatedMinutes: number;
+}
+
+export interface CPDQuestionItem {
+  id: string;
+  moduleCode: string;
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  explanation: string;
+  points: number;
+}
+
+export async function fetchCPDCourses(): Promise<{ hasCloudData: boolean; courses: CPDCourse[] }> {
+  try {
+    const { data, error } = await supabase
+      .from("cpd_courses")
+      .select("id, title, category, format, date_start, date_end, venue, cpd_hours, quota, enrolled_count, status")
+      .order("date_start", { ascending: true });
+
+    if (error || !data?.length) return { hasCloudData: false, courses: [] };
+    return {
+      hasCloudData: true,
+      courses: data.map((item) => ({
+        id: item.id,
+        title: item.title,
+        category: item.category,
+        format: item.format,
+        dateStart: item.date_start,
+        dateEnd: item.date_end,
+        venue: item.venue,
+        cpdHours: Number(item.cpd_hours),
+        quota: item.quota,
+        enrolledCount: item.enrolled_count,
+        status: item.status as CPDCourse["status"],
+      })),
+    };
+  } catch {
+    return { hasCloudData: false, courses: [] };
+  }
+}
+
+export async function createCPDCourse(input: {
+  title: string;
+  category: string;
+  format: string;
+  dateStart: string;
+  dateEnd: string;
+  venue: string;
+  cpdHours: number;
+  quota: number;
+}) {
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+
+  const { data, error } = await supabase
+    .from("cpd_courses")
+    .insert({
+      title: input.title.trim(),
+      category: input.category.trim(),
+      format: input.format,
+      date_start: input.dateStart,
+      date_end: input.dateEnd,
+      venue: input.venue.trim(),
+      cpd_hours: input.cpdHours,
+      quota: input.quota,
+      created_by: user.user.id,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return { success: true, courseId: data.id };
+}
+
+export async function fetchCPDMaterials(moduleCode?: string): Promise<{ hasCloudData: boolean; materials: CPDMaterial[] }> {
+  try {
+    let query = supabase
+      .from("cpd_materials")
+      .select("id, course_id, module_code, title, category, summary, content_body, attachment_url, estimated_minutes")
+      .eq("is_published", true);
+
+    if (moduleCode) query = query.eq("module_code", moduleCode);
+    const { data, error } = await query.order("created_at", { ascending: false });
+    if (error || !data?.length) return { hasCloudData: false, materials: [] };
+
+    return {
+      hasCloudData: true,
+      materials: data.map((item) => ({
+        id: item.id,
+        courseId: item.course_id,
+        moduleCode: item.module_code,
+        title: item.title,
+        category: item.category,
+        summary: item.summary,
+        contentBody: item.content_body,
+        attachmentUrl: item.attachment_url,
+        estimatedMinutes: item.estimated_minutes,
+      })),
+    };
+  } catch {
+    return { hasCloudData: false, materials: [] };
+  }
+}
+
+export async function createCPDMaterial(input: {
+  moduleCode: string;
+  title: string;
+  category: string;
+  summary: string;
+  contentBody: string;
+  estimatedMinutes: number;
+}) {
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+
+  const { data, error } = await supabase
+    .from("cpd_materials")
+    .insert({
+      module_code: input.moduleCode.trim().toUpperCase(),
+      title: input.title.trim(),
+      category: input.category.trim(),
+      summary: input.summary.trim(),
+      content_body: input.contentBody.trim(),
+      estimated_minutes: input.estimatedMinutes,
+      created_by: user.user.id,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return { success: true, materialId: data.id };
+}
+
+export async function fetchCPDQuestions(moduleCode = "FILANESIA-CPD-2026"): Promise<{ hasCloudData: boolean; questions: CPDQuestionItem[] }> {
+  try {
+    const { data, error } = await supabase
+      .from("cpd_questions")
+      .select("id, module_code, question, options, correct_answer, explanation, points")
+      .eq("module_code", moduleCode)
+      .eq("is_active", true);
+
+    if (error || !data?.length) return { hasCloudData: false, questions: [] };
+    return {
+      hasCloudData: true,
+      questions: data.map((item) => ({
+        id: item.id,
+        moduleCode: item.module_code,
+        question: item.question,
+        options: Array.isArray(item.options) ? item.options.map(String) : [],
+        correctAnswer: Number(item.correct_answer),
+        explanation: item.explanation,
+        points: Number(item.points),
+      })),
+    };
+  } catch {
+    return { hasCloudData: false, questions: [] };
+  }
+}
+
+export async function createCPDQuestion(input: {
+  moduleCode: string;
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  explanation: string;
+}) {
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+  if (!input.options || input.options.length < 2) throw new Error("Pertanyaan minimal membutuhkan 2 pilihan jawaban.");
+
+  const { data, error } = await supabase
+    .from("cpd_questions")
+    .insert({
+      module_code: input.moduleCode.trim().toUpperCase(),
+      question: input.question.trim(),
+      options: input.options,
+      correct_answer: input.correctAnswer,
+      explanation: input.explanation.trim(),
+      created_by: user.user.id,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return { success: true, questionId: data.id };
+}
+
+export async function enrollCPDCourse(courseId: string) {
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Masuk terlebih dahulu untuk mendaftar kursus.");
+
+  const { error } = await supabase
+    .from("cpd_course_enrollments")
+    .insert({ course_id: courseId, coach_user_id: user.user.id, status: "registered" });
+
+  if (error) {
+    if (error.code === "23505") throw new Error("Anda sudah terdaftar pada kursus ini.");
+    throw new Error(error.message);
+  }
+  return { success: true };
+}
+
+export async function fetchMyCPDEnrollments(): Promise<string[]> {
+  try {
+    const { data: user, error: authError } = await supabase.auth.getUser();
+    if (authError || !user.user) return [];
+
+    const { data, error } = await supabase
+      .from("cpd_course_enrollments")
+      .select("course_id")
+      .eq("coach_user_id", user.user.id);
+
+    if (error || !data) return [];
+    return data.map((item) => item.course_id);
+  } catch {
+    return [];
+  }
+}
+
 export async function submitCPDQuiz(input: {
   moduleCode: string;
   score: number;
@@ -1018,7 +1261,7 @@ export async function submitCPDQuiz(input: {
   if (!Number.isFinite(input.score) || input.score < 0 || input.score > 100) {
     throw new Error("Skor CPD harus berada pada rentang 0 sampai 100.");
   }
-  if (input.passed && input.score < 70) throw new Error("Nilai kurang dari 70 tidak memenuhi status lulus.");
+  if (input.passed && input.score < 75) throw new Error("Nilai kurang dari 75 tidak memenuhi status lulus.");
 
   const { data: user, error: authError } = await supabase.auth.getUser();
   if (authError || !user.user) throw new Error("Masuk kembali untuk menyimpan attempt CPD.");

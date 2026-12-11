@@ -15,7 +15,22 @@ import { Progress } from "@/components/ui/progress";
 import { courses } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/boladid/role-context";
-import { fetchCoachDirectory, fetchOwnCoachLicense, submitCPDQuiz } from "@/lib/data-adapter";
+import {
+  createCPDCourse,
+  createCPDMaterial,
+  createCPDQuestion,
+  enrollCPDCourse,
+  fetchCPDCourses,
+  fetchCPDMaterials,
+  fetchCPDQuestions,
+  fetchMyCPDEnrollments,
+  fetchCoachDirectory,
+  fetchOwnCoachLicense,
+  submitCPDQuiz,
+  type CPDCourse,
+  type CPDMaterial,
+  type CPDQuestionItem,
+} from "@/lib/data-adapter";
 
 const meta = "Direktori nasional pelatih berlisensi APSSI, portal rekomendasi turnamen Asprov PSSI, repositori regulasi resmi, dan program edukasi CPD.";
 
@@ -109,8 +124,11 @@ const educationTabsByRole = {
   ],
   apssi: [
     { value: "directory", label: "Direktori Pelatih Nasional" },
+    { value: "manage_courses", label: "Katalog Kursus & Workshop" },
+    { value: "manage_materials", label: "Materi Pembelajaran CPD" },
+    { value: "manage_questions", label: "Bank Soal Kuis CPD" },
     { value: "standards", label: "Standarisasi Kurikulum" },
-    { value: "regulations", label: "Statuta & Regulasi Pelatih" },
+    { value: "regulations", label: "Statuta & Regulasi" },
   ],
   pssi: [
     { value: "sanctions", label: "Rekomendasi Turnamen Daerah" },
@@ -151,6 +169,34 @@ function Page() {
   const [isOwnLicenseLoading, setIsOwnLicenseLoading] = useState(false);
   const [savedCertificateNumber, setSavedCertificateNumber] = useState<string | null>(null);
   const [isCertificateSaved, setIsCertificateSaved] = useState(false);
+  const [cpdCourses, setCpdCourses] = useState<CPDCourse[]>([]);
+  const [cpdMaterials, setCpdMaterials] = useState<CPDMaterial[]>([]);
+  const [cpdQuestionsList, setCpdQuestionsList] = useState<CPDQuestionItem[]>([]);
+  const [isCpdCloudConnected, setIsCpdCloudConnected] = useState(false);
+  const [isNewCourseOpen, setIsNewCourseOpen] = useState(false);
+  const [isNewMaterialOpen, setIsNewMaterialOpen] = useState(false);
+  const [isNewQuestionOpen, setIsNewQuestionOpen] = useState(false);
+  const [courseForm, setCourseForm] = useState({ title: "", category: "Pengembangan Pelatih", format: "daring", dateStart: "", dateEnd: "", venue: "Daring via Zoom / LMS PSSI", cpdHours: 4, quota: 30 });
+  const [materialForm, setMaterialForm] = useState({ moduleCode: "FILANESIA-CPD-2026", title: "", category: "Filanesia Spesifik", summary: "", contentBody: "", estimatedMinutes: 30 });
+  const [questionForm, setQuestionForm] = useState({ moduleCode: "FILANESIA-CPD-2026", question: "", options: ["", "", "", ""], correctAnswer: 0, explanation: "" });
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      fetchCPDCourses(),
+      fetchCPDMaterials(),
+      fetchCPDQuestions(),
+      fetchMyCPDEnrollments(),
+    ]).then(([courseResult, materialResult, questionResult, enrollmentIds]) => {
+      if (!active) return;
+      setCpdCourses(courseResult.courses);
+      setCpdMaterials(materialResult.materials);
+      setCpdQuestionsList(questionResult.questions);
+      setRegisteredCourses(enrollmentIds);
+      setIsCpdCloudConnected(courseResult.hasCloudData || materialResult.hasCloudData || questionResult.hasCloudData);
+    });
+    return () => { active = false; };
+  }, [role]);
 
   useEffect(() => {
     if (role !== "coach") {
@@ -224,6 +270,91 @@ function Page() {
     setEvaluatingSanction(null);
   };
 
+  const displayCourses = cpdCourses.length
+    ? cpdCourses.map((course) => ({
+        id: course.id,
+        title: course.title,
+        category: course.category,
+        format: course.format,
+        date: `${new Date(course.dateStart).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} – ${new Date(course.dateEnd).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`,
+        seats: `${course.enrolledCount} / ${course.quota} peserta`,
+        cpdHours: course.cpdHours,
+      }))
+    : courses.map((course) => ({
+        id: course.title,
+        title: course.title,
+        category: course.category,
+        format: course.format,
+        date: course.date,
+        seats: course.seats,
+        cpdHours: 0,
+      }));
+
+  const activeQuizQuestions = cpdQuestionsList.length
+    ? cpdQuestionsList.map((question) => ({
+        id: question.id,
+        question: question.question,
+        options: question.options,
+        correctAnswer: question.correctAnswer,
+        explanation: question.explanation,
+      }))
+    : cpdQuestions;
+
+  const refreshCpdData = async () => {
+    const [courseResult, materialResult, questionResult] = await Promise.all([
+      fetchCPDCourses(), fetchCPDMaterials(), fetchCPDQuestions(),
+    ]);
+    setCpdCourses(courseResult.courses);
+    setCpdMaterials(materialResult.materials);
+    setCpdQuestionsList(questionResult.questions);
+    setIsCpdCloudConnected(courseResult.hasCloudData || materialResult.hasCloudData || questionResult.hasCloudData);
+  };
+
+  const handleCreateCourse = async () => {
+    if (!courseForm.title.trim() || !courseForm.dateStart || !courseForm.dateEnd) {
+      toast.error("Lengkapi judul, tanggal mulai, dan tanggal selesai kursus.");
+      return;
+    }
+    try {
+      await createCPDCourse(courseForm);
+      await refreshCpdData();
+      setIsNewCourseOpen(false);
+      toast.success("Kursus CPD berhasil diterbitkan.");
+    } catch (error) {
+      toast.error("Gagal menerbitkan kursus", { description: error instanceof Error ? error.message : undefined });
+    }
+  };
+
+  const handleCreateMaterial = async () => {
+    if (!materialForm.title.trim() || !materialForm.summary.trim() || !materialForm.contentBody.trim()) {
+      toast.error("Lengkapi judul, ringkasan, dan isi materi.");
+      return;
+    }
+    try {
+      await createCPDMaterial(materialForm);
+      await refreshCpdData();
+      setIsNewMaterialOpen(false);
+      toast.success("Materi pembelajaran CPD berhasil ditambahkan.");
+    } catch (error) {
+      toast.error("Gagal menambahkan materi", { description: error instanceof Error ? error.message : undefined });
+    }
+  };
+
+  const handleCreateQuestion = async () => {
+    if (!questionForm.question.trim() || questionForm.options.some((option) => !option.trim()) || !questionForm.explanation.trim()) {
+      toast.error("Lengkapi soal, empat pilihan jawaban, dan penjelasan.");
+      return;
+    }
+    try {
+      await createCPDQuestion(questionForm);
+      await refreshCpdData();
+      setIsNewQuestionOpen(false);
+      toast.success("Pertanyaan kuis CPD berhasil ditambahkan.");
+    } catch (error) {
+      toast.error("Gagal menambahkan pertanyaan", { description: error instanceof Error ? error.message : undefined });
+    }
+  };
+
   const handleDownloadDoc = (title: string) => {
     const regulation = regulationLibrary.find((item) => item.title === title);
     const text = [
@@ -282,6 +413,12 @@ function Page() {
         </div>
       ) : null}
 
+      {(role === "apssi" || role === "coach") && (
+        <Badge variant="outline" className="mt-4 border-emerald-500/40 bg-emerald-500/10 text-emerald-700">
+          {isCpdCloudConnected ? "Terhubung Supabase" : "Fallback data lokal"}
+        </Badge>
+      )}
+
       <Tabs value={activeTab} onValueChange={setRequestedTab} className="mt-6 space-y-6">
         <TabsList className="grid h-auto w-full max-w-4xl" style={{ gridTemplateColumns: `repeat(${educationTabs.length}, minmax(0, 1fr))` }}>
           {educationTabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}
@@ -307,6 +444,51 @@ function Page() {
               </article>
             ))}
           </div>
+        </TabsContent>
+
+        <TabsContent value="manage_courses" className="space-y-4">
+          <Panel title="Katalog Kursus & Workshop CPD" subtitle="Kelola kursus nasional dan workshop pengembangan pelatih." action={<Button size="sm" onClick={() => setIsNewCourseOpen(true)}>+ Terbitkan Kursus Baru</Button>}>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {displayCourses.map((course) => (
+                <article key={course.id} className="rounded-xl border bg-card p-4">
+                  <Badge variant="outline">{course.category}</Badge>
+                  <h3 className="mt-3 font-bold">{course.title}</h3>
+                  <p className="mt-2 text-xs text-muted-foreground">Format: {course.format}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Tanggal: {course.date}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Peserta: {course.seats}</p>
+                  {course.cpdHours > 0 && <p className="mt-1 text-xs font-semibold text-primary">{course.cpdHours} jam CPD</p>}
+                </article>
+              ))}
+            </div>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="manage_materials" className="space-y-4">
+          <Panel title="Materi Pembelajaran CPD" subtitle="Panduan dan modul resmi Filanesia serta Child Safeguarding." action={<Button size="sm" onClick={() => setIsNewMaterialOpen(true)}>+ Tambah Materi Modul</Button>}>
+            <div className="grid gap-4 md:grid-cols-2">
+              {cpdMaterials.length ? cpdMaterials.map((material) => (
+                <article key={material.id} className="rounded-xl border bg-card p-4">
+                  <Badge variant="outline">{material.moduleCode}</Badge>
+                  <h3 className="mt-3 font-bold">{material.title}</h3>
+                  <p className="mt-2 text-xs text-muted-foreground">{material.summary}</p>
+                  <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold">Pratinjau Isi Materi</summary><p className="mt-2 leading-relaxed text-muted-foreground">{material.contentBody}</p></details>
+                </article>
+              )) : <Panel className="p-5"><p className="text-sm text-muted-foreground">Belum ada materi cloud. Gunakan tombol tambah untuk menerbitkan modul baru.</p></Panel>}
+            </div>
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="manage_questions" className="space-y-4">
+          <Panel title="Bank Soal Kuis CPD" subtitle="Kelola pertanyaan evaluasi dan kunci jawaban untuk modul Filanesia." action={<Button size="sm" onClick={() => setIsNewQuestionOpen(true)}>+ Tambah Pertanyaan Kuis</Button>}>
+            <div className="space-y-3">
+              {activeQuizQuestions.map((question, questionIndex) => (
+                <article key={question.id} className="rounded-xl border bg-card p-4">
+                  <div className="flex items-start justify-between gap-3"><strong className="text-sm">{questionIndex + 1}. {question.question}</strong><Badge variant="outline">{question.correctAnswer === -1 ? "Isi baru" : "Aktif"}</Badge></div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={option} className={cn("rounded-md border p-2 text-xs", optionIndex === question.correctAnswer && "border-emerald-500 bg-emerald-500/10")}>{String.fromCharCode(65 + optionIndex)}. {option}{optionIndex === question.correctAnswer && <CheckCircle2 className="ml-2 inline h-3.5 w-3.5 text-emerald-600" />}</div>)}</div>
+                </article>
+              ))}
+            </div>
+          </Panel>
         </TabsContent>
 
         <TabsContent value="standards" className="space-y-6">
@@ -367,7 +549,62 @@ function Page() {
               <p className="mt-2 text-xs text-muted-foreground">{ownLicense ? `Masa berlaku sampai ${new Date(ownLicense.valid_until).toLocaleDateString("id-ID")}.` : "Data lisensi dan CPD akan muncul setelah terhubung ke akun pelatih."}</p>
             </div>
           </Panel>
-          <Panel title="Katalog Kursus & Workshop Kepelatihan Resmi"><div className="grid gap-4 sm:grid-cols-3">{courses.map((course) => { const isRegistered = registeredCourses.includes(course.title); return <article key={course.title} className="flex flex-col justify-between rounded-xl border bg-card p-4"><div><div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase text-accent">{course.category}</span><Badge variant="outline">{course.format}</Badge></div><h3 className="mt-2.5 font-bold">{course.title}</h3><p className="mt-2 flex gap-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{course.date}</p><p className="mt-1 text-xs text-muted-foreground">{course.seats}</p></div><Button size="sm" disabled={isRegistered} onClick={() => { setRegisteredCourses((current) => [...current, course.title]); toast.success("Pendaftaran Kursus Dicatat", { description: course.title }); }} className="mt-4 w-full">{isRegistered ? "Terdaftar Resmi" : "Daftar Kursus"}</Button><Button size="sm" onClick={() => { setCurrentQuestionIndex(0); setUserAnswers({}); setIsQuizFinished(false); setIsQuizModalOpen(true); }} className="mt-3 w-full gap-1.5"><GraduationCap className="h-4 w-4" /> Mulai Ujian CPD & Dapatkan Sertifikat (+5 Jam)</Button></article>; })}</div></Panel>
+          <Panel title="Materi Persiapan Evaluasi">
+            {cpdMaterials.length ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                {cpdMaterials.map((material) => (
+                  <article key={material.id} className="rounded-lg border p-4">
+                    <Badge variant="outline">{material.moduleCode}</Badge>
+                    <h3 className="mt-2 font-bold">{material.title}</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{material.summary}</p>
+                    <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold">Baca Ringkas Materi</summary><p className="mt-2 text-muted-foreground">{material.contentBody}</p></details>
+                    <p className="mt-3 text-xs text-muted-foreground">Estimasi: {material.estimatedMinutes} menit</p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Materi persiapan belum tersedia dari cloud. Materi fallback regulasi tetap dapat dibaca pada tab Regulasi.</p>
+            )}
+          </Panel>
+          <Panel title="Katalog Kursus & Workshop Kepelatihan Resmi">
+            <div className="grid gap-4 sm:grid-cols-3">
+              {displayCourses.map((course) => {
+                const isRegistered = registeredCourses.includes(course.id);
+                return (
+                  <article key={course.id} className="flex flex-col justify-between rounded-xl border bg-card p-4">
+                    <div>
+                      <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase text-accent">{course.category}</span><Badge variant="outline">{course.format}</Badge></div>
+                      <h3 className="mt-2.5 font-bold">{course.title}</h3>
+                      <p className="mt-2 flex gap-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />{course.date}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{course.seats}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={isRegistered}
+                      onClick={async () => {
+                        if (cpdCourses.length) {
+                          try {
+                            await enrollCPDCourse(course.id);
+                            setRegisteredCourses((current) => [...current, course.id]);
+                            toast.success("Pendaftaran Kursus Berhasil", { description: "Pendaftaran tersimpan di Supabase Cloud." });
+                          } catch (error) {
+                            toast.error("Pendaftaran kursus belum tersimpan", { description: error instanceof Error ? error.message : undefined });
+                          }
+                        } else {
+                          setRegisteredCourses((current) => [...current, course.id]);
+                          toast.success("Pendaftaran Kursus Dicatat", { description: "Fallback lokal, belum tersinkron ke cloud." });
+                        }
+                      }}
+                      className="mt-4 w-full"
+                    >
+                      {isRegistered ? "Terdaftar Resmi (Cloud)" : "Daftar Kursus"}
+                    </Button>
+                    <Button size="sm" onClick={() => { setCurrentQuestionIndex(0); setUserAnswers({}); setIsQuizFinished(false); setIsQuizModalOpen(true); }} className="mt-3 w-full gap-1.5"><GraduationCap className="h-4 w-4" />Mulai Ujian CPD &amp; Dapatkan Sertifikat (+5 Jam)</Button>
+                  </article>
+                );
+              })}
+            </div>
+          </Panel>
         </TabsContent>
       </Tabs>
 
@@ -381,20 +618,20 @@ function Page() {
 
           {!isQuizFinished ? (
             <div className="space-y-4 py-3">
-              <div className="flex justify-between border-b pb-2 text-xs text-muted-foreground"><span>Soal {currentQuestionIndex + 1} dari {cpdQuestions.length}</span><span className="font-semibold text-primary">Standar Akreditasi APSSI</span></div>
-              <h4 className="text-sm font-semibold leading-relaxed">{cpdQuestions[currentQuestionIndex]?.question}</h4>
-              <div className="space-y-2">{cpdQuestions[currentQuestionIndex]?.options.map((option, optionIndex) => (
+              <div className="flex justify-between border-b pb-2 text-xs text-muted-foreground"><span>Soal {currentQuestionIndex + 1} dari {activeQuizQuestions.length}</span><span className="font-semibold text-primary">Standar Akreditasi APSSI</span></div>
+              <h4 className="text-sm font-semibold leading-relaxed">{activeQuizQuestions[currentQuestionIndex]?.question}</h4>
+              <div className="space-y-2">{activeQuizQuestions[currentQuestionIndex]?.options.map((option, optionIndex) => (
                 <button key={option} type="button" onClick={() => { setUserAnswers((current) => ({ ...current, [currentQuestionIndex]: optionIndex })); toast.info(`Jawaban ${String.fromCharCode(65 + optionIndex)} dipilih`); }} className={cn("w-full rounded-lg border p-3 text-left text-xs transition", userAnswers[currentQuestionIndex] === optionIndex ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-secondary")}><span className="mr-2 font-mono font-bold">{String.fromCharCode(65 + optionIndex)}.</span>{option}</button>
               ))}</div>
               <div className="flex justify-between pt-2">
                 <Button variant="outline" size="sm" disabled={currentQuestionIndex === 0} onClick={() => setCurrentQuestionIndex((current) => current - 1)}>Sebelumnya</Button>
-                {currentQuestionIndex < cpdQuestions.length - 1 ? (
+                {currentQuestionIndex < activeQuizQuestions.length - 1 ? (
                   <Button size="sm" disabled={userAnswers[currentQuestionIndex] === undefined} onClick={() => setCurrentQuestionIndex((current) => current + 1)}>Selanjutnya</Button>
                 ) : (
                   <Button size="sm" disabled={userAnswers[currentQuestionIndex] === undefined} onClick={() => {
                     let correctCount = 0;
-                    cpdQuestions.forEach((question, index) => { if (userAnswers[index] === question.correctAnswer) correctCount += 1; });
-                    const finalScore = Math.round((correctCount / cpdQuestions.length) * 100);
+                    activeQuizQuestions.forEach((question, index) => { if (userAnswers[index] === question.correctAnswer) correctCount += 1; });
+                    const finalScore = Math.round((correctCount / activeQuizQuestions.length) * 100);
                     const certificateNumber = finalScore >= 75 ? `CPD-FILANESIA-${Date.now()}` : null;
                     setQuizScore(finalScore);
                     setIsQuizFinished(true);
@@ -448,9 +685,59 @@ function Page() {
       )}
 
       {role === "apssi" && (
-      <Dialog open={Boolean(selectedCoachDetail)} onOpenChange={(open) => { if (!open) setSelectedCoachDetail(null); }}>
+        <>
+          <Dialog open={isNewCourseOpen} onOpenChange={setIsNewCourseOpen}>
+            <DialogContent className="max-w-xl">
+              <DialogHeader><DialogTitle>Terbitkan Kursus CPD Baru</DialogTitle><DialogDescription>Isi data kursus yang akan tersedia bagi pelatih.</DialogDescription></DialogHeader>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-xs font-semibold sm:col-span-2">Judul Kursus<Input value={courseForm.title} onChange={(event) => setCourseForm((current) => ({ ...current, title: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Kategori<select className="h-9 rounded-md border bg-background px-3" value={courseForm.category} onChange={(event) => setCourseForm((current) => ({ ...current, category: event.target.value }))}><option>Pengembangan Pelatih</option><option>Lisensi Kepelatihan</option><option>Filanesia Spesifik</option><option>Child Safeguarding</option></select></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Format<select className="h-9 rounded-md border bg-background px-3" value={courseForm.format} onChange={(event) => setCourseForm((current) => ({ ...current, format: event.target.value }))}><option value="daring">Daring</option><option value="luring">Luring</option><option value="hybrid">Hibrida</option></select></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Tanggal Mulai<Input type="date" value={courseForm.dateStart} onChange={(event) => setCourseForm((current) => ({ ...current, dateStart: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Tanggal Selesai<Input type="date" value={courseForm.dateEnd} onChange={(event) => setCourseForm((current) => ({ ...current, dateEnd: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold sm:col-span-2">Venue / Lokasi<Input value={courseForm.venue} onChange={(event) => setCourseForm((current) => ({ ...current, venue: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Jam CPD<Input type="number" min="0.5" step="0.5" value={courseForm.cpdHours} onChange={(event) => setCourseForm((current) => ({ ...current, cpdHours: Number(event.target.value) }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Kuota Peserta<Input type="number" min="1" value={courseForm.quota} onChange={(event) => setCourseForm((current) => ({ ...current, quota: Number(event.target.value) }))} /></label>
+              </div>
+              <DialogFooter><Button variant="outline" onClick={() => setIsNewCourseOpen(false)}>Batal</Button><Button onClick={handleCreateCourse}>Terbitkan Kursus</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isNewMaterialOpen} onOpenChange={setIsNewMaterialOpen}>
+            <DialogContent className="max-w-xl">
+              <DialogHeader><DialogTitle>Tambah Materi Modul CPD</DialogTitle></DialogHeader>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-xs font-semibold sm:col-span-2">Judul Modul<Input value={materialForm.title} onChange={(event) => setMaterialForm((current) => ({ ...current, title: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Kode Modul<Input value={materialForm.moduleCode} onChange={(event) => setMaterialForm((current) => ({ ...current, moduleCode: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Kategori<Input value={materialForm.category} onChange={(event) => setMaterialForm((current) => ({ ...current, category: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold sm:col-span-2">Ringkasan<textarea className="min-h-16 rounded-md border bg-background px-3 py-2" value={materialForm.summary} onChange={(event) => setMaterialForm((current) => ({ ...current, summary: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold sm:col-span-2">Isi Materi<textarea className="min-h-28 rounded-md border bg-background px-3 py-2" value={materialForm.contentBody} onChange={(event) => setMaterialForm((current) => ({ ...current, contentBody: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Estimasi Menit<Input type="number" min="1" value={materialForm.estimatedMinutes} onChange={(event) => setMaterialForm((current) => ({ ...current, estimatedMinutes: Number(event.target.value) }))} /></label>
+              </div>
+              <DialogFooter><Button variant="outline" onClick={() => setIsNewMaterialOpen(false)}>Batal</Button><Button onClick={handleCreateMaterial}>Simpan Materi</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isNewQuestionOpen} onOpenChange={setIsNewQuestionOpen}>
+            <DialogContent className="max-w-xl">
+              <DialogHeader><DialogTitle>Tambah Pertanyaan Kuis CPD</DialogTitle></DialogHeader>
+              <div className="space-y-3">
+                <label className="grid gap-1.5 text-xs font-semibold">Kode Modul<Input value={questionForm.moduleCode} onChange={(event) => setQuestionForm((current) => ({ ...current, moduleCode: event.target.value }))} /></label>
+                <label className="grid gap-1.5 text-xs font-semibold">Pertanyaan<Input value={questionForm.question} onChange={(event) => setQuestionForm((current) => ({ ...current, question: event.target.value }))} /></label>
+                {questionForm.options.map((option, index) => (
+                  <label key={index} className="grid gap-1.5 text-xs font-semibold">Pilihan {String.fromCharCode(65 + index)}<Input value={option} onChange={(event) => setQuestionForm((current) => ({ ...current, options: current.options.map((value, optionIndex) => optionIndex === index ? event.target.value : value) }))} /></label>
+                ))}
+                <fieldset className="grid gap-2 text-xs font-semibold"><legend>Kunci Jawaban</legend><div className="flex gap-2">{[0, 1, 2, 3].map((answer) => <label key={answer} className="flex items-center gap-1 rounded-md border px-2 py-1"><input type="radio" name="correct-answer" checked={questionForm.correctAnswer === answer} onChange={() => setQuestionForm((current) => ({ ...current, correctAnswer: answer }))} />{String.fromCharCode(65 + answer)}</label>)}</div></fieldset>
+                <label className="grid gap-1.5 text-xs font-semibold">Penjelasan Jawaban<textarea className="min-h-20 rounded-md border bg-background px-3 py-2" value={questionForm.explanation} onChange={(event) => setQuestionForm((current) => ({ ...current, explanation: event.target.value }))} /></label>
+              </div>
+              <DialogFooter><Button variant="outline" onClick={() => setIsNewQuestionOpen(false)}>Batal</Button><Button onClick={handleCreateQuestion}>Simpan Pertanyaan</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={Boolean(selectedCoachDetail)} onOpenChange={(open) => { if (!open) setSelectedCoachDetail(null); }}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" />Profil Anggota Resmi APSSI</DialogTitle><DialogDescription>Data terverifikasi pada Pangkalan Data Nasional PSSI & APSSI.</DialogDescription></DialogHeader>{selectedCoachDetail && <div className="space-y-4 text-sm"><div className="rounded-xl border bg-secondary/30 p-4"><div className="flex items-center gap-3"><div className="grid h-14 w-14 place-items-center rounded-full bg-primary text-xl font-black text-primary-foreground">{selectedCoachDetail.name.split(" ").slice(0, 2).map((part) => part[0]).join("")}</div><div><h3 className="text-lg font-black">{selectedCoachDetail.name}</h3><p className="font-mono text-xs font-bold text-primary">{selectedCoachDetail.ktaNumber}</p><p className="text-xs text-muted-foreground">{selectedCoachDetail.license} · {selectedCoachDetail.dpd}</p></div></div></div><div className="grid grid-cols-2 gap-3 text-xs"><div className="rounded-lg border p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Klub / SSB Binaan</span><strong className="mt-0.5 block">{selectedCoachDetail.club}</strong></div><div className="rounded-lg border p-3"><span className="block text-[10px] font-bold uppercase text-muted-foreground">Masa Berlaku KTA</span><strong className="mt-0.5 block text-success">{selectedCoachDetail.expiresAt}</strong></div></div><div><span className="text-xs font-bold uppercase text-muted-foreground">Spesialisasi</span><p className="mt-1 rounded-md border bg-secondary/30 p-2.5 text-xs">{selectedCoachDetail.specialization}</p></div><div><span className="text-xs font-bold uppercase text-muted-foreground">Rekam Jejak</span><ul className="mt-1.5 space-y-1 text-xs">{selectedCoachDetail.careerHistory.map((history) => <li key={history} className="flex gap-2"><span className="mt-1 h-1.5 w-1.5 rounded-full bg-primary" />{history}</li>)}</ul></div><div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-xs text-success"><CheckCircle2 className="h-4 w-4" />Pakta integritas Child Safeguarding PSSI 2026 telah ditandatangani.</div></div>}<DialogFooter><Button variant="outline" onClick={() => setSelectedCoachDetail(null)}>Tutup</Button><Button onClick={() => { toast.success("KTA Digital Terverifikasi", { description: "QR Code KTA valid dan aktif." }); setSelectedCoachDetail(null); }}>Verifikasi Keaslian KTA</Button></DialogFooter></DialogContent>
       </Dialog>
+        </>
       )}
 
       {role === "pssi" && (
