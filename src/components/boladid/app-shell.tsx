@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRole } from "./role-context";
 import { roles, type RoleKey } from "@/lib/boladid-data";
@@ -176,8 +176,11 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
   const { role, setRole, assignedRoles, logout } = useRole();
   const navigate = useNavigate();
   const groups = ["Personal", "Organisasi", "Tata Kelola"];
-  const allowedRoleEntries = (Object.keys(roles) as RoleKey[]).filter((key) => assignedRoles.includes(key));
-  const currentRole = roles[role];
+  const allowedRoleEntries = (Object.keys(roles) as RoleKey[]).filter(
+    (key) => assignedRoles.includes(key) && !roles[key].inactive,
+  );
+  const currentRoleKey = roles[role].inactive ? allowedRoleEntries[0] ?? "player" : role;
+  const currentRole = roles[currentRoleKey];
   const groupDotColor = getGroupColor(currentRole.group);
   const handleLogout = () => {
     void logout()
@@ -294,9 +297,15 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { role } = useRole();
-  const nav = navByRole[role];
+  const { role, assignedRoles, setRole } = useRole();
+  const nav = roles[role].inactive ? [] : navByRole[role];
   const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    if (!roles[role].inactive) return;
+    const activeRole = assignedRoles.find((assignedRole) => !roles[assignedRole].inactive);
+    if (activeRole) setRole(activeRole);
+  }, [assignedRoles, role, setRole]);
 
   const isCapped = nav.length > 5;
   const primaryNav = isCapped ? nav.slice(0, 4) : nav;

@@ -1,35 +1,33 @@
 -- ============================================================================
 -- A-PSSI BoladID: Comprehensive Test Suite Seed Data (Strict Schema Compliant)
--- Meliputi: Smoke Test, E2E Journey, B2B Ecosystem, dan Stress Testing
 -- ============================================================================
 
 BEGIN;
 
--- ============================================================================
--- 1. SMOKE TEST & B2B: Ekosistem Federasi, Asprov, SSB, & Klub Pro
--- ============================================================================
-
--- B2B Organisasi (Menggunakan kolom riil: accreditation_star, bukan star_rating)
+-- 1. B2B Organisasi (Gunakan ON CONFLICT (slug) dan pertahankan ID eksisting)
 INSERT INTO public.organizations (
   id, slug, legal_name, org_type, accreditation_star, city, province, is_verified
 ) VALUES
-  ('11111111-1111-1111-1111-111111111111', 'pssi-pusat', 'Persatuan Sepakbola Seluruh Indonesia', 'federation', 5, 'Jakarta Pusat', 'DKI Jakarta', true),
+  ('00000000-0000-0000-0000-000000000001', 'pssi-pusat', 'Persatuan Sepakbola Seluruh Indonesia', 'federation', 5, 'Jakarta Pusat', 'DKI Jakarta', true),
   ('22222222-2222-2222-2222-222222222222', 'asprov-jabar', 'Asosiasi Provinsi PSSI Jawa Barat', 'asprov', 4, 'Bandung', 'Jawa Barat', true),
-  ('33333333-3333-3333-3333-333333333333', 'ssb-garuda-muda', 'SSB Garuda Muda Bandung Pratama', 'ssb', 3, 'Bandung', 'Jawa Barat', true),
-  ('44444444-4444-4444-4444-444444444444', 'persib-bandung-pro-academy', 'PT Persib Bandung Bermartabat - Pro Academy', 'club', 4, 'Bandung', 'Jawa Barat', true)
-ON CONFLICT (id) DO UPDATE SET
+  ('11111111-1111-1111-1111-111111111111', 'ssb-garuda-muda', 'SSB Garuda Muda Bandung Pratama', 'ssb', 3, 'Bandung', 'Jawa Barat', true),
+  ('55555555-5555-5555-5555-555555555555', 'persib-bandung-pro-academy', 'PT Persib Bandung Bermartabat - Pro Academy', 'club', 4, 'Bandung', 'Jawa Barat', true)
+ON CONFLICT (slug) DO UPDATE SET
+  legal_name = EXCLUDED.legal_name,
   is_verified = EXCLUDED.is_verified,
   accreditation_star = EXCLUDED.accreditation_star;
 
--- B2B Tim / Kelompok Umur
+-- 2. B2B Tim / Kelompok Umur
 INSERT INTO public.teams (id, organization_id, name, age_category)
 VALUES
-  ('33333333-3333-3333-3333-333333333334', '33333333-3333-3333-3333-333333333333', 'Garuda Muda U-12', 'KU-12'),
-  ('33333333-3333-3333-3333-333333333335', '33333333-3333-3333-3333-333333333333', 'Garuda Muda U-14', 'KU-14'),
-  ('44444444-4444-4444-4444-444444444445', '44444444-4444-4444-4444-444444444444', 'Persib Elite Pro Academy U-16', 'KU-16')
-ON CONFLICT (id) DO NOTHING;
+  ('33333333-3333-3333-3333-333333333334', '11111111-1111-1111-1111-111111111111', 'Garuda Muda U-12 Development', 'KU-12'),
+  ('33333333-3333-3333-3333-333333333335', '11111111-1111-1111-1111-111111111111', 'Garuda Muda U-14 Youth Filanesia', 'KU-14'),
+  ('66666666-6666-6666-6666-666666666661', '55555555-5555-5555-5555-555555555555', 'Persib Bandung EPA U-16', 'U-16')
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  age_category = EXCLUDED.age_category;
 
--- B2B Transaksi Afiliasi & Iuran (Invoices)
+-- 3. B2B Transaksi Afiliasi & Iuran (Invoices)
 INSERT INTO public.invoices (
   id, organization_id, user_id, title, category, amount, status, due_date, paid_at, receipt_number
 )
@@ -46,19 +44,15 @@ SELECT
   seed.receipt_number
 FROM (
   VALUES
-    ('e1111111-1111-1111-1111-111111111101'::uuid, '33333333-3333-3333-3333-333333333333'::uuid, 'Akreditasi SSB Bintang 3', 'iuran', 3500000.00, 'paid', CURRENT_DATE - 15, CURRENT_TIMESTAMP - interval '14 days', 'RCP-B2B-2026-001'),
-    ('e1111111-1111-1111-1111-111111111102'::uuid, '44444444-4444-4444-4444-444444444444'::uuid, 'Registrasi EPA U-16 Soeratin', 'kompetisi', 15000000.00, 'unpaid', CURRENT_DATE + 30, NULL, NULL)
+    ('e1111111-1111-1111-1111-111111111101'::uuid, '11111111-1111-1111-1111-111111111111'::uuid, 'Akreditasi SSB Bintang 3', 'iuran', 3500000.00, 'paid', CURRENT_DATE - 15, CURRENT_TIMESTAMP - interval '14 days', 'RCP-B2B-2026-001'),
+    ('e1111111-1111-1111-1111-111111111102'::uuid, '55555555-5555-5555-5555-555555555555'::uuid, 'Registrasi EPA U-16 Soeratin', 'kompetisi', 15000000.00, 'unpaid', CURRENT_DATE + 30, NULL, NULL)
 ) AS seed(id, organization_id, title, category, amount, status, due_date, paid_at, receipt_number)
 CROSS JOIN LATERAL (
   SELECT id FROM auth.users ORDER BY created_at LIMIT 1
 ) AS u
 ON CONFLICT (id) DO NOTHING;
 
--- ============================================================================
--- 2. E2E JOURNEY TEST: Siklus Hidup Atlet Utama (BID-3273-009121)
--- ============================================================================
-
--- Identitas Pemain (BID)
+-- 4. Identitas Pemain (BID)
 INSERT INTO public.football_ids (
   id, user_id, bid_number, nik_hash, nisn, birth_date, birth_place, gender, preferred_foot, primary_position, status
 ) VALUES (
@@ -73,7 +67,7 @@ INSERT INTO public.football_ids (
   'verified'
 ) ON CONFLICT (bid_number) DO NOTHING;
 
--- Perwalian & Persetujuan Orang Tua
+-- 5. Perwalian & Persetujuan Orang Tua
 INSERT INTO public.guardianships (
   id, parent_user_id, player_id, relation_type, consent_medical, consent_media, consent_safeguarding, status, consent_signed_at
 )
@@ -101,15 +95,15 @@ SELECT
 WHERE EXISTS (SELECT 1 FROM public.guardianships WHERE id = 'g1111111-1111-1111-1111-111111111101')
 ON CONFLICT (id) DO NOTHING;
 
--- Roster Atlet di SSB Garuda Muda & Persib EPA
+-- 6. Roster Atlet di SSB Garuda Muda & Persib EPA
 INSERT INTO public.rosters (
   id, team_id, football_id, jersey_number, position, is_active
 ) VALUES
   ('r1111111-1111-1111-1111-111111111101', '33333333-3333-3333-3333-333333333335', 'f1111111-1111-1111-1111-111111111101', 10, 'Gelandang Serang', true),
-  ('r1111111-1111-1111-1111-111111111102', '44444444-4444-4444-4444-444444444445', 'f1111111-1111-1111-1111-111111111101', 19, 'Penyerang Sayap', true)
+  ('r1111111-1111-1111-1111-111111111102', '66666666-6666-6666-6666-666666666661', 'f1111111-1111-1111-1111-111111111101', 19, 'Penyerang Sayap', true)
 ON CONFLICT (team_id, football_id) DO NOTHING;
 
--- Asuransi Atlet
+-- 7. Asuransi Atlet
 INSERT INTO public.insurance_policies (
   id, athlete_football_id, provider_name, policy_number, coverage_type, premium_amount, valid_from, valid_until, status
 ) VALUES (
@@ -124,7 +118,7 @@ INSERT INTO public.insurance_policies (
   'active'
 ) ON CONFLICT (provider_name, policy_number) DO NOTHING;
 
--- Rapor Filanesia 5 Pilar
+-- 8. Rapor Filanesia 5 Pilar
 INSERT INTO public.filanesia_assessments (
   id, football_id, evaluator_id, quarter,
   teknik, taktik, fisik, mental, sosial,
@@ -141,7 +135,7 @@ SELECT
 FROM (SELECT id FROM auth.users ORDER BY created_at LIMIT 1) AS u
 ON CONFLICT (id) DO NOTHING;
 
--- Scouting Radar & Pemantauan Bakat (Menggunakan format JSONB pillars yang valid)
+-- 9. Scouting Radar & Pemantauan Bakat (JSONB pillars valid)
 INSERT INTO public.scout_observations (
   id, scout_user_id, athlete_football_id, observed_at, minutes_observed,
   pillars, strengths, weaknesses, recommendation, status
@@ -166,7 +160,7 @@ SELECT
 FROM (SELECT id FROM auth.users ORDER BY created_at LIMIT 1) AS u
 ON CONFLICT (id) DO NOTHING;
 
--- Insiden Pertandingan Resmi
+-- 10. Insiden Pertandingan Resmi
 INSERT INTO public.match_incidents (
   id, match_id, minute, incident_type, team_id, player_id
 )
@@ -180,7 +174,7 @@ SELECT
 FROM (SELECT id FROM public.matches ORDER BY created_at LIMIT 1) AS m
 ON CONFLICT (id) DO NOTHING;
 
--- Pelaporan Safeguarding (Deskripsi antara 20 dan 10000 karakter)
+-- 11. Pelaporan Safeguarding
 INSERT INTO public.safeguarding_reports (
   id, reporter_user_id, incident_category, description, is_anonymous, status
 ) VALUES (
@@ -192,11 +186,7 @@ INSERT INTO public.safeguarding_reports (
   'under_review'::public.report_status
 ) ON CONFLICT (id) DO NOTHING;
 
--- ============================================================================
--- 3. STRESS TEST & CONCURRENCY: Batch 100 Pemain & 100 Log Presensi
--- ============================================================================
-
--- Batch 100 Identitas Football ID (Simulasi Load Roster & Index Scanning)
+-- 12. STRESS TEST: Batch 100 Atlet Football ID
 INSERT INTO public.football_ids (
   id, bid_number, nik_hash, nisn, birth_date, birth_place, gender, preferred_foot, primary_position, status
 )
@@ -219,7 +209,7 @@ SELECT
 FROM generate_series(1, 100) AS s(i)
 ON CONFLICT (bid_number) DO NOTHING;
 
--- Penempatan Roster Massal ke Skuad U-14
+-- 13. STRESS TEST: Penempatan Roster Massal ke Skuad U-14
 INSERT INTO public.rosters (team_id, football_id, jersey_number, position, is_active)
 SELECT
   '33333333-3333-3333-3333-333333333335'::uuid,
@@ -231,7 +221,7 @@ FROM public.football_ids f
 WHERE f.bid_number LIKE 'BID-TEST-%'
 ON CONFLICT (team_id, football_id) DO NOTHING;
 
--- Batch 100 Log Presensi Massal (Menggunakan enum valid: hadir / izin)
+-- 14. STRESS TEST: Batch 100 Log Presensi Massal
 INSERT INTO public.attendance_logs (
   session_id, football_id, status, checkin_method, recorded_at, synced_from_offline
 )
@@ -249,7 +239,7 @@ CROSS JOIN LATERAL (
 WHERE f.bid_number LIKE 'BID-TEST-%'
 ON CONFLICT (session_id, football_id) DO NOTHING;
 
--- Audit Log Sistem atas Eksekusi Pengujian
+-- 15. Audit Log Eksekusi Test Suite
 INSERT INTO public.audit_logs (
   actor_user_id, event_code, domain, action, subject_id, sha256_hash, payload_diff
 )
@@ -270,3 +260,4 @@ FROM (SELECT id FROM auth.users ORDER BY created_at LIMIT 1) AS u
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
+

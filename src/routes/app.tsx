@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/boladid/app-shell";
+import { RouteAccessGuard } from "@/components/boladid/route-guard";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/app")({
@@ -42,7 +43,9 @@ function AuthenticatedApp() {
 
   return (
     <AppShell>
-      <Outlet />
+      <RouteAccessGuard>
+        <Outlet />
+      </RouteAccessGuard>
     </AppShell>
   );
 }

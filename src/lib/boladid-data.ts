@@ -1,6 +1,6 @@
 export type RoleKey = "player" | "parent" | "coach" | "academy" | "apssi" | "pssi" | "referee" | "competition" | "scout" | "club" | "admin";
 
-export const roles: Record<RoleKey, { label: string; scope: string; group: string }> = {
+export const roles: Record<RoleKey, { label: string; scope: string; group: string; inactive?: boolean }> = {
   player: { label: "Pemain", scope: "Rizky Pratama · U-15", group: "Personal" },
   parent: { label: "Orang Tua / Wali", scope: "Wali dari 2 anak", group: "Personal" },
   coach: { label: "Pelatih", scope: "SSB Garuda Muda · Lisensi C AFC", group: "Personal" },
@@ -10,7 +10,7 @@ export const roles: Record<RoleKey, { label: string; scope: string; group: strin
   pssi: { label: "PSSI / Asprov", scope: "Asprov Jawa Barat", group: "Tata Kelola" },
   referee: { label: "Wasit & Match Official", scope: "Wasit Lisensi C1 Nasional · Asprov Jabar", group: "Tata Kelola" },
   scout: { label: "Pemandu Bakat (Scout)", scope: "Pemandu Bakat EPA & Timnas Junior", group: "Personal" },
-  club: { label: "Klub Profesional / EPA", scope: "Akademi Elit Pro U-16", group: "Organisasi" },
+  club: { label: "Klub Profesional / EPA", scope: "Akademi Elit Pro U-16 (Nonaktif Sementara)", group: "Organisasi", inactive: true },
   admin: { label: "Platform Admin", scope: "Pusat Data A-PSSI / PSSI", group: "Tata Kelola" },
 };
 
