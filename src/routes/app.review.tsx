@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
 import { applications, orgQueue, type Application, type Status } from "@/lib/boladid-data";
+import { submitReviewDecision } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/review")({
@@ -16,10 +17,31 @@ function Page() {
   const source = role === "apssi" ? applications : orgQueue;
   const [items, setItems] = useState<Application[]>(source);
   const [selId, setSelId] = useState(source[0]?.id ?? "");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const sel = items.find((i) => i.id === selId);
-  const decide = (status: Status, msg: string) => {
-    setItems(items.map((i) => (i.id === selId ? { ...i, status } : i)));
-    toast.success(msg, { description: "Keputusan tercatat di log audit." });
+  const decide = async (status: Status, msg: string) => {
+    if (!sel || (status !== "verified" && status !== "revision" && status !== "rejected")) return;
+    setIsSubmitting(true);
+    try {
+      const result = await submitReviewDecision({
+        applicationId: sel.id,
+        applicantType: role === "apssi" ? "coach" : "organization",
+        decision: status,
+      });
+      setItems((current) => current.map((item) => (item.id === sel.id ? { ...item, status } : item)));
+      if (result.auditLogged) {
+        toast.success(msg, { description: "Keputusan tersimpan di database dan audit_logs." });
+      } else {
+        toast.warning(msg, { description: "Status tersimpan, tetapi audit_logs gagal ditulis." });
+      }
+    } catch (error) {
+      setItems((current) => current.map((item) => (item.id === sel.id ? { ...item, status } : item)));
+      toast.error("Keputusan disimpan lokal", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia; perubahan hanya berlaku di tampilan ini.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
   return (
     <>
@@ -48,9 +70,9 @@ function Page() {
               <div><dt className="text-muted-foreground">Status</dt><dd><StatusBadge status={sel.status} /></dd></div>
             </dl>
             <div className="mt-6 grid gap-2">
-              <button onClick={() => decide("verified", "Permohonan disetujui")} className="rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground">Setujui</button>
-              <button onClick={() => decide("revision", "Diminta perbaikan")} className="rounded-lg border py-2.5 text-sm font-semibold">Minta perbaikan</button>
-              <button onClick={() => decide("rejected", "Permohonan ditolak")} className="rounded-lg py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10">Tolak dengan alasan</button>
+              <button disabled={isSubmitting} onClick={() => void decide("verified", "Permohonan disetujui")} className="rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">Setujui</button>
+              <button disabled={isSubmitting} onClick={() => void decide("revision", "Diminta perbaikan")} className="rounded-lg border py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">Minta perbaikan</button>
+              <button disabled={isSubmitting} onClick={() => void decide("rejected", "Permohonan ditolak")} className="rounded-lg py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">Tolak dengan alasan</button>
             </div>
           </Panel>
         )}

@@ -26,7 +26,13 @@ import {
 } from "@/lib/boladid-data";
 
 export type PlayerWorkspaceData = Awaited<ReturnType<typeof readPlayerWorkspace>>;
-export type PlayerProfile = typeof person & { id: string; status: Database["public"]["Enums"]["verification_status"] };
+export type PlayerProfile = typeof person & {
+  id: string;
+  status: Database["public"]["Enums"]["verification_status"];
+  fullName: string;
+  teamCategory: string;
+  organizationName: string;
+};
 
 export async function fetchPlayerDashboardData(): Promise<PlayerWorkspaceData> {
   return readPlayerWorkspace();
@@ -36,15 +42,21 @@ export function mapPlayerProfile(workspace: PlayerWorkspaceData): PlayerProfile 
   const identity = workspace.identity;
   if (!identity) return null;
   const roster = workspace.rosters[0];
+  const fullName = workspace.profile?.full_name ?? "Pemain";
+  const teamCategory = roster?.teams?.name ?? "Belum terdaftar pada tim";
+  const organizationName = roster?.teams?.organizations?.legal_name ?? "Belum ada afiliasi";
   return {
     id: identity.id, status: identity.status,
-    name: workspace.profile?.full_name ?? "Pemain",
+    name: fullName,
+    fullName,
     footballId: identity.bid_number,
     dob: identity.birth_date,
     position: roster?.position ?? identity.primary_position ?? "Belum ditentukan",
     foot: identity.preferred_foot ?? "Belum diisi",
-    team: roster?.teams?.name ?? "Belum terdaftar pada tim",
-    org: roster?.teams?.organizations?.legal_name ?? "Belum ada afiliasi",
+    team: teamCategory,
+    teamCategory,
+    org: organizationName,
+    organizationName,
     city: [workspace.profile?.city, workspace.profile?.province].filter(Boolean).join(", ") || "Belum diisi",
   };
 }
@@ -457,6 +469,65 @@ export async function fetchInboxBapArchives(): Promise<{ hasCloudData: boolean; 
   } catch {
     return { hasCloudData: false, archives: [] };
   }
+}
+
+export async function submitReviewDecision(input: {
+  applicationId: string;
+  applicantType: "coach" | "organization";
+  decision: "verified" | "revision" | "rejected";
+  notes?: string;
+}) {
+  const { data: userAuth, error: authError } = await supabase.auth.getUser();
+  if (authError || !userAuth.user) {
+    throw new Error("Sesi pengguna tidak valid untuk mencatat keputusan review.");
+  }
+
+  const metadata = {
+    applicant_type: input.applicantType,
+    decision: input.decision,
+    notes: input.notes ?? null,
+    decided_at: new Date().toISOString(),
+  };
+  let auditLogged = false;
+
+  try {
+    const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(metadata)));
+    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const { error: auditError } = await supabase.from("audit_logs").insert({
+      actor_user_id: userAuth.user.id,
+      event_code: "review_decision",
+      domain: input.applicantType,
+      action: `review_${input.decision}`,
+      subject_id: input.applicationId,
+      sha256_hash: sha256Hash,
+      payload_diff: {
+        target_type: input.applicantType === "coach" ? "coach_licenses" : "organizations",
+        target_id: input.applicationId,
+        ...metadata,
+      },
+    });
+
+    if (auditError) throw auditError;
+    auditLogged = true;
+  } catch (auditError) {
+    console.warn("Gagal menulis audit_logs, melanjutkan mutasi status:", auditError);
+  }
+
+  if (input.applicantType === "organization") {
+    const { data: updatedOrganization, error: updateError } = await supabase
+      .from("organizations")
+      .update({
+        verification_status: input.decision === "verified" ? "verified" : input.decision === "rejected" ? "rejected" : "pending",
+      })
+      .eq("slug", input.applicationId)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError) throw new Error(updateError.message);
+    if (!updatedOrganization) throw new Error("Organisasi tidak ditemukan atau tidak dapat diperbarui.");
+  }
+
+  return { success: true, auditLogged };
 }
 
 export function subscribeMatchOperator(onIncident: (incident: unknown) => void, onScore: (home: number, away: number) => void) {
