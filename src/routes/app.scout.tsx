@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   CalendarDays, CheckCircle2, ClipboardList, FileText, MapPin,
@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { scoutProfiles } from "@/lib/boladid-data";
-import { saveScoutObservation } from "@/lib/data-adapter";
+import { fetchScoutWorkspaceData, saveScoutObservation } from "@/lib/data-adapter";
 
 const meta = "Radar Filanesia, watchlist rahasia, dan agenda scouting pemain muda berdasarkan wilayah.";
 const scoutingAgenda = [
@@ -98,6 +98,8 @@ function Page() {
   const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState("prospects");
   const [observations, setObservations] = useState<MatchObservationRecord[]>(initialObservations);
+  const [agenda, setAgenda] = useState(scoutingAgenda);
+  const [isLiveCloud, setIsLiveCloud] = useState(false);
   const [isObservationOpen, setIsObservationOpen] = useState(false);
   const [selectedObsPlayer, setSelectedObsPlayer] = useState(scoutProfiles[0]?.name ?? "Rizky Pratama");
   const [matchEvent, setMatchEvent] = useState("Liga Grassroots Jabar U-15");
@@ -114,6 +116,32 @@ function Page() {
   const [legalConsentChecked, setLegalConsentChecked] = useState(false);
   const [dossierRecord, setDossierRecord] = useState<MatchObservationRecord | null>(null);
 
+  useEffect(() => {
+    void fetchScoutWorkspaceData().then((workspace) => {
+      if (!workspace.hasCloudData) return;
+      setIsLiveCloud(true);
+      if (workspace.observations.length) {
+        setObservations(workspace.observations.map((observation) => ({
+          id: observation.id,
+          playerName: observation.playerName,
+          playerClub: observation.playerClub,
+          ageCategory: observation.ageCategory,
+          matchEvent: observation.matchEvent,
+          opponent: observation.opponent,
+          date: observation.date,
+          scoutName: observation.scoutName,
+          minutesObserved: observation.minutesObserved,
+          pillars: observation.pillars,
+          strengths: observation.strengths,
+          weaknesses: observation.weaknesses,
+          recommendation: observation.recommendation,
+          status: observation.status,
+        })));
+      }
+      if (workspace.agenda.length) setAgenda(workspace.agenda);
+    }).catch(() => setIsLiveCloud(false));
+  }, []);
+
   const filteredPlayers = scoutProfiles.filter((player) => {
     const ageGroup = player.age <= 13 ? "U-13" : player.age <= 15 ? "U-15" : "U-17";
     const position = player.position === "Striker" ? "Penyerang" : player.position;
@@ -128,40 +156,43 @@ function Page() {
     setDraftNote(savedNotes[player.name] ?? player.note);
   };
 
-  const handleCreateObservation = () => {
+  const handleCreateObservation = async () => {
     const matched = scoutProfiles.find((player) => player.name === selectedObsPlayer);
-    const record: MatchObservationRecord = {
-      id: `OBS-2026-${String(observations.length + 81).padStart(3, "0")}`,
-      playerName: selectedObsPlayer,
-      playerClub: matched?.club ?? "SSB Garuda Muda Bandung",
-      ageCategory: "U-15",
-      matchEvent,
-      opponent,
-      date: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
-      scoutName: "Coach Danurwindo (PSSI Scout)",
-      minutesObserved,
-      pillars: obsPillars,
-      strengths: strengths || "Pengambilan keputusan cepat dan postur proporsional.",
-      weaknesses: weaknesses || "Stamina pada 15 menit akhir perlu ditingkatkan.",
-      recommendation,
-      status: "Finalized",
-    };
-    setObservations((current) => [record, ...current]);
-    setIsObservationOpen(false);
-    void saveScoutObservation({
-      athleteName: selectedObsPlayer,
-      observedAt: new Date().toISOString().slice(0, 10),
-      minutesObserved,
-      pillars: obsPillars,
-      strengths,
-      weaknesses,
-      recommendation,
-      status: "finalized",
-    }).then(() => {
-      toast.success("Lembar Observasi Lapangan Berhasil Disimpan", { description: `Data ${selectedObsPlayer} masuk ke riwayat scouting.` });
-    }).catch((error) => {
+    try {
+      await saveScoutObservation({
+        athleteName: selectedObsPlayer,
+        observedAt: new Date().toISOString().slice(0, 10),
+        minutesObserved,
+        pillars: obsPillars,
+        strengths,
+        weaknesses,
+        recommendation,
+        status: "finalized",
+      });
+
+      const record: MatchObservationRecord = {
+        id: `OBS-2026-${String(observations.length + 81).padStart(3, "0")}`,
+        playerName: selectedObsPlayer,
+        playerClub: matched?.club ?? "SSB Garuda Muda Bandung",
+        ageCategory: "U-15",
+        matchEvent,
+        opponent,
+        date: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+        scoutName: "Coach Danurwindo (PSSI Scout)",
+        minutesObserved,
+        pillars: obsPillars,
+        strengths: strengths || "Pengambilan keputusan cepat dan postur proporsional.",
+        weaknesses: weaknesses || "Stamina pada 15 menit akhir perlu ditingkatkan.",
+        recommendation,
+        status: "Finalized",
+      };
+      setObservations((current) => [record, ...current]);
+      setIsLiveCloud(true);
+      setIsObservationOpen(false);
+      toast.success("Laporan observasi berhasil disimpan ke Supabase", { description: `Data ${selectedObsPlayer} masuk ke riwayat scouting.` });
+    } catch (error) {
       toast.error("Observasi belum tersimpan", { description: error instanceof Error ? error.message : "Coba kembali." });
-    });
+    }
   };
 
   const handleOpenContactModal = (player: (typeof scoutProfiles)[number]) => {
@@ -200,7 +231,7 @@ function Page() {
       <PageHeader
         title="Pemandu Bakat (Talent Scouting)"
         subtitle="Radar Filanesia, lembar observasi tribun, dan alur perizinan kontak wali berstandar UU PDP."
-        actions={<Button onClick={() => setIsObservationOpen(true)} className="gap-2"><Plus className="h-4 w-4" /> Lembar Observasi Tribun</Button>}
+        actions={<div className="flex flex-wrap gap-2">{isLiveCloud && <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700">Terhubung Cloud (Supabase)</Badge>}<Button onClick={() => setIsObservationOpen(true)} className="gap-2"><Plus className="h-4 w-4" /> Lembar Observasi Tribun</Button></div>}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
@@ -234,7 +265,7 @@ function Page() {
               {filteredPlayers.length ? <div className="grid gap-3 sm:grid-cols-2">{filteredPlayers.map((player) => <article key={player.name} className="flex flex-col justify-between rounded-lg border bg-background p-4"><div><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate font-semibold">{player.name}</h3><p className="mt-0.5 text-xs text-muted-foreground">{player.club} · U-{player.age <= 13 ? 13 : player.age <= 15 ? 15 : 17}</p></div><Badge variant="secondary">Potensi {player.potential}</Badge></div><div className="mt-3 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{player.position === "Striker" ? "Penyerang" : player.position} · {player.foot}</span><span>{player.goals} gol</span><span>{player.assists} assist</span></div><div className="mt-3 flex items-start justify-between gap-2 border-t pt-3"><div><div className="text-[11px] font-semibold uppercase text-muted-foreground">Evaluasi Internal</div><p className="mt-1 line-clamp-2 text-xs">{savedNotes[player.name] ?? player.note}</p></div><button aria-label={`Edit catatan ${player.name}`} onClick={() => openNote(player)} className="shrink-0 rounded-md border p-1.5 hover:bg-secondary"><PencilLine className="h-4 w-4" /></button></div></div><Button variant="outline" size="sm" onClick={() => handleOpenContactModal(player)} className="mt-4 w-full gap-1.5 border-primary/30 text-primary"><ShieldCheck className="h-3.5 w-3.5" /> Ajukan Kontak Wali (UU PDP)</Button></article>)}</div> : <p className="py-8 text-center text-sm text-muted-foreground">Tidak ada prospek yang cocok dengan filter ini.</p>}
             </Panel>
 
-            <Panel title="Kalender Agenda Scouting Lapangan" action={<CalendarDays className="h-4 w-4 text-muted-foreground" />} className="lg:col-span-2"><ul className="divide-y">{scoutingAgenda.map((agenda) => <li key={agenda.event} className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div><div className="font-semibold">{agenda.event}</div><div className="mt-1 text-xs text-muted-foreground">{agenda.date} · {agenda.venue}</div><div className="mt-2 text-sm">{agenda.recommendations}</div></div><span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent"><MapPin className="h-3.5 w-3.5" /> Pemantauan Langsung di Tribun</span></li>)}</ul></Panel>
+            <Panel title="Kalender Agenda Scouting Lapangan" action={<CalendarDays className="h-4 w-4 text-muted-foreground" />} className="lg:col-span-2"><ul className="divide-y">{agenda.map((agendaItem) => <li key={agendaItem.event} className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div><div className="font-semibold">{agendaItem.event}</div><div className="mt-1 text-xs text-muted-foreground">{agendaItem.date} · {agendaItem.venue}</div><div className="mt-2 text-sm">{agendaItem.recommendations}</div></div><span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent"><MapPin className="h-3.5 w-3.5" /> Pemantauan Langsung di Tribun</span></li>)}</ul></Panel>
           </div>
         </TabsContent>
 

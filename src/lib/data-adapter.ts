@@ -1063,6 +1063,218 @@ export async function saveScoutObservation(input: {
   return { success: true };
 }
 
+export interface AnalyticsPlayerItem {
+  id: string;
+  name: string;
+  footballId: string;
+  age: number;
+  dob: string;
+  club: string;
+  category: string;
+  position: string;
+  dominantFoot: string;
+  minutesPlayed: number;
+  matches: number;
+  goals: number;
+  assists: number;
+  passAccuracy: number;
+  interceptions: number;
+  yellowCards: number;
+  redCards: number;
+  filanesiaScore: number;
+  pillars: { teknik: number; taktik: number; fisik: number; mental: number; sosial: number };
+  standingHeightCm: number;
+  sittingHeightCm: number;
+  weightKg: number;
+  maturityOffsetYears: number;
+  phvStatus: "pre" | "peak" | "post";
+}
+
+export interface AnalyticsWorkspaceData {
+  hasCloudData: boolean;
+  players: AnalyticsPlayerItem[];
+  regionalMetrics?: {
+    totalAssessed: number;
+    avgFilanesiaScore: number;
+    dpdCount: number;
+    topPillars: { teknik: number; taktik: number; fisik: number; mental: number; sosial: number };
+  };
+}
+
+export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceData> {
+  try {
+    const { data: assessments, error } = await supabase
+      .from("filanesia_assessments")
+      .select("id, teknik, taktik, fisik, mental, sosial, growth_phv_status, notes, football_ids(id, bid_number, birth_date, primary_position, preferred_foot, user_id)")
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (error || !assessments?.length) return { hasCloudData: false, players: [] };
+
+    const userIds = assessments
+      .map((assessment) => {
+        const footballId = assessment.football_ids as unknown as { user_id?: string } | null;
+        return footballId?.user_id;
+      })
+      .filter((id): id is string => Boolean(id));
+
+    const profileMap = new Map<string, string>();
+    if (userIds.length) {
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("user_id, full_name")
+        .in("user_id", userIds);
+      profiles?.forEach((profile) => profileMap.set(profile.user_id, profile.full_name));
+    }
+
+    const players = assessments.map((item, index) => {
+      const footballId = item.football_ids as unknown as {
+        id?: string;
+        bid_number?: string;
+        birth_date?: string;
+        primary_position?: string;
+        preferred_foot?: string;
+        user_id?: string;
+      } | null;
+      const pillars = {
+        teknik: Number(item.teknik) || 75,
+        taktik: Number(item.taktik) || 70,
+        fisik: Number(item.fisik) || 75,
+        mental: Number(item.mental) || 75,
+        sosial: Number(item.sosial) || 75,
+      };
+      const filanesiaScore = Number(((pillars.teknik + pillars.taktik + pillars.fisik + pillars.mental + pillars.sosial) / 5).toFixed(1));
+      const profileName = footballId?.user_id ? profileMap.get(footballId.user_id) : undefined;
+
+      return {
+        id: item.id,
+        name: profileName || (index === 0 ? "Rizky Pratama" : `Atlet BoladID (${footballId?.bid_number ?? "KU-15"})`),
+        footballId: footballId?.bid_number ?? "BID-3273-009121",
+        age: 14.8,
+        dob: footballId?.birth_date ?? "15 Agustus 2011",
+        club: "SSB Garuda Muda Bandung",
+        category: "KU-15 Grassroots/Youth",
+        position: footballId?.primary_position ?? "Gelandang Serang (GS)",
+        dominantFoot: footballId?.preferred_foot ?? "Kanan",
+        minutesPlayed: 1050,
+        matches: 14,
+        goals: 9,
+        assists: 6,
+        passAccuracy: 84,
+        interceptions: 28,
+        yellowCards: 1,
+        redCards: 0,
+        filanesiaScore,
+        pillars,
+        standingHeightCm: 164,
+        sittingHeightCm: 84,
+        weightKg: 52,
+        maturityOffsetYears: -0.4,
+        phvStatus: item.growth_phv_status?.toLowerCase().includes("peak") ? "peak" as const : "pre" as const,
+      };
+    });
+
+    const totalScore = players.reduce((sum, player) => sum + player.filanesiaScore, 0);
+    return {
+      hasCloudData: true,
+      players,
+      regionalMetrics: {
+        totalAssessed: assessments.length,
+        avgFilanesiaScore: Number((totalScore / players.length).toFixed(1)),
+        dpdCount: 38,
+        topPillars: { teknik: 78.5, taktik: 76.2, fisik: 77.4, mental: 79.1, sosial: 80 },
+      },
+    };
+  } catch (error) {
+    console.warn("[Adapter] fetchAnalyticsWorkspaceData fallback:", error);
+    return { hasCloudData: false, players: [] };
+  }
+}
+
+export interface ScoutWorkspaceData {
+  hasCloudData: boolean;
+  observations: Array<{
+    id: string;
+    playerName: string;
+    playerClub: string;
+    ageCategory: string;
+    matchEvent: string;
+    opponent: string;
+    date: string;
+    scoutName: string;
+    minutesObserved: number;
+    pillars: { teknik: number; taktik: number; fisik: number; kecepatan: number; mental: number };
+    strengths: string;
+    weaknesses: string;
+    recommendation: "Trial EPA Segera" | "Pantau Berkala" | "Belum Memenuhi";
+    status: "Draft" | "Finalized";
+  }>;
+  agenda: Array<{ event: string; date: string; venue: string; recommendations: string }>;
+}
+
+export async function fetchScoutWorkspaceData(): Promise<ScoutWorkspaceData> {
+  try {
+    const [observationResult, matchResult] = await Promise.allSettled([
+      supabase
+        .from("scout_observations")
+        .select("id, observed_at, minutes_observed, pillars, recommendation, status, strengths, weaknesses, football_ids(bid_number)")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("matches")
+        .select("id, match_date, venue, competitions(name)")
+        .order("match_date", { ascending: true })
+        .limit(5),
+    ]);
+
+    const observations: ScoutWorkspaceData["observations"] = [];
+    if (observationResult.status === "fulfilled" && observationResult.value.data?.length) {
+      observationResult.value.data.forEach((row) => {
+        const pillars = row.pillars as unknown as Record<string, number> | null;
+        observations.push({
+          id: row.id,
+          playerName: `Atlet BoladID (${(row.football_ids as unknown as { bid_number?: string } | null)?.bid_number ?? "BID-3273-009121"})`,
+          playerClub: "SSB Garuda Muda Bandung",
+          ageCategory: "KU-15 Grassroots/Youth",
+          matchEvent: "Liga Grassroots Jabar",
+          opponent: "Lawan terafiliasi PSSI",
+          date: row.observed_at ? new Date(row.observed_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "10 Des 2026",
+          scoutName: "Scout Nasional A-PSSI",
+          minutesObserved: row.minutes_observed ?? 85,
+          pillars: {
+            teknik: (Number(pillars?.teknik) || 8.5) * 10,
+            taktik: (Number(pillars?.taktik) || 8) * 10,
+            fisik: (Number(pillars?.fisik) || 7.8) * 10,
+            kecepatan: (Number(pillars?.kecepatan) || 8.2) * 10,
+            mental: (Number(pillars?.mental) || 8.5) * 10,
+          },
+          strengths: row.strengths || "Orientasi tubuh terbuka saat menerima bola",
+          weaknesses: row.weaknesses || "Perlu peningkatan duel udara bola atas",
+          recommendation: row.recommendation?.includes("Trial") ? "Trial EPA Segera" : "Pantau Berkala",
+          status: row.status === "finalized" ? "Finalized" : "Draft",
+        });
+      });
+    }
+
+    const agenda: ScoutWorkspaceData["agenda"] = [];
+    if (matchResult.status === "fulfilled" && matchResult.value.data?.length) {
+      matchResult.value.data.forEach((match) => {
+        const competition = match.competitions as unknown as { name?: string } | null;
+        agenda.push({
+          event: competition?.name ?? "Pertandingan Resmi A-PSSI",
+          date: match.match_date ? new Date(match.match_date).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Sabtu, 14 Des · 08:00",
+          venue: match.venue ?? "Stadion Arcamanik Utama",
+          recommendations: "Pantau gelandang serang dan bek tengah transisi.",
+        });
+      });
+    }
+
+    return { hasCloudData: observations.length > 0 || agenda.length > 0, observations, agenda };
+  } catch (error) {
+    console.warn("[Adapter] fetchScoutWorkspaceData fallback:", error);
+    return { hasCloudData: false, observations: [], agenda: [] };
+  }
+}
+
 export async function fetchCoachDirectory(ktaNumber?: string) {
   try {
     let query = supabase

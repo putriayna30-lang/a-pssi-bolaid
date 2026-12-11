@@ -15,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { fetchPlayerDashboardData } from "@/lib/data-adapter";
+import { fetchPlayerDashboardData, fetchAnalyticsWorkspaceData, type AnalyticsPlayerItem } from "@/lib/data-adapter";
+import { useRole } from "@/components/boladid/role-context";
 
 export const Route = createFileRoute("/app/analytics")({
   head: () => ({
@@ -113,6 +114,7 @@ function PHVCurve({ player }: { player: PlayerProfile }) {
 }
 
 export function AnalyticsWorkspacePage() {
+  const { role } = useRole();
   const [playerAId, setPlayerAId] = useState("P-01");
   const [playerBId, setPlayerBId] = useState("P-02");
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -123,8 +125,21 @@ export function AnalyticsWorkspacePage() {
   const [isExporting, setIsExporting] = useState(false);
   const [players, setPlayers] = useState<PlayerProfile[]>(PLAYERS);
   const [filanesiaHistory, setFilanesiaHistory] = useState<Array<{ quarter: string; teknik: number; taktik: number; fisik: number; mental: number; sosial: number; created_at: string }>>([]);
+  const [isLiveCloud, setIsLiveCloud] = useState(false);
+  const [regionalMetrics, setRegionalMetrics] = useState<{ totalAssessed: number; avgFilanesiaScore: number; dpdCount: number; topPillars: { teknik: number; taktik: number; fisik: number; mental: number; sosial: number } } | null>(null);
 
   useEffect(() => {
+    void fetchAnalyticsWorkspaceData().then((analytics) => {
+      if (analytics.hasCloudData) {
+        setPlayers(analytics.players as AnalyticsPlayerItem[]);
+        setRegionalMetrics(analytics.regionalMetrics ?? null);
+        setIsLiveCloud(true);
+      }
+    }).catch(() => {
+      setPlayers(PLAYERS);
+      setIsLiveCloud(false);
+    });
+
     void fetchPlayerDashboardData().then((workspace) => {
       if (!workspace.assessments.length) return;
       setFilanesiaHistory(workspace.assessments);
@@ -179,8 +194,31 @@ export function AnalyticsWorkspacePage() {
     }, 1000);
   };
 
+  const analyticsHeader = role === "coach"
+    ? { title: "Analitik Performa & Bio-Banding Skuad", subtitle: "Komparasi pemain, pemantauan pertumbuhan PHV, dan rekomendasi drill berbasis kurikulum PSSI." }
+    : role === "academy"
+      ? { title: "Pusat Analitik & Akreditasi Filanesia SSB", subtitle: "Pemantauan pertumbuhan, performa, dan kesesuaian kurikulum pembinaan SSB." }
+      : role === "scout"
+        ? { title: "Radar Filanesia & Komparator Bakat", subtitle: "Komparasi bakat, pemantauan kematangan, dan rekomendasi watchlist scouting." }
+        : role === "apssi"
+          ? { title: "Benchmarking Nasional 38 DPD & Standarisasi Filanesia", subtitle: "Perbandingan agregat standar pembinaan pelatih dan atlet di seluruh DPD APSSI." }
+          : role === "pssi"
+            ? { title: "Peta Pembinaan Wilayah & Pemantauan Atlet Asprov", subtitle: "Pemantauan perkembangan atlet, PHV, dan kesenjangan pembinaan lintas wilayah Asprov." }
+            : { title: "Ruang Kerja Analitik & Filanesia AI", subtitle: "Komparasi pemain, pemantauan pertumbuhan PHV, dan rekomendasi drill berbasis kurikulum PSSI." };
+
   return <div className="space-y-6">
-    <PageHeader title="Ruang Kerja Analitik & Filanesia AI" subtitle="Komparasi pemain, pemantauan pertumbuhan PHV, dan rekomendasi drill berbasis kurikulum PSSI." actions={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => setShowPrivacy(true)} className="gap-1.5 border-primary/30"><ShieldCheck className="h-4 w-4 text-primary" />Kepatuhan Data AI</Button><Badge variant="outline" className="gap-1 border-primary/20 bg-primary/10 text-primary"><BrainCircuit className="h-3.5 w-3.5" />Filanesia AI v2.4</Badge></div>} />
+    <PageHeader title={analyticsHeader.title} subtitle={analyticsHeader.subtitle} actions={<div className="flex flex-wrap gap-2">{isLiveCloud && <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700">Data Live Cloud</Badge>}<Button variant="outline" size="sm" onClick={() => setShowPrivacy(true)} className="gap-1.5 border-primary/30"><ShieldCheck className="h-4 w-4 text-primary" />Kepatuhan Data AI</Button><Badge variant="outline" className="gap-1 border-primary/20 bg-primary/10 text-primary"><BrainCircuit className="h-3.5 w-3.5" />Filanesia AI v2.4</Badge></div>} />
+
+    {(role === "apssi" || role === "pssi") && regionalMetrics && (
+      <Panel title="Ringkasan Agregat Nasional" subtitle="Rata-rata pencapaian Filanesia dan distribusi lima pilar pembinaan.">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat label="Rata-rata Skor Filanesia" value={regionalMetrics.avgFilanesiaScore.toFixed(1)} hint={`${regionalMetrics.dpdCount} DPD terdaftar`} />
+          <Stat label="Pemain Terasesmen" value={regionalMetrics.totalAssessed.toString()} hint="Assessment terbaru cloud" />
+          <Stat label="Pilar Terkuat" value="Sosial" hint={`${regionalMetrics.topPillars.sosial.toFixed(1)} rata-rata nasional`} />
+        </div>
+        <div className="mt-4 grid grid-cols-5 gap-2 text-center text-xs">{Object.entries(regionalMetrics.topPillars).map(([pillar, score]) => <div key={pillar} className="rounded-md border p-2"><div className="capitalize text-muted-foreground">{pillar}</div><strong>{Number(score).toFixed(1)}</strong></div>)}</div>
+      </Panel>
+    )}
 
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Stat label="Indeks Filanesia Agregat" value="75.5" hint="Rata-rata KU-15 Jawa Barat · +3.4%" /><Stat label="Atlet Terpantau PHV" value="1.420" hint="KU-12 hingga KU-15" /><Stat label="Mitigasi Overuse Sendi" value="98.2%" hint="Kepatuhan batas menit main" /><Stat label="Akurasi Rekomendasi AI" value="94.6%" hint="Diverifikasi Instruktur APSSI" /></div>
 
