@@ -27,7 +27,7 @@ import {
   type RoleKey,
 } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
-import { fetchFinanceInvoices, payInvoice } from "@/lib/data-adapter";
+import { fetchFinanceInvoices } from "@/lib/data-adapter";
 import { ReceivingFinance } from "@/components/boladid/receiving-finance";
 import { isReceivingRole } from "@/lib/finance-governance";
 
@@ -86,9 +86,9 @@ const paymentMethodLabels: Record<PaymentMethod, string> = {
 };
 
 const virtualAccounts: Record<Exclude<PaymentMethod, "qris">, string> = {
-  bca_va: "8801327308152011",
-  mandiri_va: "8910827311029940",
-  bri_va: "7012327308152011",
+  bca_va: "",
+  mandiri_va: "",
+  bri_va: "",
 };
 
 type FinanceTabId = "honor" | "transport_claim" | "bank_account" | "invoices" | "policies" | "receipts" | "salary" | "claims" | "student_fees" | "marketplace" | "matchday_costs" | "kta_dpd" | "cpd_fund" | "ssb_affiliations" | "permits_revenue" | "reports";
@@ -339,6 +339,10 @@ function Page() {
 
   const handleCopyVA = async () => {
     if (paymentMethod === "qris") return;
+    if (!virtualAccounts[paymentMethod]) {
+      toast.error("Nomor Virtual Account belum dikonfigurasi.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(virtualAccounts[paymentMethod]);
       setIsCopied(true);
@@ -351,32 +355,7 @@ function Page() {
 
   const handleConfirmPayment = async () => {
     if (isReceivingRole(role) || !checkoutInvoice || isPaying) return;
-    setIsPaying(true);
-    try {
-      const result = await payInvoice(checkoutInvoice.id, paymentMethodLabels[paymentMethod]);
-      const now = new Date();
-      const paidAtFormatted = `${now.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} WIB`;
-      const paidInvoice: Invoice = {
-        ...checkoutInvoice,
-        status: "paid",
-        paidAt: paidAtFormatted,
-        paymentMethod: paymentMethodLabels[paymentMethod],
-        receiptNo: result.receiptNumber,
-      };
-
-      setInvoices((current) => current.map((invoice) => invoice.id === paidInvoice.id ? paidInvoice : invoice));
-      setCheckoutInvoice(null);
-      setReceiptInvoice(paidInvoice);
-      toast.success("Pembayaran Berhasil Diverifikasi!", {
-        description: `Kwitansi #${result.receiptNumber} telah tersimpan di Supabase Cloud.`,
-      });
-    } catch (error) {
-      toast.error("Gagal memproses pembayaran", {
-        description: error instanceof Error ? error.message : undefined,
-      });
-    } finally {
-      setIsPaying(false);
-    }
+    toast.error("Pembayaran online belum terhubung. Status tagihan tidak diubah.");
   };
 
   const handleCreateOrder = () => {

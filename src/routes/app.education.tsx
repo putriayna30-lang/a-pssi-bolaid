@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { courses } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/boladid/role-context";
 import {
@@ -81,42 +80,6 @@ interface TournamentSanction {
   refereeOfficialCheck: boolean;
 }
 
-const initialCoaches: CoachMember[] = [
-  { id: "c-1", name: "Indra Wijaya, S.Pd.", ktaNumber: "KTA-APSSI-32-004812", license: "Lisensi B PSSI", dpd: "DPD Jawa Barat (Kota Bandung)", club: "SSB Garuda Muda U-15", cpdHours: 28, cpdTarget: 25, status: "verified", expiresAt: "31 Des 2027", safeguardingVerified: true, specialization: "Youth Development & Filanesia Positional Play", careerHistory: ["Pelatih Kepala SSB Garuda Muda (2022–Sekarang)", "Asisten Pelatih Persib U-16 (2020–2022)"] },
-  { id: "c-2", name: "Rahmat Santoso, M.Or.", ktaNumber: "KTA-APSSI-31-001920", license: "Lisensi A AFC", dpd: "DPD DKI Jakarta", club: "Persija EPA U-18", cpdHours: 32, cpdTarget: 30, status: "verified", expiresAt: "15 Agu 2028", safeguardingVerified: true, specialization: "Tactical Periodization & High-Press Transitions", careerHistory: ["Direktur Teknik Akademi Bina Taruna (2019–2023)", "Instruktur Kursus D PSSI"] },
-  { id: "c-3", name: "Yudi Guntara", ktaNumber: "KTA-APSSI-32-003114", license: "Lisensi C PSSI", dpd: "DPD Jawa Barat (Kab. Bandung)", club: "SSB Saint Prima U-13", cpdHours: 18, cpdTarget: 25, status: "verified", expiresAt: "20 Mei 2027", safeguardingVerified: true, specialization: "Grassroots Fundamentals & Ball Mastery", careerHistory: ["Pelatih KU-12 SSB Saint Prima (2021–Sekarang)"] },
-  { id: "c-4", name: "Bambang Pamungkas", ktaNumber: "KTA-APSSI-35-007721", license: "AFC Pro", dpd: "DPD Jawa Timur (Surabaya)", club: "Persebaya Youth Academy", cpdHours: 40, cpdTarget: 35, status: "verified", expiresAt: "30 Nov 2028", safeguardingVerified: true, specialization: "Elite Performance & Finishing Drills", careerHistory: ["Head of Academy Persebaya (2023–Sekarang)"] },
-  { id: "c-5", name: "Dedi Suhendar", ktaNumber: "KTA-APSSI-32-009941", license: "Lisensi D Grassroots", dpd: "DPD Jawa Barat (Cimahi)", club: "Bina Putra Cimahi KU-10", cpdHours: 10, cpdTarget: 20, status: "pending", expiresAt: "28 Feb 2027", safeguardingVerified: false, specialization: "Fun Grassroots & Motoric Skills 5v5", careerHistory: ["Pelatih Grassroots Mandiri"] },
-];
-
-const initialSanctions: TournamentSanction[] = [
-  { id: "snc-1", tournamentName: "Bandung Junior Premier League U-14", organizer: "PT Grassroots Kreasi Nusantara & SSB Prima", category: "KU-14 (11v11)", targetTeams: 16, dates: "14 Feb – 20 Mar 2027", venue: "Stadion Sidolig & Lapangan Arcamanik", status: "approved", skNumber: "SK-REK/042/ASPROV-JBR/XII/2026", medicalCheck: true, fieldStandard: true, safeguardingPact: true, refereeOfficialCheck: true },
-  { id: "snc-2", tournamentName: "Festival Sepak Bola Usia Dini Priangan Timur U-11", organizer: "Askab PSSI Tasikmalaya", category: "KU-11 (7v7)", targetTeams: 24, dates: "10–12 Jan 2027", venue: "Stadion Dadaha Tasikmalaya", status: "pending", medicalCheck: true, fieldStandard: true, safeguardingPact: false, refereeOfficialCheck: true },
-  { id: "snc-3", tournamentName: "Piala Bergilir Askab Bogor KU-16", organizer: "Asosiasi SSB Kabupaten Bogor", category: "KU-16 (11v11)", targetTeams: 20, dates: "25 Jan – 15 Feb 2027", venue: "Stadion Pakansari Luar", status: "revision", medicalCheck: false, fieldStandard: true, safeguardingPact: true, refereeOfficialCheck: false },
-];
-
-const regulationLibrary = [
-  { id: "reg-1", title: "Statuta & Manual Regulasi Kompetisi Grassroots PSSI 2026", section: "Regulasi Kompetisi & Teknis Lapangan", date: "Revisi Oktober 2026", format: "Ringkasan teks · PDF sumber belum tersedia", summary: "Standar pertandingan berjenjang usia muda, dimensi lapangan 5v5, 7v7, dan 9v9, serta batasan menit bermain harian." },
-  { id: "reg-2", title: "Pedoman Child Safeguarding & Perlindungan Pesepakbola Muda", section: "Perlindungan Anak & Kepatuhan Hukum", date: "Standar FIFA / UU PDP", format: "Ringkasan teks · PDF sumber belum tersedia", summary: "Pencegahan perundungan, kekerasan, perlindungan privasi identitas siswa, hak citra, dan kode etik pelatih." },
-  { id: "reg-3", title: "SOP Medis Lapangan, Protokol Gegar Otak & Kesiapsiagaan AED", section: "Keselamatan & Darurat Medis Lapangan", date: "Edisi Medis PSSI 2026", format: "Ringkasan teks · PDF sumber belum tersedia", summary: "Standar tim medis, penggunaan AED, dan kartu Concussion Substitution pada turnamen resmi." },
-  { id: "reg-4", title: "Petunjuk Teknis Akreditasi SSB Bintang 1–3 PSSI", section: "Standarisasi Lembaga & Tata Kelola", date: "Panduan Asosiasi 2026", format: "Ringkasan teks · PDF sumber belum tersedia", summary: "Kelayakan hukum, kurikulum Filanesia, rasio pelatih ber-KTA, gawat darurat, dan tata kelola finansial." },
-];
-
-interface QuizQuestion {
-  id: number;
-  question: string;
-  options: string[];
-  correctAnswer: number;
-  explanation: string;
-}
-
-const cpdQuestions: QuizQuestion[] = [
-  { id: 1, question: "Dalam Filosofi Sepak Bola Indonesia (Filanesia), apa 3 Momen Utama yang menjadi fokus pembinaan usia muda?", options: ["Menyerang, Bertahan, dan Transisi (Positif & Negatif)", "Pemanasan, Latihan Inti, dan Pendinginan", "Kebugaran Fisik, Teknik Dasar, dan Taktik Tim", "Babak Pertama, Babak Kedua, dan Perpanjangan Waktu"], correctAnswer: 0, explanation: "Filanesia membagi permainan ke dalam 3 Momen: Menyerang, Bertahan, dan Transisi." },
-  { id: 2, question: "Sesuai safeguarding anak FIFA & UU PDP No. 27/2022, tindakan apa yang dilarang bagi pelatih?", options: ["Evaluasi video bersama seluruh skuad", "Mengirim pesan teks pribadi di luar grup resmi yang melibatkan wali", "Memberikan instruksi taktis di ruang ganti saat jeda", "Mencatat kehadiran latihan harian"], correctAnswer: 1, explanation: "Pelatih dilarang berkomunikasi privat tertutup dengan anak di bawah umur tanpa pendampingan wali." },
-  { id: 3, question: "Berapa jam CPD tahunan yang diwajibkan APSSI untuk memvalidasi KTA digital?", options: ["10 Jam", "15 Jam", "25 Jam", "50 Jam"], correctAnswer: 2, explanation: "Standar tahunan CPD APSSI adalah minimal 25 jam pelatihan, workshop, atau webinar terakreditasi." },
-  { id: 4, question: "Pada fase Grassroots KU-6 sampai KU-12, format pertandingan terbaik menurut Filanesia?", options: ["Langsung 11v11", "Small-Sided Games (4v4, 5v5, 7v7)", "Fokus penuh pada ketahanan fisik tanpa bola", "Menerapkan jebakan offside ketat"], correctAnswer: 1, explanation: "Small-Sided Games memaksimalkan sentuhan bola dan keputusan individu anak." },
-];
-
 const educationTabsByRole = {
   coach: [
     { value: "cpd", label: "Modul CPD & Kuis" },
@@ -138,6 +101,7 @@ const educationTabsByRole = {
 } as const;
 
 const generalEducationTabs = [{ value: "regulations", label: "Regulasi & Standar Sepak Bola Usia Dini" }];
+const regulationLibrary: Array<{ id: string; title: string; section: string; date: string; format: string; summary: string }> = [];
 
 function Page() {
   const { role } = useRole();
@@ -151,12 +115,12 @@ function Page() {
         : generalEducationTabs;
   const defaultTab = educationTabs[0]?.value ?? "regulations";
   const activeTab = educationTabs.some((tab) => tab.value === requestedTab) ? requestedTab : defaultTab;
-  const [coaches, setCoaches] = useState<CoachMember[]>(initialCoaches);
+  const [coaches, setCoaches] = useState<CoachMember[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLicenseFilter, setSelectedLicenseFilter] = useState("all");
   const [selectedDpdFilter, setSelectedDpdFilter] = useState("all");
   const [selectedCoachDetail, setSelectedCoachDetail] = useState<CoachMember | null>(null);
-  const [sanctions, setSanctions] = useState<TournamentSanction[]>(initialSanctions);
+  const [sanctions, setSanctions] = useState<TournamentSanction[]>([]);
   const [evaluatingSanction, setEvaluatingSanction] = useState<TournamentSanction | null>(null);
   const [registeredCourses, setRegisteredCourses] = useState<string[]>([]);
   const [isQuizModalOpen, setIsQuizModalOpen] = useState(false);
@@ -226,8 +190,7 @@ function Page() {
   useEffect(() => {
     void fetchCoachDirectory().then((result) => {
       if (!result.hasCloudData) return;
-      setCoaches((current) => result.coaches.map((license) => {
-        const fallback = current.find((coach) => coach.ktaNumber === license.kta_number);
+      setCoaches(result.coaches.map((license) => {
         const levelMap: Record<string, CoachMember["license"]> = {
           A: "Lisensi A AFC",
           B: "Lisensi B PSSI",
@@ -237,18 +200,18 @@ function Page() {
         };
         return {
           id: license.id,
-          name: fallback?.name ?? `Pelatih KTA ${license.kta_number}`,
+          name: "Nama belum dipublikasikan",
           ktaNumber: license.kta_number,
           license: levelMap[license.license_level] ?? "Lisensi D Grassroots",
-          dpd: fallback?.dpd ?? "Asprov terdaftar",
-          club: fallback?.club ?? "Afiliasi belum diisi",
+          dpd: "DPD belum tercatat",
+          club: "Afiliasi belum tercatat",
           cpdHours: Number(license.cpd_hours),
           cpdTarget: 25,
           status: "verified",
           expiresAt: new Date(license.valid_until).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
           safeguardingVerified: true,
-          specialization: fallback?.specialization ?? "Pembaruan lisensi kepelatihan",
-          careerHistory: fallback?.careerHistory ?? [],
+          specialization: "Belum tercatat",
+          careerHistory: [],
         };
       }));
     });
@@ -262,16 +225,7 @@ function Page() {
     return matchesSearch && matchesLicense && matchesDpd;
   });
 
-  const handleApproveSanction = (id: string) => {
-    const currentYear = new Date().getFullYear();
-    const generatedSk = `SK-REK/${Math.floor(100 + Math.random() * 900)}/ASPROV-JBR/XII/${currentYear}`;
-    setSanctions((current) => current.map((item) => item.id === id ? { ...item, status: "approved", skNumber: generatedSk } : item));
-    toast.success("Rekomendasi Turnamen Disetujui!", { description: `SK Nomor ${generatedSk} diterbitkan untuk kalender resmi PSSI Jawa Barat.` });
-    setEvaluatingSanction(null);
-  };
-
-  const displayCourses = cpdCourses.length
-    ? cpdCourses.map((course) => ({
+  const displayCourses = cpdCourses.map((course) => ({
         id: course.id,
         title: course.title,
         category: course.category,
@@ -279,26 +233,24 @@ function Page() {
         date: `${new Date(course.dateStart).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} – ${new Date(course.dateEnd).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`,
         seats: `${course.enrolledCount} / ${course.quota} peserta`,
         cpdHours: course.cpdHours,
-      }))
-    : courses.map((course) => ({
-        id: course.title,
-        title: course.title,
-        category: course.category,
-        format: course.format,
-        date: course.date,
-        seats: course.seats,
-        cpdHours: 0,
       }));
 
-  const activeQuizQuestions = cpdQuestionsList.length
-    ? cpdQuestionsList.map((question) => ({
+  const activeQuizQuestions = cpdQuestionsList.map((question) => ({
         id: question.id,
         question: question.question,
         options: question.options,
         correctAnswer: question.correctAnswer,
         explanation: question.explanation,
-      }))
-    : cpdQuestions;
+      }));
+
+  const handleApproveSanction = () => {
+    toast.error("Persetujuan rekomendasi belum terhubung ke database.");
+    setEvaluatingSanction(null);
+  };
+
+  const handleDownloadDoc = () => {
+    toast.error("Dokumen regulasi belum tersedia dari database.");
+  };
 
   const refreshCpdData = async () => {
     const [courseResult, materialResult, questionResult] = await Promise.all([
@@ -355,26 +307,6 @@ function Page() {
     }
   };
 
-  const handleDownloadDoc = (title: string) => {
-    const regulation = regulationLibrary.find((item) => item.title === title);
-    const text = [
-      "RINGKASAN INFORMASI REGULASI PSSI / APSSI",
-      `Judul: ${title}`,
-      regulation ? `Kategori: ${regulation.section}` : "Kategori: Buku saku regulasi",
-      regulation?.summary ?? "Ringkasan regulasi sepak bola usia dini.",
-      "",
-      "Catatan: PDF sumber resmi belum tersedia di aplikasi. Berkas ini adalah ringkasan informasi, bukan dokumen resmi atau salinan bertanda tangan.",
-    ].join("\n");
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${title.toLowerCase().replace(/[^a-z0-9]/g, "-")}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast.success("Ringkasan Regulasi Diunduh");
-  };
-
   return (
     <>
       <PageHeader
@@ -415,7 +347,7 @@ function Page() {
 
       {(role === "apssi" || role === "coach") && (
         <Badge variant="outline" className="mt-4 border-emerald-500/40 bg-emerald-500/10 text-emerald-700">
-          {isCpdCloudConnected ? "Terhubung Supabase" : "Fallback data lokal"}
+            {isCpdCloudConnected ? "Terhubung Supabase" : "Data cloud belum tersedia"}
         </Badge>
       )}
 
@@ -442,6 +374,7 @@ function Page() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredCoaches.length === 0 && <p className="text-sm text-muted-foreground">Belum ada pelatih yang tersedia dari database.</p>}
             {filteredCoaches.map((coach) => (
               <article key={coach.id} className="flex flex-col justify-between rounded-xl border bg-card p-4 shadow-sm">
                 <div>
@@ -459,6 +392,7 @@ function Page() {
         <TabsContent value="manage_courses" className="space-y-4">
           <Panel title="Katalog Kursus & Workshop CPD" subtitle="Kelola kursus nasional dan workshop pengembangan pelatih." action={<Button size="sm" onClick={() => setIsNewCourseOpen(true)}>+ Terbitkan Kursus Baru</Button>}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {displayCourses.length === 0 && <p className="text-sm text-muted-foreground">Belum ada kursus CPD di database.</p>}
               {displayCourses.map((course) => (
                 <article key={course.id} className="rounded-xl border bg-card p-4">
                   <Badge variant="outline">{course.category}</Badge>
@@ -491,6 +425,7 @@ function Page() {
         <TabsContent value="manage_questions" className="space-y-4">
           <Panel title="Bank Soal Kuis CPD" subtitle="Kelola pertanyaan evaluasi dan kunci jawaban untuk modul Filanesia." action={<Button size="sm" onClick={() => setIsNewQuestionOpen(true)}>+ Tambah Pertanyaan Kuis</Button>}>
             <div className="space-y-3">
+              {activeQuizQuestions.length === 0 && <p className="text-sm text-muted-foreground">Belum ada soal kuis di database.</p>}
               {activeQuizQuestions.map((question, questionIndex) => (
                 <article key={question.id} className="rounded-xl border bg-card p-4">
                   <div className="flex items-start justify-between gap-3"><strong className="text-sm">{questionIndex + 1}. {question.question}</strong><Badge variant="outline">{question.correctAnswer === -1 ? "Isi baru" : "Aktif"}</Badge></div>
@@ -514,6 +449,7 @@ function Page() {
         <TabsContent value="sanctions" className="space-y-6">
           <Panel title="Permohonan Rekomendasi Resmi Turnamen Grassroots" subtitle="Legitimasi turnamen usia dini di wilayah Asprov PSSI Jawa Barat" action={<Badge variant="outline" className="border-accent text-accent">Kewenangan Asprov & Askab PSSI</Badge>}>
             <div className="space-y-4">
+              {sanctions.length === 0 && <p className="text-sm text-muted-foreground">Belum ada permohonan rekomendasi dari database.</p>}
               {sanctions.map((sanction) => (
                 <div key={sanction.id} className="space-y-4 rounded-xl border bg-card p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3"><div><div className="flex items-center gap-2"><span className="text-xs font-bold uppercase text-accent">{sanction.category}</span>{sanction.skNumber && <Badge className="border-success/40 bg-success/15 font-mono text-success">{sanction.skNumber}</Badge>}</div><h3 className="mt-1 font-bold">{sanction.tournamentName}</h3><p className="text-xs text-muted-foreground">Penyelenggara: {sanction.organizer} · Target: {sanction.targetTeams} Tim</p></div><div className="flex gap-2"><StatusBadge status={sanction.status === "approved" ? "verified" : sanction.status === "revision" ? "revision" : "pending"} /><Button size="sm" variant="outline" onClick={() => setEvaluatingSanction(sanction)}>Verifikasi Syarat</Button></div></div>
@@ -578,6 +514,7 @@ function Page() {
           </Panel>
           <Panel title="Katalog Kursus & Workshop Kepelatihan Resmi">
             <div className="grid gap-4 sm:grid-cols-3">
+              {displayCourses.length === 0 && <p className="text-sm text-muted-foreground">Belum ada kursus CPD yang tersedia.</p>}
               {displayCourses.map((course) => {
                 const isRegistered = registeredCourses.includes(course.id);
                 return (
@@ -592,24 +529,19 @@ function Page() {
                       size="sm"
                       disabled={isRegistered}
                       onClick={async () => {
-                        if (cpdCourses.length) {
-                          try {
-                            await enrollCPDCourse(course.id);
-                            setRegisteredCourses((current) => [...current, course.id]);
-                            toast.success("Pendaftaran Kursus Berhasil", { description: "Pendaftaran tersimpan di Supabase Cloud." });
-                          } catch (error) {
-                            toast.error("Pendaftaran kursus belum tersimpan", { description: error instanceof Error ? error.message : undefined });
-                          }
-                        } else {
+                        try {
+                          await enrollCPDCourse(course.id);
                           setRegisteredCourses((current) => [...current, course.id]);
-                          toast.success("Pendaftaran Kursus Dicatat", { description: "Fallback lokal, belum tersinkron ke cloud." });
+                          toast.success("Pendaftaran Kursus Berhasil", { description: "Pendaftaran tersimpan di Supabase Cloud." });
+                        } catch (error) {
+                          toast.error("Pendaftaran kursus belum tersimpan", { description: error instanceof Error ? error.message : undefined });
                         }
                       }}
                       className="mt-4 w-full"
                     >
                       {isRegistered ? "Terdaftar Resmi (Cloud)" : "Daftar Kursus"}
                     </Button>
-                    <Button size="sm" onClick={() => { setCurrentQuestionIndex(0); setUserAnswers({}); setIsQuizFinished(false); setIsQuizModalOpen(true); }} className="mt-3 w-full gap-1.5"><GraduationCap className="h-4 w-4" />Mulai Ujian CPD &amp; Dapatkan Sertifikat (+5 Jam)</Button>
+                    <Button size="sm" disabled={activeQuizQuestions.length === 0} onClick={() => { setCurrentQuestionIndex(0); setUserAnswers({}); setIsQuizFinished(false); setIsQuizModalOpen(true); }} className="mt-3 w-full gap-1.5"><GraduationCap className="h-4 w-4" />Mulai Ujian CPD</Button>
                   </article>
                 );
               })}

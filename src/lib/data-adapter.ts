@@ -4,13 +4,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import {
   person,
-  competitions,
-  academies,
   publicCompetitionDetail,
-  ktaRecords,
-  publicPlayerRecords,
   playerFilanesiaRadarData,
-  initialRefereeAppointments,
   ssbProfileData,
   ssbAgeGroupsData,
   ssbCurriculumsData,
@@ -88,23 +83,41 @@ export async function submitPlayerAttendance(input: PlayerAttendanceInput) {
   return savePlayerAttendance({ data: input });
 }
 
-export async function fetchPublicCompetitions() {
+export interface PublicCompetition {
+  name: string;
+  org: string;
+  status: string;
+  teams: number | null;
+  date: string;
+}
+
+export interface PublicAcademy {
+  name: string;
+  city: string;
+  groups: string;
+  players: number | null;
+  verified: boolean;
+}
+
+export async function fetchPublicCompetitions(): Promise<PublicCompetition[]> {
   try {
     const { data, error } = await supabase
       .from("competitions")
       .select("name, status, start_date, end_date, age_category, organizations(legal_name)")
       .order("start_date", { ascending: false });
 
-    if (error || !data || data.length === 0) return competitions;
+    if (error || !data) return [];
     return data.map((comp) => ({
       name: comp.name,
-      org: comp.organizations?.legal_name || "Asprov Jawa Barat",
-      status: comp.status || "Berlangsung",
-      teams: 24,
-      date: `${comp.start_date || "2026-10-01"} – ${comp.end_date || "2027-02-28"}`,
+      org: comp.organizations?.legal_name || "Penyelenggara belum tercatat",
+      status: comp.status || "Status belum diumumkan",
+      teams: null,
+      date: comp.start_date && comp.end_date
+        ? `${comp.start_date} – ${comp.end_date}`
+        : comp.start_date || comp.end_date || "Jadwal belum ditetapkan",
     }));
   } catch {
-    return competitions;
+    return [];
   }
 }
 
@@ -192,7 +205,7 @@ export async function fetchTeamWorkspaceData() {
   }
 }
 
-export async function fetchPublicAcademies() {
+export async function fetchPublicAcademies(): Promise<PublicAcademy[]> {
   try {
     const { data, error } = await supabase
       .from("organizations")
@@ -200,16 +213,16 @@ export async function fetchPublicAcademies() {
       .eq("org_type", "ssb")
       .order("accreditation_star", { ascending: false });
 
-    if (error || !data || data.length === 0) return academies;
+    if (error || !data) return [];
     return data.map((org) => ({
       name: org.legal_name,
-      city: org.city || "Bandung",
-      groups: "KU-10, KU-12, KU-15",
-      players: 140,
+      city: org.city || "Lokasi belum tercatat",
+      groups: "Kelompok usia belum tercatat",
+      players: null,
       verified: Boolean(org.is_verified),
     }));
   } catch {
-    return academies;
+    return [];
   }
 }
 
@@ -222,7 +235,8 @@ export async function verifyCoachKta(ktaNumber: string) {
       .eq("kta_number", normalized)
       .maybeSingle();
 
-    if (!error && data) {
+    if (error) throw new Error("Verifikasi KTA sementara tidak tersedia.");
+    if (data) {
       let coachName = "Pelatih Terdaftar APSSI";
       if (data.coach_user_id) {
         const { data: profile } = await supabase
@@ -234,7 +248,7 @@ export async function verifyCoachKta(ktaNumber: string) {
         if (profile?.full_name && profile.full_name !== "coach") {
           coachName = profile.full_name;
         } else {
-          coachName = ktaRecords[normalized]?.name || "Ferry Rotinsulu, S.Pd.";
+          coachName = "Nama tidak dipublikasikan";
         }
       }
 
@@ -251,11 +265,11 @@ export async function verifyCoachKta(ktaNumber: string) {
         validUntil: formattedDate,
       };
     }
-  } catch (err) {
-    console.warn("[Data Adapter] Gagal memeriksa KTA di database cloud, beralih ke fallback:", err);
+  } catch {
+    throw new Error("Verifikasi KTA sementara tidak tersedia.");
   }
 
-  return ktaRecords[normalized] ?? null;
+  return null;
 }
 
 export async function verifyFootballId(bidNumber: string) {
@@ -267,7 +281,8 @@ export async function verifyFootballId(bidNumber: string) {
       .eq("bid_number", normalized)
       .maybeSingle();
 
-    if (!error && data) {
+    if (error) throw new Error("Verifikasi Football ID sementara tidak tersedia.");
+    if (data) {
       let playerName = "Rizky Pratama";
       if (data.user_id) {
         const { data: profile } = await supabase
@@ -275,23 +290,23 @@ export async function verifyFootballId(bidNumber: string) {
           .select("full_name")
           .eq("user_id", data.user_id)
           .maybeSingle();
-        playerName = profile?.full_name || playerName;
+        playerName = profile?.full_name || "Nama tidak dipublikasikan";
       }
       const birthYear = data.birth_date
-        ? new Date(data.birth_date).getFullYear().toString()
-        : "2011";
+        ? `Kelahiran ${new Date(data.birth_date).getFullYear()}`
+        : "Tanggal lahir tidak tersedia";
       return {
         name: playerName,
         footballId: data.bid_number,
-        birthYear: `Kelahiran ${birthYear} (KU-15)`,
-        club: "SSB Garuda Muda Bandung",
-        pssiVerifiedDate: "10 Agustus 2026",
+        status: data.status,
+        birthYear,
+        club: "Afiliasi belum tercatat",
       };
     }
   } catch {
-    // Fallback ke publicPlayerRecords.
+    throw new Error("Verifikasi Football ID sementara tidak tersedia.");
   }
-  return publicPlayerRecords[normalized] || null;
+  return null;
 }
 
 export async function fetchPlayerFilanesiaAssessments(): Promise<{ radarData: FilanesiaAssessment[]; quarter: string; hasCloudData: boolean }> {
@@ -315,7 +330,7 @@ export async function fetchRefereeAppointmentsData(): Promise<{
       .order("created_at", { ascending: false });
 
     if (error || !data || data.length === 0) {
-      return { appointments: initialRefereeAppointments, hasCloudData: false };
+      return { appointments: [], hasCloudData: false };
     }
 
     const cloudAppointments: RefereeAppointmentItem[] = data.map((apt, index) => {
@@ -348,7 +363,7 @@ export async function fetchRefereeAppointmentsData(): Promise<{
 
     return { appointments: cloudAppointments, hasCloudData: true };
   } catch {
-    return { appointments: initialRefereeAppointments, hasCloudData: false };
+    return { appointments: [], hasCloudData: false };
   }
 }
 
@@ -949,67 +964,6 @@ export async function fetchFinanceInvoices(role: RoleKey) {
   }
 }
 
-export async function payInvoice(
-  invoiceId: string,
-  paymentMethod: string,
-  options?: { receiptNumber?: string; notes?: string },
-): Promise<{ success: boolean; receiptNumber: string; paidAt: string }> {
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) throw new Error("Masuk kembali untuk memproses pembayaran.");
-
-  const now = new Date();
-  const receiptNumber = options?.receiptNumber
-    || `REC-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
-  const paidAt = now.toISOString();
-
-  const { data: updatedInvoice, error: updateError } = await supabase
-    .from("invoices")
-    .update({ status: "paid", paid_at: paidAt, receipt_number: receiptNumber })
-    .eq("id", invoiceId)
-    .eq("user_id", userData.user.id)
-    .in("status", ["unpaid", "overdue"])
-    .select("id")
-    .maybeSingle();
-
-  if (updateError) {
-    console.error("Gagal memperbarui status invoice:", updateError);
-    throw new Error("Status pembayaran tidak dapat disimpan ke database.");
-  }
-  if (!updatedInvoice) throw new Error("Invoice tidak ditemukan, tidak dapat diakses, atau sudah dibayar.");
-
-  const payloadDiff = {
-    paymentMethod,
-    receiptNumber,
-    paidAt,
-    notes: options?.notes || "Pembayaran diverifikasi melalui sistem checkout BoladID",
-  };
-  const auditPayload = JSON.stringify({
-    actorUserId: userData.user.id,
-    eventCode: "FIN_INVOICE_PAID",
-    domain: "finance",
-    subjectId: invoiceId,
-    payloadDiff,
-  });
-  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(auditPayload));
-  const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const { error: auditError } = await supabase.from("audit_logs").insert({
-    actor_user_id: userData.user.id,
-    event_code: "FIN_INVOICE_PAID",
-    domain: "finance",
-    action: `Invoice ${invoiceId} paid using ${paymentMethod}`,
-    subject_id: invoiceId,
-    sha256_hash: sha256Hash,
-    payload_diff: payloadDiff,
-  });
-
-  if (auditError) {
-    console.warn("Audit log pembayaran tidak dapat dicatat:", auditError);
-    throw new Error("Pembayaran tersimpan, tetapi audit log gagal dicatat. Muat ulang data sebelum mencoba lagi.");
-  }
-
-  return { success: true, receiptNumber, paidAt };
-}
-
 export async function saveScoutObservation(input: {
   athleteFootballId?: string;
   athleteName?: string;
@@ -1241,11 +1195,11 @@ export async function fetchScoutWorkspaceData(): Promise<ScoutWorkspaceData> {
           scoutName: "Scout Nasional A-PSSI",
           minutesObserved: row.minutes_observed ?? 85,
           pillars: {
-            teknik: (Number(pillars?["teknik"]) || 8.5) * 10,
-            taktik: (Number(pillars?["taktik"]) || 8) * 10,
-            fisik: (Number(pillars?["fisik"]) || 7.8) * 10,
-            kecepatan: (Number(pillars?["kecepatan"]) || 8.2) * 10,
-            mental: (Number(pillars?["mental"]) || 8.5) * 10,
+            teknik: Number(pillars?.["teknik"]) * 10,
+            taktik: Number(pillars?.["taktik"]) * 10,
+            fisik: Number(pillars?.["fisik"]) * 10,
+            kecepatan: Number(pillars?.["kecepatan"]) * 10,
+            mental: Number(pillars?.["mental"]) * 10,
           },
           strengths: row.strengths || "Orientasi tubuh terbuka saat menerima bola",
           weaknesses: row.weaknesses || "Perlu peningkatan duel udara bola atas",

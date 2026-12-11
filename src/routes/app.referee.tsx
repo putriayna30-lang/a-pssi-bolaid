@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { initialRefereeAppointments, refereeMatch, type RefereeAppointmentItem } from "@/lib/boladid-data";
+import { refereeMatch, type RefereeAppointmentItem } from "@/lib/boladid-data";
 import { fetchRefereeAppointmentsData, updateRefereeAppointment } from "@/lib/data-adapter";
 
 const meta = "Digital match sheet, konfirmasi surat tugas Asprov, check-in stadion GPS, dan pencatatan insiden laga resmi.";
@@ -33,7 +33,7 @@ function distanceMeters(latitude: number, longitude: number, targetLatitude: num
 }
 
 function Page() {
-  const [appointments, setAppointments] = useState<RefereeAppointmentItem[]>(initialRefereeAppointments);
+  const [appointments, setAppointments] = useState<RefereeAppointmentItem[]>([]);
   const [photoChecks, setPhotoChecks] = useState<Record<string, boolean>>({});
   const [incidents, setIncidents] = useState<Array<{ minute: number; description: string }>>([]);
   const [closed, setClosed] = useState(false);
@@ -45,9 +45,7 @@ function Page() {
   const match = refereeMatch;
 
   useEffect(() => {
-    void fetchRefereeAppointmentsData().then((res) => {
-      if (res.hasCloudData) setAppointments(res.appointments);
-    });
+    void fetchRefereeAppointmentsData().then((res) => setAppointments(res.appointments));
   }, []);
 
   const handleAcceptAppointment = async (id: string) => {
