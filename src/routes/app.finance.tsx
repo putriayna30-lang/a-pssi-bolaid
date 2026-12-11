@@ -457,29 +457,31 @@ function Page() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         {hasFinanceAccess ? <>
-          <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-            {tabs.map((tab) => {
-              const Icon = ({
-                honor: CreditCard,
-                transport_claim: ShoppingCart,
-                bank_account: ShieldCheck,
-                invoices: Receipt,
-                policies: ShieldCheck,
-                receipts: Receipt,
-                salary: CreditCard,
-                claims: HeartPulse,
-                student_fees: CreditCard,
-                marketplace: ShoppingCart,
-                matchday_costs: Trophy,
-                kta_dpd: Landmark,
-                cpd_fund: FileSpreadsheet,
-                ssb_affiliations: Building2,
-                permits_revenue: FileSpreadsheet,
-                reports: FileSpreadsheet,
-              })[tab.id];
-              return <TabsTrigger key={tab.id} value={tab.id} className="gap-2 whitespace-normal text-xs leading-tight"><Icon className="h-4 w-4 shrink-0" />{tab.label}</TabsTrigger>;
-            })}
-          </TabsList>
+          <div className="overflow-x-auto pb-1">
+            <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-lg bg-muted/50 p-1">
+              {tabs.map((tab) => {
+                const Icon = ({
+                  honor: CreditCard,
+                  transport_claim: ShoppingCart,
+                  bank_account: ShieldCheck,
+                  invoices: Receipt,
+                  policies: ShieldCheck,
+                  receipts: Receipt,
+                  salary: CreditCard,
+                  claims: HeartPulse,
+                  student_fees: CreditCard,
+                  marketplace: ShoppingCart,
+                  matchday_costs: Trophy,
+                  kta_dpd: Landmark,
+                  cpd_fund: FileSpreadsheet,
+                  ssb_affiliations: Building2,
+                  permits_revenue: FileSpreadsheet,
+                  reports: FileSpreadsheet,
+                })[tab.id];
+                return <TabsTrigger key={tab.id} value={tab.id} className="shrink-0 gap-2 whitespace-nowrap px-3 py-2 text-xs leading-tight"><Icon className="h-4 w-4 shrink-0" />{tab.label}</TabsTrigger>;
+              })}
+            </TabsList>
+          </div>
 
         {tabs.some((tab) => tab.id === "invoices") && <TabsContent value="invoices" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">

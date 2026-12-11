@@ -123,12 +123,12 @@ const educationTabsByRole = {
     { value: "regulations", label: "Pedoman Teknis & Regulasi" },
   ],
   apssi: [
-    { value: "directory", label: "Direktori Pelatih Nasional" },
-    { value: "manage_courses", label: "Katalog Kursus & Workshop" },
-    { value: "manage_materials", label: "Materi Pembelajaran CPD" },
-    { value: "manage_questions", label: "Bank Soal Kuis CPD" },
-    { value: "standards", label: "Standarisasi Kurikulum" },
-    { value: "regulations", label: "Statuta & Regulasi" },
+    { value: "directory", label: "Direktori Pelatih" },
+    { value: "manage_courses", label: "Katalog Kursus" },
+    { value: "manage_materials", label: "Materi CPD" },
+    { value: "manage_questions", label: "Bank Soal Kuis" },
+    { value: "standards", label: "Kurikulum SSB" },
+    { value: "regulations", label: "Regulasi Resmi" },
   ],
   pssi: [
     { value: "sanctions", label: "Rekomendasi Turnamen Daerah" },
@@ -420,9 +420,19 @@ function Page() {
       )}
 
       <Tabs value={activeTab} onValueChange={setRequestedTab} className="mt-6 space-y-6">
-        <TabsList className="grid h-auto w-full max-w-4xl" style={{ gridTemplateColumns: `repeat(${educationTabs.length}, minmax(0, 1fr))` }}>
-          {educationTabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-lg bg-muted/50 p-1">
+            {educationTabs.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="shrink-0 whitespace-nowrap px-3 py-2 text-xs font-medium"
+              >
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
         <TabsContent value="directory" className="space-y-6">
           <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center">
