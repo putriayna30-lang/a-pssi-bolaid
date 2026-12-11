@@ -28,6 +28,8 @@ import {
 } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 import { fetchFinanceInvoices, payInvoice } from "@/lib/data-adapter";
+import { ReceivingFinance } from "@/components/boladid/receiving-finance";
+import { isReceivingRole } from "@/lib/finance-governance";
 
 export const Route = createFileRoute("/app/finance")({
   head: () => ({
@@ -228,6 +230,7 @@ function Page() {
   const header = financeHeaders[role] ?? { title: "Akses Keuangan Tidak Tersedia", subtitle: "Peran ini tidak memiliki akses ke modul finansial." };
   const [activeTab, setActiveTab] = useState("invoices");
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [loadedFinanceRole, setLoadedFinanceRole] = useState<RoleKey | null>(null);
   const [filterCategory, setFilterCategory] = useState<"all" | InvoiceCategory>("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [checkoutInvoice, setCheckoutInvoice] = useState<Invoice | null>(null);
@@ -254,9 +257,12 @@ function Page() {
   useEffect(() => {
     let active = true;
     setInvoices([]);
+    setLoadedFinanceRole(null);
     void fetchFinanceInvoices(role).then((result) => {
-      if (!active || !result.hasCloudData) return;
-      setInvoices((current) => result.invoices.map((row) => {
+      if (!active) return;
+      setLoadedFinanceRole(role);
+      if (!result.hasCloudData) return;
+      setInvoices((current) => result.invoices.filter((row) => row.status !== "cancelled").map((row) => {
         const fallback = current.find((invoice) => invoice.id === row.id);
         return {
           id: row.id,
@@ -327,7 +333,7 @@ function Page() {
   };
 
   const handleConfirmPayment = async () => {
-    if (!checkoutInvoice || isPaying) return;
+    if (isReceivingRole(role) || !checkoutInvoice || isPaying) return;
     setIsPaying(true);
     try {
       const result = await payInvoice(checkoutInvoice.id, paymentMethodLabels[paymentMethod]);
@@ -408,6 +414,10 @@ function Page() {
     toast.success("Pengajuan Klaim Asuransi Dikirim!", { description: `Nomor Tiket: ${claimNumber}. Tim medis Asprov PSSI memverifikasi dokumen.` });
   };
 
+  if (isReceivingRole(role)) {
+    return <ReceivingFinance key={role} role={role} invoices={loadedFinanceRole === role ? invoices : []} loading={loadedFinanceRole !== role} />;
+  }
+
   return (
     <>
       <PageHeader title={header.title} subtitle={header.subtitle} />
@@ -422,12 +432,6 @@ function Page() {
             <><Stat label="Kas Masuk Bulan Ini" value="Rp 14.850.000" hint="85% siswa lunas" /><Stat label="Iuran Tertagih" value="90%" hint="Rp 1.650.000 tertunggak" /><Stat label="Afiliasi Asprov" value="Lunas" hint="Musim 2026/2027" /><Stat label="Siswa Berasuransi" value="48 siswa" hint="Polis kolektif aktif" /></>
           ) : role === "competition" ? (
             <><Stat label="Kas Registrasi Tim" value="Rp 24.000.000" hint="16 tim terdaftar" /><Stat label="Honor Perangkat" value="Rp 3.800.000" hint="Wasit dan pengawas" /><Stat label="Kas Siaga Medis" value="Rp 1.500.000" hint="Ambulans matchday" /><Stat label="Tiket Laga" value="Rp 4.200.000" hint="Rekonsiliasi penjualan" /></>
-          ) : role === "apssi" ? (
-            <><Stat label="Penerimaan KTA 38 DPD" value="Rp 77.250.000" hint="Remitansi Desember 2026" /><Stat label="Pendapatan Workshop CPD" value="Rp 32.500.000" hint="4 batch sertifikasi" /><Stat label="Dana Solidaritas" value="Rp 18.000.000" hint="Santunan pelatih" /><Stat label="Status Audit" value="WTP Clear" hint="Laporan Q4-2026" /></>
-          ) : role === "pssi" ? (
-            <><Stat label="Penerimaan Iuran SSB" value="Rp 42.500.000" hint="32 SSB terakreditasi" /><Stat label="Retribusi Izin" value="Rp 12.000.000" hint="6 turnamen rekomendasi" /><Stat label="Dana Usia Dini" value="Rp 25.000.000" hint="Alokasi festival grassroots" /><Stat label="Rekonsiliasi" value="Seimbang" hint="Ledger dan bank cocok" /></>
-          ) : role === "admin" ? (
-            <><Stat label="Total Transaksi" value="Rp 185.600.000" hint="Ekosistem Desember 2026" /><Stat label="Sukses QRIS/VA" value="99.4%" hint="Kliring < 10 detik" /><Stat label="Tagihan Overdue" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan terbuka`} /><Stat label="Log Audit Mutasi" value="Realtime" hint="Audit trail Supabase" /></>
           ) : (
             <><Stat label="Tagihan Menunggu" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan perlu diselesaikan`} /><Stat label="Total Terbayar" value={formatIDR(paidTotal)} hint="Kwitansi digital tersimpan" /><Stat label="Status Asuransi" value="Aktif" hint="Jaminan medis atlet" /><Stat label="Kwitansi Tersimpan" value={`${paidInvoices.length} dokumen`} hint="Bukti pembayaran sah" /></>
           )}

@@ -1,4 +1,10 @@
 # Integrasi data pemain produksi
+## Finance APSSI, PSSI, dan admin
+- [x] Pisahkan tampilan penerimaan dari checkout dan pemesanan; hapus metrik fiktif untuk ketiga peran.
+- [x] Tampilkan rincian invoice nyata dan ekspor CSV tanpa mengubah status pembayaran.
+- [x] Jalankan pengujian aturan penerimaan: 43 tes lulus; build OK; tanpa sesi finance dialihkan ke halaman masuk.
+- [ ] Verifikasi finance APSSI/PSSI/admin dengan sesi nyata: sesi Supabase eksternal tidak tersedia bagi agen.
+- [ ] Rekonsiliasi bank nyata: menunggu sumber mutasi bank dan referensi penyetoran; tidak membuat status pembayaran palsu.
 ## Pengujian lintas peran admin
 - [x] Berikan sepuluh peran aktif pada akun admin terverifikasi dan catat audit tanpa mengaktifkan klub/EPA.
 - [x] Pertahankan guard peran aktif dan sediakan semua pilihan peran sah untuk rute yang dibatasi.

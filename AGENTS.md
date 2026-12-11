@@ -85,6 +85,7 @@ use the editor.
 - Field connectivity uses browser online/offline events, not an app-shell service worker; loaded pages support queued actions, but cold offline navigation is not guaranteed.
 
 ## Player production data
+- Governance finance uses a separate receiving-only view before payer checkout renders; workspace changes discard prior-role data and no bank reconciliation is claimed without bank evidence. Why: receiving and paying must not share actions or fabricated settlement states.
 - Live admin testing uses explicitly assigned database roles and the shared role-access module; never bypass the active-role route guard or impersonate another identity. Why: workspace QA must not hide cross-route bugs or claim to test ordinary-user RLS.
 - Auth signup uses a database lifecycle trigger to create profiles and pending player identities; only the player role can be self-assigned, and unclaimed identities require operator review. Why: identity linking and privileged role assignment must not be spoofable.
 - Self-attendance uses an authenticated server function and an owner/active-roster scoped database function under RLS; it is self-reported, not GPS or QR verified. Why: the UI must not fabricate verification.
