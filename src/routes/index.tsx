@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ArrowRight, BadgeCheck, GraduationCap, IdCard, LineChart, QrCode, ShieldCheck, Trophy, Users } from "lucide-react";
 import { PublicShell } from "@/components/boladid/public-shell";
 import { logos } from "@/components/boladid/brand";
-import { competitions, person } from "@/lib/boladid-data";
+import { fetchPublicCompetitions, type PublicCompetition } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Ekosistem Sepakbola Usia Muda Indonesia — A-PSSI BoladID" }, { name: "description", content: "Satu Football ID untuk pemain, orang tua, pelatih, akademi, dan asosiasi sepakbola akar rumput Indonesia." }, { property: "og:title", content: "Ekosistem Sepakbola Usia Muda Indonesia — A-PSSI BoladID" }, { property: "og:description", content: "Satu Football ID untuk pemain, orang tua, pelatih, akademi, dan asosiasi sepakbola akar rumput Indonesia." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -21,6 +22,19 @@ const features = [
 const audiences = ["Pemain", "Orang Tua", "Pelatih", "Akademi/SSB", "Klub", "Wasit", "Scout", "Asosiasi"];
 
 function Home() {
+  const [competitions, setCompetitions] = useState<PublicCompetition[]>([]);
+  const [competitionsLoading, setCompetitionsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchPublicCompetitions().then((rows) => {
+      if (active) setCompetitions(rows);
+    }).finally(() => {
+      if (active) setCompetitionsLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
   return (
     <PublicShell>
       <section className="bg-hero text-primary-foreground">
@@ -50,26 +64,19 @@ function Home() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-sm">
-            <div className="absolute -inset-6 rounded-[2rem] bg-gold/20 blur-2xl" />
-            <div className="relative rotate-[-3deg] rounded-2xl bg-idcard p-6 shadow-elegant ring-1 ring-primary-foreground/15">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-gold">Football ID</span>
-                <img src={logos.pssi} alt="" className="h-8 w-8 rounded-full bg-card object-contain p-0.5" />
-              </div>
-              <div className="mt-6 flex items-center gap-4">
-                <div className="grid h-16 w-16 place-items-center rounded-xl bg-primary-foreground/15 font-display text-2xl font-black">RP</div>
-                <div>
-                  <div className="font-display text-xl font-extrabold">{person.name}</div>
-                  <div className="text-sm text-primary-foreground/70">{person.position} · {person.team}</div>
-                </div>
-              </div>
-              <div className="mt-6 font-mono text-sm tracking-wider text-primary-foreground/85">{person.footballId}</div>
-              <div className="mt-4 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 rounded-full bg-success/25 px-2.5 py-1 text-xs font-semibold"><BadgeCheck className="h-3.5 w-3.5" /> Terverifikasi</span>
-                <QrCode className="h-10 w-10 text-primary-foreground/80" />
-              </div>
+          <div className="mx-auto w-full max-w-sm rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-7">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-gold">Football ID</span>
+              <img src={logos.pssi} alt="" className="h-9 w-9 rounded-full bg-card object-contain p-0.5" />
             </div>
+            <div className="mt-10 grid h-16 w-16 place-items-center rounded-xl bg-primary-foreground/15">
+              <IdCard className="h-8 w-8 text-gold" />
+            </div>
+            <p className="mt-5 font-display text-xl font-bold">Identitas pemain terverifikasi</p>
+            <p className="mt-2 text-sm text-primary-foreground/75">Data identitas hanya tampil untuk akun yang telah terdaftar dan terverifikasi.</p>
+            <Link to="/verifikasi" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-gold hover:underline">
+              Periksa status identitas <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </section>
@@ -102,11 +109,13 @@ function Home() {
             <Link to="/kompetisi" className="shrink-0 text-sm font-semibold text-accent">Lihat semua →</Link>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-2">
-            {competitions.slice(0, 4).map((c) => (
+            {competitionsLoading ? <p className="text-sm text-muted-foreground">Memuat kompetisi...</p> : competitions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada kompetisi yang dipublikasikan.</p>
+            ) : competitions.slice(0, 4).map((c) => (
               <div key={c.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-xl border bg-card p-5">
                 <div className="min-w-0">
                   <div className="truncate font-display font-bold">{c.name}</div>
-                  <div className="text-sm text-muted-foreground">{c.org} · {c.teams} tim · {c.date}</div>
+                  <div className="text-sm text-muted-foreground">{c.org} · {c.teams === null ? "Jumlah tim belum tercatat" : `${c.teams} tim`} · {c.date}</div>
                 </div>
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{c.status}</span>
               </div>

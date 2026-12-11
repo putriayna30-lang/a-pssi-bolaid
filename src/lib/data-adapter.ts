@@ -4,7 +4,6 @@ import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import {
   person,
-  publicCompetitionDetail,
   playerFilanesiaRadarData,
   ssbProfileData,
   ssbAgeGroupsData,
@@ -121,7 +120,7 @@ export async function fetchPublicCompetitions(): Promise<PublicCompetition[]> {
   }
 }
 
-export async function fetchCompetitionDetail(compName?: string): Promise<CompetitionDetailData> {
+export async function fetchCompetitionDetail(compName?: string): Promise<CompetitionDetailData | null> {
   try {
     let query = supabase
       .from("competitions")
@@ -134,22 +133,22 @@ export async function fetchCompetitionDetail(compName?: string): Promise<Competi
     const { data: comp, error: compErr } = await query.limit(1).maybeSingle();
 
     if (!compErr && comp) {
-      const startYear = new Date(comp.start_date).getFullYear();
-      const endYear = new Date(comp.end_date).getFullYear();
+      const startYear = comp.start_date ? new Date(comp.start_date).getFullYear() : NaN;
+      const endYear = comp.end_date ? new Date(comp.end_date).getFullYear() : NaN;
       const seasonLabel = !isNaN(startYear) && !isNaN(endYear)
         ? `Musim ${startYear}/${endYear}`
-        : "Musim 2026/2027";
+        : "Musim belum ditetapkan";
 
-      const { data: matchRows } = await supabase
+      const { data: matchRows, error: matchError } = await supabase
         .from("matches")
         .select("id, match_date, venue, status, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
         .eq("competition_id", comp.id)
         .order("match_date", { ascending: true });
+      if (matchError) throw matchError;
 
-      const matches = matchRows?.length
-        ? matchRows.map((match, index) => ({
+      const matches = (matchRows ?? []).map((match) => ({
             id: match.id,
-            stage: index === 0 ? "Babak Penyisihan" : "Pertandingan Resmi",
+            stage: "Pertandingan",
             home: match.home_team?.name ?? "Tim tuan rumah",
             away: match.away_team?.name ?? "Tim tamu",
             ...(match.status === "completed" && match.home_score !== null && match.away_score !== null
@@ -158,28 +157,36 @@ export async function fetchCompetitionDetail(compName?: string): Promise<Competi
             time: new Date(match.match_date).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
             venue: match.venue,
             status: match.status === "completed" ? "completed" as const : "upcoming" as const,
-          }))
-        : publicCompetitionDetail.matches;
+          }));
 
       return {
         id: comp.id,
         name: comp.name,
         category: `Kelompok Usia ${comp.age_category} (Kompetitif)`,
         season: seasonLabel,
-        sanctionNumber: comp.sanction_p_ssi_number || "SK-REK/042/ASPROV-JBR/XII/2026",
-        regulations: publicCompetitionDetail.regulations,
-        groupA: publicCompetitionDetail.groupA,
-        groupB: publicCompetitionDetail.groupB,
-        bracket: publicCompetitionDetail.bracket,
+        sanctionNumber: comp.sanction_p_ssi_number || "Nomor sanksi belum tercatat",
+        regulations: {
+          duration: "Belum tercatat",
+          ballSize: "Belum tercatat",
+          substitutions: "Belum tercatat",
+          venue: "Belum tercatat",
+        },
+        groupA: [],
+        groupB: [],
+        bracket: {
+          semifinal1: { home: "Belum tersedia", away: "Belum tersedia", score: "-", status: "Belum tersedia" },
+          semifinal2: { home: "Belum tersedia", away: "Belum tersedia", score: "-", status: "Belum tersedia" },
+          final: { home: "Belum tersedia", away: "Belum tersedia", score: "-", status: "Belum tersedia" },
+        },
         matches,
-        topScorers: publicCompetitionDetail.topScorers,
+        topScorers: [],
       };
     }
   } catch (err) {
-    console.warn("[Data Adapter] Gagal memuat detail kompetisi cloud, beralih ke fallback:", err);
+    console.warn("[Data Adapter] Gagal memuat detail kompetisi dari Supabase:", err);
   }
 
-  return publicCompetitionDetail;
+  return null;
 }
 
 export async function fetchTeamWorkspaceData() {
@@ -275,34 +282,25 @@ export async function verifyCoachKta(ktaNumber: string) {
 export async function verifyFootballId(bidNumber: string) {
   const normalized = bidNumber.trim().toUpperCase();
   try {
-    const { data, error } = await supabase
-      .from("football_ids")
-      .select("bid_number, birth_date, primary_position, status, user_id")
-      .eq("bid_number", normalized)
-      .maybeSingle();
+    const publicClient = supabase as unknown as {
+      rpc: (
+        functionName: "verify_public_football_id",
+        args: { p_bid_number: string },
+      ) => PromiseLike<{
+        data: Array<{
+          bid_number: string;
+          status: Database["public"]["Enums"]["verification_status"];
+        }> | null;
+        error: { message: string } | null;
+      }>;
+    };
+    const { data, error } = await publicClient.rpc("verify_public_football_id", {
+      p_bid_number: normalized,
+    });
 
     if (error) throw new Error("Verifikasi Football ID sementara tidak tersedia.");
-    if (data) {
-      let playerName = "Rizky Pratama";
-      if (data.user_id) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("user_id", data.user_id)
-          .maybeSingle();
-        playerName = profile?.full_name || "Nama tidak dipublikasikan";
-      }
-      const birthYear = data.birth_date
-        ? `Kelahiran ${new Date(data.birth_date).getFullYear()}`
-        : "Tanggal lahir tidak tersedia";
-      return {
-        name: playerName,
-        footballId: data.bid_number,
-        status: data.status,
-        birthYear,
-        club: "Afiliasi belum tercatat",
-      };
-    }
+    const identity = data?.[0];
+    if (identity) return { footballId: identity.bid_number, status: identity.status };
   } catch {
     throw new Error("Verifikasi Football ID sementara tidak tersedia.");
   }

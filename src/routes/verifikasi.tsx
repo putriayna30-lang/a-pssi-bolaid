@@ -163,22 +163,10 @@ function Page() {
                   </div>
                   <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <dt className="text-muted-foreground">Nama</dt>
-                      <dd className="font-semibold">{player.name}</dd>
-                    </div>
-                    <div>
                       <dt className="text-muted-foreground">Football ID</dt>
                       <dd className="font-mono">
                         {player.footballId.replace(/-(\d{4})-(\d{4})$/, "-****-$2")}
                       </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Kelompok usia</dt>
-                      <dd className="font-semibold">{player.birthYear}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Klub / SSB</dt>
-                      <dd className="font-semibold">{player.club}</dd>
                     </div>
                   </dl>
                   <div className="mt-5 flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">

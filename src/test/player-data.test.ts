@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({ select: () => ({ eq: () => ({ eq: mocks.roles }) }) }),
   rpc: mocks.rpc,
 } }));
-import { fetchPlayerProfile, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, type PlayerWorkspaceData } from "@/lib/data-adapter";
+import { fetchPlayerProfile, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, verifyFootballId, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 const account = { fullName: "Atlet Uji", email: "atlet@example.com", password: "football-123", phone: "08123456789", nik: "1234567890123456", nisn: "", birthDate: "2008-03-14", birthPlace: "Jakarta", gender: "L" };
 const empty: PlayerWorkspaceData = { profile: { full_name: "Atlet Uji", city: null, province: null }, identity: null, rosters: [], sessions: [], attendance: [], assessments: [], matches: [] };
@@ -32,6 +32,14 @@ describe("Identitas produksi", () => {
     expect(input.options.data.nik_hash).toBe(await hashIdentity(account.nik));
     expect(JSON.stringify(input)).not.toContain(account.nik);
     expect(input.options.data.registration_role).toBe("player");
+  });
+  it("memverifikasi BID publik melalui hasil minimal tanpa data pribadi", async () => {
+    mocks.rpc.mockResolvedValue({ data: [{ bid_number: "BID-ATLET-UJI", status: "verified" }], error: null });
+    await expect(verifyFootballId(" bid-atlet-uji ")).resolves.toEqual({
+      footballId: "BID-ATLET-UJI",
+      status: "verified",
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("verify_public_football_id", { p_bid_number: "BID-ATLET-UJI" });
   });
   it("tidak menganggap konfirmasi email sebagai sesi aktif", async () => {
     mocks.signup.mockResolvedValue({ data: { session: null, user: { id: "new-user" } }, error: null });

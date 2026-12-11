@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { competitions, standings, publicCompetitionDetail, type CompetitionDetailData } from "@/lib/boladid-data";
-import { fetchPublicCompetitions, fetchCompetitionDetail } from "@/lib/data-adapter";
+import type { CompetitionDetailData } from "@/lib/boladid-data";
+import { fetchPublicCompetitions, fetchCompetitionDetail, type PublicCompetition } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/kompetisi")({
   head: () => ({ meta: [{ title: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { name: "description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:title", content: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { property: "og:description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -22,7 +22,7 @@ function StandingTable({ title, rows }: { title: string; rows: CompetitionDetail
 
 function Page() {
   const [selectedComp, setSelectedComp] = useState<CompetitionDetailData | null>(null);
-  const [compList, setCompList] = useState(competitions);
+  const [compList, setCompList] = useState<PublicCompetition[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -38,9 +38,11 @@ function Page() {
       setSelectedComp(detail);
     } catch (err) {
       console.error("Gagal memuat detail kompetisi:", err);
-      setSelectedComp(publicCompetitionDetail);
+      setSelectedComp(null);
     }
   };
+
+  const standings: Array<{ team: string; p: number; w: number; d: number; l: number; pts: number }> = [];
 
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return compList;
