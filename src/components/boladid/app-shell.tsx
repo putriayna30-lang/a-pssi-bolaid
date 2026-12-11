@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRole } from "./role-context";
 import { roles, type RoleKey } from "@/lib/boladid-data";
+import { activeAssignedRoles } from "@/lib/role-access";
 import { BrandMark } from "./brand";
 import {
   Home,
@@ -176,9 +177,8 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
   const { role, setRole, assignedRoles, logout } = useRole();
   const navigate = useNavigate();
   const groups = ["Personal", "Organisasi", "Tata Kelola"];
-  const allowedRoleEntries = (Object.keys(roles) as RoleKey[]).filter(
-    (key) => assignedRoles.includes(key) && !roles[key].inactive,
-  );
+  const allowedRoleEntries = activeAssignedRoles(assignedRoles);
+  const isAdminTester = assignedRoles.includes("admin") && allowedRoleEntries.length > 1;
   const currentRoleKey = roles[role].inactive ? allowedRoleEntries[0] ?? "player" : role;
   const currentRole = roles[currentRoleKey];
   const groupDotColor = getGroupColor(currentRole.group);
@@ -243,6 +243,12 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-80" align="start">
         <DropdownMenuLabel className="text-xs font-bold text-muted-foreground">Pilih Lingkup Kerja & Peran</DropdownMenuLabel>
+        {isAdminTester && (
+          <DropdownMenuLabel className="text-xs text-primary">
+            Pengujian Admin · {allowedRoleEntries.length} Peran Aktif
+            <span className="mt-1 block font-normal text-muted-foreground">Izin akun admin tetap berlaku.</span>
+          </DropdownMenuLabel>
+        )}
         <DropdownMenuSeparator />
         {groups.map((g) => {
           const groupRoles = allowedRoleEntries.filter((key) => roles[key].group === g);

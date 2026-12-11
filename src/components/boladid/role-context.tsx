@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import type { Session } from "@supabase/supabase-js";
 import type { RoleKey } from "@/lib/boladid-data";
 import { supabase } from "@/integrations/supabase/client";
+import { activeAssignedRoles, canSelectRole } from "@/lib/role-access";
 
 interface RoleContextType {
   role: RoleKey;
@@ -59,12 +60,12 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 
       if (!active || currentRequestId !== rolesRequestId.current) return;
 
-      const nextRoles: RoleKey[] = rolesFromDb;
+      const nextRoles = activeAssignedRoles(rolesFromDb);
       setAssignedRoles(nextRoles);
-      if (rolesFromDb.length > 0) {
-        const defaultRole = rolesFromDb[0];
+      if (nextRoles.length > 0) {
+        const defaultRole = nextRoles[0];
         setRoleState((currentRole) =>
-          rolesFromDb.includes(currentRole) ? currentRole : defaultRole ?? "player",
+          nextRoles.includes(currentRole) ? currentRole : defaultRole ?? "player",
         );
       } else {
         setRoleState("player");
@@ -109,7 +110,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 
       if (currentRequestId !== rolesRequestId.current) return;
 
-      const rolesFromDb = error ? [] : (data ?? []).map((row) => row.role as RoleKey);
+      const rolesFromDb = activeAssignedRoles(error ? [] : (data ?? []).map((row) => row.role as RoleKey));
       setAssignedRoles(rolesFromDb);
       setRoleState((currentRole) => {
         if (preferredRole && rolesFromDb.includes(preferredRole)) return preferredRole;
@@ -126,7 +127,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   };
 
   const setRole = (r: RoleKey) => {
-    if (!assignedRoles.includes(r)) return;
+    if (!canSelectRole(assignedRoles, r)) return;
     setRoleState(r);
   };
 
