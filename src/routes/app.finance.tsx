@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import {
   Check, CheckCircle2, Copy, CreditCard, Download, HeartPulse,
   Plus, QrCode, Receipt, Search, ShieldCheck, ShoppingCart,
-  Star, FileSpreadsheet,
+  Star, FileSpreadsheet, Send, Users, Building2, Trophy,
+  Landmark, Wallet, AlertCircle,
 } from "lucide-react";
 import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
@@ -79,7 +80,7 @@ const virtualAccounts: Record<Exclude<PaymentMethod, "qris">, string> = {
   bri_va: "7012327308152011",
 };
 
-type FinanceTabId = "honor" | "transport_claim" | "bank_account" | "invoices" | "policies" | "receipts" | "salary" | "claims" | "student_fees" | "marketplace" | "matchday_costs" | "reports";
+type FinanceTabId = "honor" | "transport_claim" | "bank_account" | "invoices" | "policies" | "receipts" | "salary" | "claims" | "student_fees" | "marketplace" | "matchday_costs" | "kta_dpd" | "cpd_fund" | "ssb_affiliations" | "permits_revenue" | "reports";
 type FinanceTab = { id: FinanceTabId; label: string };
 
 const financeTabsByRole: Partial<Record<RoleKey, FinanceTab[]>> = {
@@ -121,10 +122,16 @@ const financeTabsByRole: Partial<Record<RoleKey, FinanceTab[]>> = {
     { id: "policies", label: "Audit Polis & Klaim Nasional" },
   ],
   pssi: [
-    { id: "reports", label: "Rekonsiliasi & Arus Kas Otomatis" },
+    { id: "ssb_affiliations", label: "Iuran Afiliasi SSB Asprov" },
+    { id: "permits_revenue", label: "Retribusi Izin Turnamen" },
+    { id: "reports", label: "Rekonsiliasi Kas & Audit" },
     { id: "invoices", label: "Seluruh Tagihan Ekosistem" },
-    { id: "marketplace", label: "Monitoring Transaksi Mitra" },
-    { id: "policies", label: "Audit Polis & Klaim Nasional" },
+  ],
+  apssi: [
+    { id: "kta_dpd", label: "Penerimaan KTA 38 DPD" },
+    { id: "cpd_fund", label: "Pendapatan Workshop CPD" },
+    { id: "invoices", label: "Kewajiban Organisasi APSSI" },
+    { id: "reports", label: "Laporan Kas Asosiasi" },
   ],
 };
 const noFinanceTabs: FinanceTab[] = [];
@@ -159,10 +166,45 @@ const financeHeaders: Partial<Record<RoleKey, { title: string; subtitle: string 
     subtitle: "Monitoring arus kas total ekosistem, matching mutasi bank (QRIS & Virtual Account), dan audit pembukuan resmi.",
   },
   pssi: {
-    title: "Konsol Rekonsiliasi Kas & Audit Finansial PSSI",
-    subtitle: "Monitoring arus kas total ekosistem, matching mutasi bank (QRIS & Virtual Account), dan audit pembukuan resmi.",
+    title: "Konsol Kas Afiliasi & Rekomendasi Asprov PSSI",
+    subtitle: "Penerimaan iuran tahunan SSB binaan, retribusi izin rekomendasi turnamen, dan audit transparansi match fee.",
+  },
+  apssi: {
+    title: "Tata Kelola Keuangan Nasional APSSI",
+    subtitle: "Penerimaan iuran KTA dari 38 DPD, dana pengembangan kepelatihan CPD, dan kas solidaritas pelatih nasional.",
   },
 };
+
+const coachSalaryData = [
+  { id: "SLIP-2026-12", month: "Desember 2026", gross: 4500000, tax: 225000, net: 4275000, status: "siap_cair" },
+  { id: "SLIP-2026-11", month: "November 2026", gross: 4500000, tax: 225000, net: 4275000, status: "lunas" },
+];
+
+const studentFeeData = [
+  { name: "Rizky Pratama", ku: "KU-15 Elite", amount: 350000, status: "paid" },
+  { name: "Satria Pratama", ku: "KU-10 Dasar", amount: 250000, status: "paid" },
+  { name: "Dimas Anggara", ku: "KU-15 Elite", amount: 350000, status: "pending" },
+  { name: "Fajar Nugraha", ku: "KU-12 Terampil", amount: 300000, status: "overdue" },
+];
+
+const matchdayBudgetAllocations = [
+  { role: "Wasit Utama", budget: 1250000, status: "verified" },
+  { role: "Asisten Wasit 1 & 2", budget: 1700000, status: "verified" },
+  { role: "Pengawas Pertandingan", budget: 850000, status: "verified" },
+  { role: "Paramedis Lapangan & Ambulans", budget: 1500000, status: "ready" },
+];
+
+const apssiDpdRevenue = [
+  { region: "DPD APSSI Jawa Barat", coaches: 412, total: 20600000, status: "remitted" },
+  { region: "DPD APSSI DKI Jakarta", coaches: 388, total: 19400000, status: "remitted" },
+  { region: "DPD APSSI Jawa Tengah", coaches: 295, total: 14750000, status: "remitted" },
+];
+
+const pssiAffiliationData = [
+  { ssb: "SSB Garuda Muda Bandung", star: "Bintang 3", fee: 1500000, status: "paid" },
+  { ssb: "Saint Prima Bandung", star: "Bintang 2", fee: 1000000, status: "paid" },
+  { ssb: "Bina Sentra Cirebon", star: "Bintang 3", fee: 1500000, status: "pending" },
+];
 
 const refereeHonorData = [
   { id: "HON-01", match: "Garuda Muda U-15 vs Saint Prima", date: "12 Des 2026", role: "Wasit Utama", venue: "Stadion Arcamanik", fee: 1250000, status: "siap_cair", stNumber: "ST-WASIT/088" },
@@ -370,21 +412,27 @@ function Page() {
     <>
       <PageHeader title={header.title} subtitle={header.subtitle} />
 
-      {hasFinanceAccess && (role === "referee" ? (
+      {hasFinanceAccess && (
         <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Honor Siap Cair" value="Rp 1.250.000" hint="1 Laga terverifikasi" />
-          <Stat label="Total Diterima (Musim Ini)" value="Rp 2.100.000" hint="2 Laga lunas" />
-          <Stat label="Penugasan Mendatang" value="1 Pertandingan" hint="Honor Rp 1.500.000" />
-          <Stat label="Status Rekening & Pajak" value="Terverifikasi" hint="BCA / NPWP Valid" />
+          {role === "referee" ? (
+            <><Stat label="Honor Siap Cair" value="Rp 1.250.000" hint="1 laga terverifikasi ST" /><Stat label="Total Diterima" value="Rp 2.100.000" hint="Musim berjalan" /><Stat label="Laga Mendatang" value="1 laga" hint="Honor estimasi Rp 1.500.000" /><Stat label="Status Pajak" value="Terverifikasi" hint="PPh 21 aktif" /></>
+          ) : role === "coach" ? (
+            <><Stat label="Gaji Siap Cair" value="Rp 4.275.000" hint="Desember 2026" /><Stat label="Lisensi Aktif" value="B AFC" hint="Berlaku s.d. Nov 2028" /><Stat label="CPD Terpenuhi" value="25 / 30 Jam" hint="Workshop Filanesia" /><Stat label="Klaim Disetujui" value="100%" hint="Reimbursement medis" /></>
+          ) : role === "academy" ? (
+            <><Stat label="Kas Masuk Bulan Ini" value="Rp 14.850.000" hint="85% siswa lunas" /><Stat label="Iuran Tertagih" value="90%" hint="Rp 1.650.000 tertunggak" /><Stat label="Afiliasi Asprov" value="Lunas" hint="Musim 2026/2027" /><Stat label="Siswa Berasuransi" value="48 siswa" hint="Polis kolektif aktif" /></>
+          ) : role === "competition" ? (
+            <><Stat label="Kas Registrasi Tim" value="Rp 24.000.000" hint="16 tim terdaftar" /><Stat label="Honor Perangkat" value="Rp 3.800.000" hint="Wasit dan pengawas" /><Stat label="Kas Siaga Medis" value="Rp 1.500.000" hint="Ambulans matchday" /><Stat label="Tiket Laga" value="Rp 4.200.000" hint="Rekonsiliasi penjualan" /></>
+          ) : role === "apssi" ? (
+            <><Stat label="Penerimaan KTA 38 DPD" value="Rp 77.250.000" hint="Remitansi Desember 2026" /><Stat label="Pendapatan Workshop CPD" value="Rp 32.500.000" hint="4 batch sertifikasi" /><Stat label="Dana Solidaritas" value="Rp 18.000.000" hint="Santunan pelatih" /><Stat label="Status Audit" value="WTP Clear" hint="Laporan Q4-2026" /></>
+          ) : role === "pssi" ? (
+            <><Stat label="Penerimaan Iuran SSB" value="Rp 42.500.000" hint="32 SSB terakreditasi" /><Stat label="Retribusi Izin" value="Rp 12.000.000" hint="6 turnamen rekomendasi" /><Stat label="Dana Usia Dini" value="Rp 25.000.000" hint="Alokasi festival grassroots" /><Stat label="Rekonsiliasi" value="Seimbang" hint="Ledger dan bank cocok" /></>
+          ) : role === "admin" ? (
+            <><Stat label="Total Transaksi" value="Rp 185.600.000" hint="Ekosistem Desember 2026" /><Stat label="Sukses QRIS/VA" value="99.4%" hint="Kliring < 10 detik" /><Stat label="Tagihan Overdue" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan terbuka`} /><Stat label="Log Audit Mutasi" value="Realtime" hint="Audit trail Supabase" /></>
+          ) : (
+            <><Stat label="Tagihan Menunggu" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan perlu diselesaikan`} /><Stat label="Total Terbayar" value={formatIDR(paidTotal)} hint="Kwitansi digital tersimpan" /><Stat label="Status Asuransi" value="Aktif" hint="Jaminan medis atlet" /><Stat label="Kwitansi Tersimpan" value={`${paidInvoices.length} dokumen`} hint="Bukti pembayaran sah" /></>
+          )}
         </div>
-      ) : (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Tagihan Menunggu" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan perlu diselesaikan`} />
-          <Stat label="Total Terbayar" value={formatIDR(paidTotal)} hint="Kwitansi digital tersimpan resmi" />
-          <Stat label="Atlet Terlindungi" value={`${policies.filter((policy) => policy.category === "asuransi" && policy.status === "active").length} Siswa`} hint="Jaminan medis aktif" />
-          <Stat label="Standar Medis Matchday" value="Belum tersedia" hint="Data layanan matchday belum terhubung" />
-        </div>
-      ))}
+      )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         {hasFinanceAccess ? <>
@@ -401,7 +449,11 @@ function Page() {
                 claims: HeartPulse,
                 student_fees: CreditCard,
                 marketplace: ShoppingCart,
-                matchday_costs: CreditCard,
+                matchday_costs: Trophy,
+                kta_dpd: Landmark,
+                cpd_fund: FileSpreadsheet,
+                ssb_affiliations: Building2,
+                permits_revenue: FileSpreadsheet,
                 reports: FileSpreadsheet,
               })[tab.id];
               return <TabsTrigger key={tab.id} value={tab.id} className="gap-2 whitespace-normal text-xs leading-tight"><Icon className="h-4 w-4 shrink-0" />{tab.label}</TabsTrigger>;
@@ -467,12 +519,35 @@ function Page() {
           {paidInvoices.length ? paidInvoices.map((invoice) => <Panel key={invoice.id} className="p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs text-muted-foreground">#{invoice.receiptNo || invoice.id}</div><h3 className="font-semibold">{invoice.title}</h3><div className="text-xs text-muted-foreground">{invoice.paidAt || "Tanggal tidak tersedia"}</div></div><div className="flex items-center gap-3"><strong>{formatIDR(invoice.amount)}</strong><Button size="sm" variant="outline" onClick={() => setReceiptInvoice(invoice)}><Receipt className="mr-1 h-4 w-4" />Lihat Kwitansi</Button></div></div></Panel>) : <Panel title="Belum ada kwitansi"><p className="text-sm text-muted-foreground">Kwitansi pembayaran yang tercatat untuk akun ini akan tampil di sini.</p></Panel>}
         </TabsContent>}
 
-        {tabs.some((tab) => tab.id === "salary") && <TabsContent value="salary"><Panel title="Slip Honor Pelatih"><p className="text-sm text-muted-foreground">Data slip honor belum tersedia untuk akun ini.</p></Panel></TabsContent>}
-        {tabs.some((tab) => tab.id === "claims") && <TabsContent value="claims"><Panel title="Klaim Medis Lapangan"><p className="text-sm text-muted-foreground">Belum ada data klaim medis yang dapat ditampilkan.</p></Panel></TabsContent>}
+        {tabs.some((tab) => tab.id === "salary") && <TabsContent value="salary" className="space-y-3">
+          {coachSalaryData.map((item) => <Panel key={item.id} className="p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><strong>{item.month}</strong><Badge variant={item.status === "lunas" ? "secondary" : "outline"}>{item.status === "lunas" ? "Lunas" : "Siap Cair"}</Badge></div><p className="text-xs text-muted-foreground">Honor bruto {formatIDR(item.gross)} · PPh 21 {formatIDR(item.tax)}</p></div><div className="text-left sm:text-right"><div className="text-lg font-bold text-primary">{formatIDR(item.net)}</div><Button size="sm" variant="outline" className="mt-2 gap-1" onClick={() => toast.success("Slip gaji PDF siap diunduh", { description: item.id })}><Download className="h-4 w-4" />Unduh Slip & Potongan</Button></div></div></Panel>)}
+        </TabsContent>}
+        {tabs.some((tab) => tab.id === "claims") && <TabsContent value="claims">
+          <Panel title="Klaim Reimbursement Medis / CPD" subtitle="Ajukan biaya sesi medis atau workshop kepelatihan mandiri.">
+            <form className="grid max-w-2xl gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); toast.success("Pengajuan reimbursement terkirim."); }}>
+              <label className="grid gap-1.5 text-sm font-medium">Jenis Pengeluaran<select className="h-9 rounded-md border bg-background px-3 text-xs"><option>Workshop Filanesia / CPD Mandiri</option><option>Fisioterapi Cedera Lapangan</option><option>Peralatan Khusus Pelatih</option></select></label>
+              <label className="grid gap-1.5 text-sm font-medium">Nominal (Rp)<Input required type="number" min="1" placeholder="750000" /></label>
+              <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Nota / Sertifikat<input required type="file" accept="image/*,.pdf" className="block w-full rounded-md border bg-background px-3 py-2 text-xs" /></label>
+              <div className="sm:col-span-2"><Button type="submit">Kirim Reimbursement</Button></div>
+            </form>
+          </Panel>
+        </TabsContent>}
 
-        {tabs.some((tab) => tab.id === "student_fees") && <TabsContent value="student_fees"><Panel title="Rekap Iuran Masuk Siswa"><p className="text-sm text-muted-foreground">Sumber rekap iuran per siswa belum tersedia untuk akun organisasi ini.</p></Panel></TabsContent>}
+        {tabs.some((tab) => tab.id === "student_fees") && <TabsContent value="student_fees" className="space-y-4">
+          <Panel title="Rekap Iuran Siswa Desember 2026" subtitle="Status SPP menurut kelompok usia."><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="pb-3">Nama Siswa</th><th className="pb-3">Kelompok Usia</th><th className="pb-3">Nominal</th><th className="pb-3">Status</th><th className="pb-3">Tindakan</th></tr></thead><tbody>{studentFeeData.map((row) => <tr key={row.name} className="border-b last:border-0"><td className="py-3 font-bold">{row.name}</td><td className="py-3">{row.ku}</td><td className="py-3">{formatIDR(row.amount)}</td><td className="py-3"><Badge variant={row.status === "paid" ? "secondary" : row.status === "overdue" ? "destructive" : "outline"}>{row.status === "paid" ? "Lunas" : row.status === "overdue" ? "Jatuh Tempo" : "Menunggu"}</Badge></td><td className="py-3">{row.status !== "paid" && <Button size="sm" variant="outline" className="gap-1" onClick={() => toast.success(`Reminder WhatsApp dikirim kepada wali ${row.name}.`)}><Send className="h-3.5 w-3.5" />Reminder WhatsApp</Button>}</td></tr>)}</tbody></table></div></Panel>
+        </TabsContent>}
 
-        {tabs.some((tab) => tab.id === "matchday_costs") && <TabsContent value="matchday_costs"><Panel title="Alokasi Honor Wasit & Medis"><p className="text-sm text-muted-foreground">Data alokasi biaya matchday belum tersedia untuk kompetisi ini.</p></Panel></TabsContent>}
+        {tabs.some((tab) => tab.id === "matchday_costs") && <TabsContent value="matchday_costs" className="space-y-3">
+          <Panel title="Alokasi Honor & Logistik Matchday"><div className="space-y-3">{matchdayBudgetAllocations.map((item) => <div key={item.role} className="flex items-center justify-between rounded-lg border p-4"><div><strong>{item.role}</strong><p className="text-xs text-muted-foreground">Status alokasi: {item.status}</p></div><strong className="text-primary">{formatIDR(item.budget)}</strong></div>)}</div></Panel>
+        </TabsContent>}
+
+        {tabs.some((tab) => tab.id === "kta_dpd") && <TabsContent value="kta_dpd">
+          <Panel title="Penerimaan KTA dari 38 DPD APSSI"><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="pb-3">DPD</th><th className="pb-3">Pelatih Aktif</th><th className="pb-3">Remitansi KTA</th><th className="pb-3">Status</th></tr></thead><tbody>{apssiDpdRevenue.map((row) => <tr key={row.region} className="border-b last:border-0"><td className="py-3 font-bold">{row.region}</td><td className="py-3">{row.coaches}</td><td className="py-3 font-semibold text-primary">{formatIDR(row.total)}</td><td className="py-3"><Badge variant="secondary">Tervalidasi</Badge></td></tr>)}</tbody></table></div></Panel>
+        </TabsContent>}
+        {tabs.some((tab) => tab.id === "cpd_fund") && <TabsContent value="cpd_fund"><Panel title="Kas CPD Workshop"><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg border p-4"><p className="text-xs text-muted-foreground">Penerimaan Workshop</p><strong className="text-xl">{formatIDR(32500000)}</strong></div><div className="rounded-lg border p-4"><p className="text-xs text-muted-foreground">Honor Instruktur</p><strong className="text-xl">{formatIDR(14000000)}</strong></div><div className="rounded-lg border p-4"><p className="text-xs text-muted-foreground">Surplus Pendidikan</p><strong className="text-xl text-emerald-600">{formatIDR(18500000)}</strong></div></div></Panel></TabsContent>}
+
+        {tabs.some((tab) => tab.id === "ssb_affiliations") && <TabsContent value="ssb_affiliations"><Panel title="Iuran Afiliasi SSB Asprov"><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="pb-3">Nama SSB</th><th className="pb-3">Akreditasi</th><th className="pb-3">Iuran Tahunan</th><th className="pb-3">Status</th></tr></thead><tbody>{pssiAffiliationData.map((row) => <tr key={row.ssb} className="border-b last:border-0"><td className="py-3 font-bold">{row.ssb}</td><td className="py-3"><Badge variant="outline">{row.star}</Badge></td><td className="py-3 font-semibold">{formatIDR(row.fee)}</td><td className="py-3"><Badge variant={row.status === "paid" ? "secondary" : "outline"}>{row.status === "paid" ? "Lunas" : "Menunggu"}</Badge></td></tr>)}</tbody></table></div></Panel></TabsContent>}
+        {tabs.some((tab) => tab.id === "permits_revenue") && <TabsContent value="permits_revenue"><Panel title="Retribusi Izin Rekomendasi Turnamen"><div className="space-y-3"><div className="flex items-center justify-between rounded-lg border p-4"><div><strong>Bandung Youth Champions League 2026</strong><p className="text-xs text-muted-foreground">REK-PSSI-32-044</p></div><div className="text-right"><strong className="text-primary">{formatIDR(2500000)}</strong><div><Badge variant="secondary">Lunas</Badge></div></div></div><div className="flex items-center justify-between rounded-lg border p-4"><div><strong>Piala Soeratin Asprov Jabar U-15</strong><p className="text-xs text-muted-foreground">Kompetisi resmi internal</p></div><Badge variant="outline">Bebas Retribusi</Badge></div></div></Panel></TabsContent>}
         </> : <Panel title="Akses finansial tidak tersedia">
           <p className="text-sm text-muted-foreground">Pilih workspace dengan kewenangan finansial yang sesuai.</p>
         </Panel>}

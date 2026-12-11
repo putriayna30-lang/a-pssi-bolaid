@@ -118,6 +118,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/education", label: "Direktori & Regulasi", icon: GraduationCap },
     { to: "/app/analytics", label: "Benchmarking Nasional", icon: BarChart3 },
     { to: "/app/review", label: "Verifikasi Berkas & KTA", icon: ShieldCheck },
+    { to: "/app/finance", label: "Keuangan & KTA", icon: CreditCard },
     { to: "/app/inbox", label: "Pengajuan Lisensi", icon: Inbox },
   ],
   pssi: [
@@ -125,8 +126,9 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/education", label: "Rekomendasi & Regulasi", icon: GraduationCap },
     { to: "/app/competition", label: "Sanksi & Disiplin", icon: Trophy },
     { to: "/app/referee", label: "Penugasan Wasit", icon: Flag },
+    { to: "/app/finance", label: "Kas Afiliasi & Izin", icon: CreditCard },
     { to: "/app/analytics", label: "Peta Pembinaan Daerah", icon: BarChart3 },
-    { to: "/app/admin", label: "Tata Usaha Asprov", icon: Sliders },
+    { to: "/app/admin", label: "Audit Integritas", icon: Sliders },
   ],
   referee: [
     { to: "/app", label: "Portal Wasit", icon: Home },
