@@ -67,6 +67,15 @@ const marketplaceCategories: Array<{ id: "all" | MarketplaceCategory; label: str
   { id: "venue", label: "Sewa Lapangan" },
 ];
 
+const allowedMarketplaceCategoriesByRole: Partial<Record<RoleKey, MarketplaceCategory[]>> = {
+  player: ["asuransi"],
+  parent: ["asuransi"],
+  coach: ["logistik"],
+  academy: ["asuransi", "logistik", "venue"],
+  competition: ["medis", "logistik"],
+  admin: ["asuransi", "medis", "logistik", "venue"],
+};
+
 type PaymentMethod = "qris" | "bca_va" | "mandiri_va" | "bri_va";
 
 const paymentMethodLabels: Record<PaymentMethod, string> = {
@@ -296,7 +305,7 @@ function Page() {
       : role === "competition"
         ? ["kompetisi"]
         : role === "academy"
-          ? ["kta", "lisensi", "kompetisi"]
+          ? ["iuran", "kompetisi"]
           : ["iuran", "kta", "lisensi", "kompetisi"];
   const visibleInvoiceCategories = invoiceCategories.filter((category) =>
     category.id === "all" || allowedInvoiceCategories.includes(category.id)
@@ -314,11 +323,19 @@ function Page() {
     .filter((invoice) => invoice.category === "iuran" || invoice.category === "kta")
     .reduce((total, invoice) => total + invoice.amount, 0);
 
-  const filteredMarketplace = marketplaceCatalog.filter((item) => {
-    if (selectedMktCategory !== "all" && item.category !== selectedMktCategory) return false;
-    const query = searchQuery.trim().toLowerCase();
-    return !query || item.name.toLowerCase().includes(query) || item.provider.toLowerCase().includes(query) || item.description.toLowerCase().includes(query);
-  });
+  const allowedMktCategories = allowedMarketplaceCategoriesByRole[role] ?? [];
+
+  const visibleMarketplaceCategories = marketplaceCategories.filter((category) =>
+    category.id === "all" || allowedMktCategories.includes(category.id as MarketplaceCategory)
+  );
+
+  const filteredMarketplace = marketplaceCatalog
+    .filter((item) => allowedMktCategories.includes(item.category))
+    .filter((item) => {
+      if (selectedMktCategory !== "all" && item.category !== selectedMktCategory) return false;
+      const query = searchQuery.trim().toLowerCase();
+      return !query || item.name.toLowerCase().includes(query) || item.provider.toLowerCase().includes(query) || item.description.toLowerCase().includes(query);
+    });
 
   const handleCopyVA = async () => {
     if (paymentMethod === "qris") return;
@@ -476,7 +493,16 @@ function Page() {
 
         {tabs.some((tab) => tab.id === "marketplace") && <TabsContent value="marketplace" className="space-y-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex gap-2 overflow-x-auto pb-1">{marketplaceCategories.map((category) => <button key={category.id} type="button" onClick={() => setSelectedMktCategory(category.id)} className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold", selectedMktCategory === category.id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground")}>{category.label}</button>)}</div>
+            <select
+              aria-label="Filter kategori marketplace"
+              className="h-10 rounded-md border bg-background px-3 text-sm"
+              value={selectedMktCategory}
+              onChange={(event) => setSelectedMktCategory(event.target.value as "all" | MarketplaceCategory)}
+            >
+              {visibleMarketplaceCategories.map((category) => (
+                <option key={category.id} value={category.id}>{category.label}</option>
+              ))}
+            </select>
             <div className="relative w-full md:w-72"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari asuransi, ambulans, bola..." className="pl-9 text-xs" /></div>
           </div>
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredMarketplace.map((item) => <article key={item.id} className={cn("relative flex flex-col justify-between rounded-xl border bg-card p-5", item.isPopular && "border-primary/50 ring-1 ring-primary/20")}>{item.isPopular && <span className="absolute -top-2.5 right-4 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">Rekomendasi Utama</span>}<div><div className="flex items-center justify-between gap-2"><Badge variant="outline" className="border-accent/40 text-accent">{item.providerBadge}</Badge><div className="flex items-center gap-1 text-xs font-bold text-accent"><Star className="h-3.5 w-3.5" />{item.rating}<span className="font-normal text-muted-foreground">({item.reviewCount})</span></div></div><h3 className="mt-3 font-bold">{item.name}</h3><p className="mt-1 text-xs text-muted-foreground">Oleh: {item.provider}</p><p className="mt-2.5 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>{item.coverageMax && <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-2.5 text-xs"><strong>Plafon Manfaat:</strong><p>{item.coverageMax}</p></div>}<ul className="mt-3 space-y-1.5 text-xs text-muted-foreground">{item.features.slice(0, 3).map((feature) => <li key={feature} className="flex gap-1.5"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /><span>{feature}</span></li>)}</ul></div><div className="mt-5 border-t pt-4"><div className="mb-3 flex items-baseline justify-between"><div><div className="text-[10px] uppercase text-muted-foreground">Biaya / Premi</div><div className="text-lg font-black">{formatIDR(item.price)}</div></div><span className="text-xs text-muted-foreground">{item.priceUnit}</span></div><div className="grid grid-cols-2 gap-2"><Button variant="outline" size="sm" onClick={() => setActiveItemDetail(item)}>Detail Info</Button><Button size="sm" onClick={() => { setOrderModalItem(item); setOrderQuantity(1); }}>Pesan Layanan</Button></div></div></article>)}</div>

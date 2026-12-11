@@ -1,9 +1,19 @@
-import type { Invoice, RoleKey } from "./boladid-data";
+import type { Invoice, InvoiceCategory, RoleKey } from "./boladid-data";
 
 export type ReceivingRole = "apssi" | "pssi" | "admin";
 
 export function isReceivingRole(role: RoleKey): role is ReceivingRole {
   return role === "apssi" || role === "pssi" || role === "admin";
+}
+
+export const receivingCategoriesByRole: Record<ReceivingRole, InvoiceCategory[]> = {
+  apssi: ["kta", "lisensi"],
+  pssi: ["kompetisi", "iuran"],
+  admin: ["iuran", "kta", "lisensi", "kompetisi"],
+};
+
+export function allowedReceivingCategories(role: ReceivingRole): InvoiceCategory[] {
+  return receivingCategoriesByRole[role] ?? ["iuran", "kta", "lisensi", "kompetisi"];
 }
 
 // Presentation policy only; database permissions remain governed by RLS.
