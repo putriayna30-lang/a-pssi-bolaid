@@ -172,28 +172,43 @@ function AcademyWorkspacePage() {
         compensation: newTransfer.compensation.trim(),
         reason: newTransfer.reason.trim() || "Mutasi pembinaan sepak bola",
       });
+
+      setTransfers((current) => [
+        {
+          id: request.id,
+          playerName: newTransfer.playerName.trim(),
+          footballId: newTransfer.footballId.trim() || "BID-3273-TBD",
+          ageGroup: newTransfer.ageGroup,
+          type: newTransfer.type,
+          otherClub: newTransfer.otherClub.trim(),
+          date: "Hari ini",
+          status: "pending",
+          guardianConsent: true,
+          compensation: newTransfer.compensation,
+          reason: newTransfer.reason.trim() || "Mutasi pembinaan sepak bola",
+        },
+        ...current,
+      ]);
+
+      setIsTransferModalOpen(false);
+      setNewTransfer({
+        playerName: "",
+        footballId: "",
+        ageGroup: "KU-14",
+        type: "keluar",
+        otherClub: "",
+        reason: "",
+        compensation: "Rp 5.000.000",
+      });
+
+      toast.success("Permohonan mutasi berhasil diterbitkan", {
+        description: "Menunggu validasi surat rekomendasi dari Asprov PSSI Jawa Barat.",
+      });
     } catch (error) {
-      toast.error("Pengajuan mutasi belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
-      return;
+      toast.error("Pengajuan mutasi belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
     }
-    setTransfers((current) => [{
-      id: request.id,
-      playerName: newTransfer.playerName.trim(),
-      footballId: newTransfer.footballId.trim() || "BID-3273-TBD",
-      ageGroup: newTransfer.ageGroup,
-      type: newTransfer.type,
-      otherClub: newTransfer.otherClub.trim(),
-      date: "Hari ini",
-      status: "pending",
-      guardianConsent: true,
-      compensation: newTransfer.compensation,
-      reason: newTransfer.reason.trim() || "Mutasi pembinaan sepak bola",
-    }, ...current]);
-    setIsTransferModalOpen(false);
-    setNewTransfer({ playerName: "", footballId: "", ageGroup: "KU-14", type: "keluar", otherClub: "", reason: "", compensation: "Rp 5.000.000" });
-    toast.success("Permohonan mutasi berhasil diterbitkan", {
-      description: "Menunggu validasi surat rekomendasi dari Asprov PSSI Jawa Barat.",
-    });
   };
 
   const handleRequestUpgrade = async () => {

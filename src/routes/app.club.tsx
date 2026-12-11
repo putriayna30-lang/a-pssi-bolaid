@@ -152,30 +152,31 @@ function ClubWorkspacePage() {
         compensation,
         suratKeluarNo: formData.suratKeluarNo.trim(),
       });
+
+      const newRecord: ClubTransferRecord = {
+        id: request.id,
+        footballId: formData.footballId.trim(),
+        playerName: formData.playerName.trim(),
+        category: formData.category,
+        fromSsb: formData.fromSsb.trim(),
+        toClub: profile.name,
+        requestDate: "Hari ini",
+        trainingCompensation: compensation,
+        status: "pending_apssi",
+        suratKeluarNo: formData.suratKeluarNo.trim(),
+      };
+
+      setTransfers((current) => [newRecord, ...current]);
+      setIsTransferDialogOpen(false);
+      resetForm();
+      toast.success("Pengajuan mutasi pemain berhasil dikirimkan ke verifikator APSSI & PSSI.", {
+        description: `Pengajuan untuk ${newRecord.playerName} tercatat di registri transfer klub.`,
+      });
     } catch (error) {
-      toast.error("Pengajuan transfer belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
-      return;
+      toast.error("Pengajuan transfer belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
     }
-
-    const newRecord: ClubTransferRecord = {
-      id: request.id,
-      footballId: formData.footballId.trim(),
-      playerName: formData.playerName.trim(),
-      category: formData.category,
-      fromSsb: formData.fromSsb.trim(),
-      toClub: profile.name,
-      requestDate: "Hari ini",
-      trainingCompensation: compensation,
-      status: "pending_apssi",
-      suratKeluarNo: formData.suratKeluarNo.trim(),
-    };
-
-    setTransfers((current) => [newRecord, ...current]);
-    setIsTransferDialogOpen(false);
-    resetForm();
-    toast.success("Pengajuan mutasi pemain berhasil dikirimkan ke verifikator APSSI & PSSI.", {
-      description: `Pengajuan untuk ${newRecord.playerName} tercatat di registri transfer klub.`,
-    });
   };
 
   const activeTransfers = transfers.filter(
