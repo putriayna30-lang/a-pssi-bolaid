@@ -914,6 +914,33 @@ export async function fetchCoachDirectory(ktaNumber?: string) {
   }
 }
 
+export async function fetchOwnCoachLicense() {
+  try {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) return null;
+
+    const [licenseResult, profileResult] = await Promise.all([
+      supabase
+        .from("coach_licenses")
+        .select("kta_number, license_level, valid_until, cpd_hours, is_active")
+        .eq("coach_user_id", authData.user.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", authData.user.id)
+        .maybeSingle(),
+    ]);
+
+    if (licenseResult.error || !licenseResult.data) return null;
+    return { ...licenseResult.data, full_name: profileResult.data?.full_name ?? null };
+  } catch {
+    return null;
+  }
+}
+
 export async function submitCPDQuiz(input: {
   moduleCode: string;
   score: number;

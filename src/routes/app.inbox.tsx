@@ -13,9 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { inbox } from "@/lib/boladid-data";
+import { inbox, type RoleKey } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
 import { fetchInboxData, submitGuardianConsent } from "@/lib/data-adapter";
+import { useRole } from "@/components/boladid/role-context";
 
 export const Route = createFileRoute("/app/inbox")({
   head: () => ({
@@ -44,65 +45,84 @@ interface BAPArchiveItem {
   incidentsCount: number;
 }
 
-const mockBAPArchives: BAPArchiveItem[] = [
-  {
-    id: "BAP-2026-ARC-01",
-    matchTitle: "SSB Garuda Muda U-15 vs Persib Junior U-15",
-    competition: "Piala Soeratin U-15 Jawa Barat 2026",
-    date: "10 Des 2026 · 15:30 WIB",
-    venue: "Stadion Arcamanik, Bandung",
-    referee: "Ahmad Fauzi (C1 Nasional)",
-    score: "2 - 1",
-    letterNumber: "ST-WASIT/088/KOMWAS-JBR/XII/2026",
-    hashSha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    signedAt: "10 Des 2026 17:35:12 WIB",
-    incidentsCount: 4,
-  },
-  {
-    id: "BAP-2026-SIL-04",
-    matchTitle: "Bintang Timur U-15 vs UNI Bandung U-15",
-    competition: "Liga Grassroots Asprov Jabar 2026",
-    date: "06 Des 2026 · 08:30 WIB",
-    venue: "Lapangan Siliwangi, Bandung",
-    referee: "Budi Santoso (C2 Daerah)",
-    score: "1 - 1",
-    letterNumber: "ST-WASIT/082/KOMWAS-JBR/XII/2026",
-    hashSha256: "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
-    signedAt: "06 Des 2026 10:20:44 WIB",
-    incidentsCount: 2,
-  },
-];
+const inboxTabsByRole: Record<RoleKey, string[]> = {
+  player: ["Semua", "Jadwal & Tim", "Status Identitas", "Pengumuman"],
+  parent: ["Semua", "Persetujuan Wali", "Notifikasi Anak", "Iuran"],
+  coach: ["Semua", "Jadwal Latihan", "Pengingat Lisensi", "Mutasi Tim"],
+  academy: ["Semua", "Surat Mutasi Siswa", "Pendaftaran Kompetisi", "Akreditasi"],
+  competition: ["Semua", "Arsip BAP Resmi", "Surat Tugas / Rekomendasi", "Insiden Lapangan"],
+  referee: ["Semua", "Arsip BAP Resmi", "Surat Tugas / Rekomendasi", "Insiden Lapangan"],
+  pssi: ["Semua", "Arsip BAP Resmi", "Surat Tugas / Rekomendasi", "Insiden Lapangan"],
+  admin: ["Semua", "Audit Sistem", "Peringatan Sinkronisasi", "Log Keamanan"],
+  apssi: ["Semua", "Surat & Notifikasi"],
+  scout: ["Semua", "Pengumuman"],
+  club: ["Semua", "Surat & Notifikasi"],
+};
 
-const tabs = ["Semua", "Persetujuan", "Arsip BAP Resmi", "Undangan", "Pembayaran"];
+const bapRoles: RoleKey[] = ["competition", "referee", "pssi"];
+
+function inboxAudience(item: (typeof inbox)[number]): RoleKey[] {
+  if (item.kind === "Persetujuan") return ["parent"];
+  if (item.kind === "Pembayaran") return ["parent", "player", "academy"];
+  if (item.kind === "Undangan") return ["player", "parent"];
+  if (item.kind === "Notifikasi") return ["player"];
+  return [];
+}
+
+function inboxCategory(role: RoleKey, item: (typeof inbox)[number]): string | null {
+  if (role === "parent") {
+    if (item.kind === "Persetujuan") return "Persetujuan Wali";
+    if (item.kind === "Pembayaran") return "Iuran";
+    if (item.kind === "Undangan" || item.kind === "Notifikasi") return "Notifikasi Anak";
+  }
+  if (role === "player") {
+    if (item.kind === "Undangan") return "Jadwal & Tim";
+    if (item.kind === "Notifikasi") return "Pengumuman";
+  }
+  if (["competition", "referee", "pssi"].includes(role) && item.kind === "Undangan") {
+    return "Surat Tugas / Rekomendasi";
+  }
+  if (["apssi", "scout"].includes(role) && item.kind === "Undangan") return "Surat & Notifikasi";
+  return null;
+}
 
 function Page() {
-  const [tab, setTab] = useState("Semua");
+  const { role } = useRole();
+  const [requestedTab, setRequestedTab] = useState("Semua");
+  const tabsForRole = inboxTabsByRole[role];
+  const tab = tabsForRole.includes(requestedTab) ? requestedTab : "Semua";
+  const canViewBap = bapRoles.includes(role);
   const [done, setDone] = useState<string[]>([]);
   const [consentItem, setConsentItem] = useState<(typeof inbox)[number] | null>(null);
   const [selectedBAP, setSelectedBAP] = useState<BAPArchiveItem | null>(null);
   const [clauses, setClauses] = useState({ medical: false, media: false, safeguarding: false });
   const [guardianName, setGuardianName] = useState("");
-  const [bapArchives, setBapArchives] = useState<BAPArchiveItem[]>(mockBAPArchives);
+  const [bapArchives, setBapArchives] = useState<BAPArchiveItem[]>([]);
+  const [isLoadingBapArchives, setIsLoadingBapArchives] = useState(true);
   const [consentAudit, setConsentAudit] = useState<Array<{ id: string; action: string; reason: string | null; evidence_hash: string; created_at: string }>>([]);
   const canSubmitConsent = clauses.medical && clauses.media && clauses.safeguarding && guardianName.trim().length > 2;
 
   useEffect(() => {
+    let active = true;
     void fetchInboxData().then((result) => {
-      if (result.hasCloudData) {
-        if (result.bapArchives.length > 0) setBapArchives(result.bapArchives);
-        setConsentAudit(result.consentEntries);
-      }
+      if (!active) return;
+      setBapArchives(result.bapArchives);
+      setConsentAudit(result.consentEntries);
+    }).finally(() => {
+      if (active) setIsLoadingBapArchives(false);
     });
+    return () => { active = false; };
   }, []);
 
   const openConsent = (item: (typeof inbox)[number]) => {
+    if (role !== "parent") return;
     setConsentItem(item);
     setClauses({ medical: false, media: false, safeguarding: false });
     setGuardianName("");
   };
 
   const approveConsent = async () => {
-    if (!consentItem || !canSubmitConsent) return;
+    if (role !== "parent" || !consentItem || !canSubmitConsent) return;
     try {
       await submitGuardianConsent({
         title: consentItem.title,
@@ -133,20 +153,24 @@ function Page() {
     toast.success("Salinan Formulir C-01 BAP berhasil diunduh");
   };
 
-  const filtered = inbox.filter((item) => tab === "Semua" || item.kind === tab);
+  const filtered = inbox.filter((item) => {
+    if (!inboxAudience(item).includes(role)) return false;
+    const category = inboxCategory(role, item);
+    return category !== null && (tab === "Semua" || category === tab);
+  });
 
   return (
     <>
       <PageHeader
-        title="Kotak Masuk & Log Pengarsipan"
-        subtitle="Notifikasi, alur persetujuan perlindungan anak, dan arsip Berita Acara Pertandingan (BAP) resmi."
+        title={role === "parent" ? "Kotak Masuk Wali" : canViewBap ? "Kotak Masuk & Arsip Pertandingan" : "Kotak Masuk"}
+        subtitle={role === "parent" ? "Persetujuan wali dan informasi terkait anak yang terhubung ke akun Anda." : canViewBap ? "Surat tugas, insiden lapangan, dan arsip BAP resmi sesuai kewenangan." : "Notifikasi dan informasi sesuai lingkup peran aktif Anda."}
       />
 
       <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-        {tabs.map((itemTab) => (
+        {tabsForRole.map((itemTab) => (
           <button
             key={itemTab}
-            onClick={() => setTab(itemTab)}
+            onClick={() => setRequestedTab(itemTab)}
             className={cn("shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors", tab === itemTab ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary")}
           >
             {itemTab}
@@ -154,7 +178,7 @@ function Page() {
         ))}
       </div>
 
-      {tab === "Arsip BAP Resmi" ? (
+      {canViewBap && tab === "Arsip BAP Resmi" ? (
         <div className="space-y-4">
           <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
             <div className="flex items-center gap-3">
@@ -166,32 +190,38 @@ function Page() {
             </div>
           </div>
 
-          <div className="grid gap-4">
-            {bapArchives.map((bap) => (
-              <Panel key={bap.id} className="border-l-4 border-l-primary">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">{bap.id}</span>
-                      <Badge variant="outline">{bap.letterNumber}</Badge>
-                      <Badge className="bg-success/15 text-success">Disahkan Digital</Badge>
+          {isLoadingBapArchives ? (
+            <p className="py-8 text-center text-sm text-muted-foreground" role="status">Memuat arsip BAP resmi...</p>
+          ) : bapArchives.length === 0 ? (
+            <EmptyState icon={FileCheck} title="Belum Ada Arsip BAP Resmi" description="Arsip hanya ditampilkan setelah tersedia pada registri cloud dan berstatus ditandatangani." />
+          ) : (
+            <div className="grid gap-4">
+              {bapArchives.map((bap) => (
+                <Panel key={bap.id} className="border-l-4 border-l-primary">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-primary">{bap.id}</span>
+                        <Badge variant="outline">{bap.letterNumber}</Badge>
+                        <Badge className="bg-success/15 text-success">Disahkan Digital</Badge>
+                      </div>
+                      <h3 className="font-display text-lg font-bold">{bap.matchTitle}</h3>
+                      <p className="text-sm text-muted-foreground">{bap.competition} · Skor: <strong className="text-foreground">{bap.score}</strong></p>
+                      <div className="grid gap-2 pt-2 text-xs text-muted-foreground sm:grid-cols-2">
+                        <div><strong>Wasit:</strong> {bap.referee}</div>
+                        <div><strong>Waktu & Tempat:</strong> {bap.venue}</div>
+                        <div className="truncate font-mono text-[11px] sm:col-span-2"><strong>Fingerprint SHA-256:</strong> {bap.hashSha256}</div>
+                      </div>
                     </div>
-                    <h3 className="font-display text-lg font-bold">{bap.matchTitle}</h3>
-                    <p className="text-sm text-muted-foreground">{bap.competition} · Skor: <strong className="text-foreground">{bap.score}</strong></p>
-                    <div className="grid gap-2 pt-2 text-xs text-muted-foreground sm:grid-cols-2">
-                      <div><strong>Wasit:</strong> {bap.referee}</div>
-                      <div><strong>Waktu & Tempat:</strong> {bap.venue}</div>
-                      <div className="truncate font-mono text-[11px] sm:col-span-2"><strong>Fingerprint SHA-256:</strong> {bap.hashSha256}</div>
+                    <div className="flex shrink-0 gap-2 sm:flex-col sm:items-end">
+                      <Button size="sm" variant="outline" onClick={() => setSelectedBAP(bap)} className="gap-1.5"><Eye className="h-4 w-4" /> Pratinjau BAP</Button>
+                      <Button size="sm" onClick={() => handleDownloadBAP(bap)} className="gap-1.5"><Download className="h-4 w-4" /> Unduh Dokumen</Button>
                     </div>
                   </div>
-                  <div className="flex shrink-0 gap-2 sm:flex-col sm:items-end">
-                    <Button size="sm" variant="outline" onClick={() => setSelectedBAP(bap)} className="gap-1.5"><Eye className="h-4 w-4" /> Pratinjau BAP</Button>
-                    <Button size="sm" onClick={() => handleDownloadBAP(bap)} className="gap-1.5"><Download className="h-4 w-4" /> Unduh Dokumen</Button>
-                  </div>
-                </div>
-              </Panel>
-            ))}
-          </div>
+                </Panel>
+              ))}
+            </div>
+          )}
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -199,12 +229,16 @@ function Page() {
           title={tab === "Semua" ? "Kotak Masuk Bersih" : `Tidak Ada Data Pada Kategori "${tab}"`}
           description={
             tab === "Semua"
-              ? "Semua tugas, persetujuan wali, dan dokumen berita acara pertandingan Anda telah selesai diproses."
+              ? role === "parent"
+                ? "Belum ada persetujuan atau informasi anak yang memerlukan tindakan Anda."
+                : canViewBap
+                  ? "Belum ada surat, insiden, atau arsip pertandingan yang tersedia untuk peran ini."
+                  : "Belum ada notifikasi yang tersedia untuk peran aktif ini."
               : "Belum ada dokumen atau notifikasi aktif yang memerlukan tindakan Anda di kategori ini."
           }
           action={
             tab !== "Semua" ? (
-              <Button variant="outline" size="sm" onClick={() => setTab("Semua")}>
+              <Button variant="outline" size="sm" onClick={() => setRequestedTab("Semua")}>
                 Lihat Semua Notifikasi
               </Button>
             ) : undefined
@@ -232,7 +266,7 @@ function Page() {
         </ul>
       )}
 
-      <Dialog open={Boolean(selectedBAP)} onOpenChange={(open) => { if (!open) setSelectedBAP(null); }}>
+      {canViewBap && <Dialog open={Boolean(selectedBAP)} onOpenChange={(open) => { if (!open) setSelectedBAP(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <div className="flex items-center gap-2 text-primary"><FileCheck className="h-5 w-5" /><DialogTitle>Salinan Resmi Berita Acara Pertandingan (Formulir C-01)</DialogTitle></div>
@@ -253,15 +287,14 @@ function Page() {
           )}
           <DialogFooter><Button variant="outline" onClick={() => setSelectedBAP(null)}>Tutup</Button>{selectedBAP && <Button onClick={() => handleDownloadBAP(selectedBAP)} className="gap-2"><Download className="h-4 w-4" /> Unduh Dokumen Resmi</Button>}</DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
-      <Dialog open={Boolean(consentItem)} onOpenChange={(open) => { if (!open) setConsentItem(null); }}>
+      {role === "parent" && <Dialog open={Boolean(consentItem)} onOpenChange={(open) => { if (!open) setConsentItem(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>Persetujuan Partisipasi &amp; Safeguarding Anak</DialogTitle><DialogDescription>Tinjau setiap klausul dan berikan persetujuan sebagai orang tua atau wali.</DialogDescription></DialogHeader>
-          <div className="grid gap-3 rounded-lg border bg-secondary/30 p-4 text-sm sm:grid-cols-2">
-            <div><span className="text-muted-foreground">Nama anak</span><div className="font-semibold">Rizky Pratama</div></div>
-            <div><span className="text-muted-foreground">Klub</span><div className="font-semibold">SSB Garuda Muda U-15</div></div>
-            <div className="sm:col-span-2"><span className="text-muted-foreground">Kegiatan</span><div className="font-semibold">{consentItem?.title.replace("Persetujuan wali: ", "")}</div></div>
+          <div className="rounded-lg border bg-secondary/30 p-4 text-sm">
+            <span className="text-muted-foreground">Kegiatan yang memerlukan persetujuan</span>
+            <div className="mt-1 font-semibold">{consentItem?.title.replace("Persetujuan wali: ", "")}</div>
           </div>
           <div className="space-y-3">
             <label className="flex cursor-pointer gap-3 rounded-lg border p-3 text-sm"><input type="checkbox" checked={clauses.medical} onChange={(event) => setClauses((current) => ({ ...current, medical: event.target.checked }))} className="mt-0.5 size-4 shrink-0 accent-primary" /><span><strong className="block">Izin Medis &amp; Tindakan Darurat</strong><span className="text-muted-foreground">Memberikan wewenang kepada tim medis pertandingan resmi PSSI/APSSI untuk tindakan medis darurat.</span></span></label>
@@ -271,7 +304,7 @@ function Page() {
           <label className="grid gap-2 text-sm font-medium">Nama Lengkap Orang Tua / Wali Penandatangan<input value={guardianName} onChange={(event) => setGuardianName(event.target.value)} placeholder="Masukkan nama lengkap" className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
           <DialogFooter><button onClick={() => setConsentItem(null)} className="rounded-md border px-4 py-2 text-sm font-semibold hover:bg-secondary">Batal</button><button onClick={approveConsent} disabled={!canSubmitConsent} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">Tanda Tangani Secara Digital &amp; Setujui</button></DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </>
   );
 }

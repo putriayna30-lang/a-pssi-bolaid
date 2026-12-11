@@ -90,12 +90,11 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   coach: [
     { to: "/app", label: "Dasbor Pelatih", icon: Home },
-    { to: "/app/team", label: "Tim & Latihan", icon: Users },
+    { to: "/app/team", label: "Skuad & Verifikasi Tim", icon: Users },
     { to: "/app/education", label: "CPD & Lisensi", icon: GraduationCap },
     { to: "/app/analytics", label: "Analitik & AI", icon: BarChart3 },
     { to: "/app/discover", label: "Bursa Pemain", icon: Compass },
     { to: "/app/inbox", label: "Notifikasi", icon: Inbox },
-    { to: "/app/passport", label: "Verifikasi Berkas", icon: ShieldCheck },
     { to: "/app/finance", label: "Gaji & Klaim", icon: CreditCard },
   ],
   academy: [
@@ -105,7 +104,6 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/competition", label: "Pendaftaran Turnamen", icon: Trophy },
     { to: "/app/analytics", label: "Analitik SSB", icon: BarChart3 },
     { to: "/app/finance", label: "Keuangan & Iuran", icon: CreditCard },
-    { to: "/app/passport", label: "Validasi Siswa", icon: ShieldCheck },
     { to: "/app/inbox", label: "Surat & Notifikasi", icon: Inbox },
   ],
   competition: [
@@ -119,7 +117,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app", label: "Dasbor APSSI", icon: Home },
     { to: "/app/education", label: "Direktori & Regulasi", icon: GraduationCap },
     { to: "/app/analytics", label: "Benchmarking Nasional", icon: BarChart3 },
-    { to: "/app/passport", label: "Verifikasi Pelatih", icon: ShieldCheck },
+    { to: "/app/review", label: "Verifikasi Berkas & KTA", icon: ShieldCheck },
     { to: "/app/inbox", label: "Pengajuan Lisensi", icon: Inbox },
   ],
   pssi: [
