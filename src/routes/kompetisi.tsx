@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { competitions, standings, publicCompetitionDetail, type CompetitionDetailData } from "@/lib/boladid-data";
-import { fetchPublicCompetitions } from "@/lib/data-adapter";
+import { fetchPublicCompetitions, fetchCompetitionDetail } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/kompetisi")({
   head: () => ({ meta: [{ title: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { name: "description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:title", content: "Kompetisi Resmi Sepakbola Usia Muda - A-PSSI BoladID" }, { property: "og:description", content: "Direktori kompetisi sepakbola usia muda: jadwal lengkap, hasil laga, bagan gugur, dan klasemen terverifikasi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -31,6 +31,16 @@ function Page() {
       .then(setCompList)
       .finally(() => setLoading(false));
   }, []);
+
+  const handleOpenDetail = async (competitionName: string) => {
+    try {
+      const detail = await fetchCompetitionDetail(competitionName);
+      setSelectedComp(detail);
+    } catch (err) {
+      console.error("Gagal memuat detail kompetisi:", err);
+      setSelectedComp(publicCompetitionDetail);
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!searchQuery.trim()) return compList;
@@ -71,7 +81,7 @@ function Page() {
           />
         ) : (
           filtered.map((competition) => (
-            <button type="button" key={competition.name} onClick={() => setSelectedComp(publicCompetitionDetail)} className="group grid w-full grid-cols-[minmax(0,1fr)_auto] gap-4 rounded-xl border bg-card p-5 text-left transition-all hover:border-primary/50 hover:shadow-md">
+            <button type="button" key={competition.name} onClick={() => void handleOpenDetail(competition.name)} className="group grid w-full grid-cols-[minmax(0,1fr)_auto] gap-4 rounded-xl border bg-card p-5 text-left transition-all hover:border-primary/50 hover:shadow-md">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-display text-lg font-bold transition-colors group-hover:text-primary">{competition.name}</span>
@@ -92,7 +102,7 @@ function Page() {
         )}
       </div>
 
-      <div className="space-y-6"><Panel title="Klasemen sementara · Liga Jabar U-15" action={<Trophy className="h-4 w-4 text-gold" />}><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="py-2 text-left">#</th><th className="text-left">Klub</th><th className="text-center">M</th><th className="text-center">M-S-K</th><th className="text-center font-bold">Poin</th></tr></thead><tbody className="divide-y">{standings.map((standing, index) => <tr key={standing.team}><td className="py-2.5 text-xs font-bold">{index + 1}</td><td className="max-w-[140px] truncate text-xs font-medium">{standing.team}</td><td className="text-center text-xs">{standing.p}</td><td className="text-center text-xs text-muted-foreground">{standing.w}-{standing.d}-{standing.l}</td><td className="text-center font-display font-extrabold text-primary">{standing.pts}</td></tr>)}</tbody></table></div><Button variant="outline" size="sm" onClick={() => setSelectedComp(publicCompetitionDetail)} className="mt-4 w-full text-xs font-semibold">Buka Detail Klasemen Lengkap</Button></Panel><Panel title="Regulasi Standar Kompetisi"><div className="space-y-2.5 text-xs text-muted-foreground"><div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" /><span>Seluruh pemain disaring melalui validasi Akta, NIK Dukcapil, dan NISN Dapodik.</span></div><div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>Wasit dan asisten berlisensi C1, C2, atau C3 aktif terdaftar di Asosiasi PSSI.</span></div></div></Panel></div>
+      <div className="space-y-6"><Panel title="Klasemen sementara · Liga Jabar U-15" action={<Trophy className="h-4 w-4 text-gold" />}><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="py-2 text-left">#</th><th className="text-left">Klub</th><th className="text-center">M</th><th className="text-center">M-S-K</th><th className="text-center font-bold">Poin</th></tr></thead><tbody className="divide-y">{standings.map((standing, index) => <tr key={standing.team}><td className="py-2.5 text-xs font-bold">{index + 1}</td><td className="max-w-[140px] truncate text-xs font-medium">{standing.team}</td><td className="text-center text-xs">{standing.p}</td><td className="text-center text-xs text-muted-foreground">{standing.w}-{standing.d}-{standing.l}</td><td className="text-center font-display font-extrabold text-primary">{standing.pts}</td></tr>)}</tbody></table></div><Button variant="outline" size="sm" onClick={() => void handleOpenDetail(filtered[0]?.name || "")} className="mt-4 w-full text-xs font-semibold">Buka Detail Klasemen Lengkap</Button></Panel><Panel title="Regulasi Standar Kompetisi"><div className="space-y-2.5 text-xs text-muted-foreground"><div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" /><span>Seluruh pemain disaring melalui validasi Akta, NIK Dukcapil, dan NISN Dapodik.</span></div><div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>Wasit dan asisten berlisensi C1, C2, atau C3 aktif terdaftar di Asosiasi PSSI.</span></div></div></Panel></div>
     </div>
 
     <Dialog open={!!selectedComp} onOpenChange={(open) => !open && setSelectedComp(null)}><DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">{selectedComp && <><DialogHeader><div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className="border-primary/30 text-primary">{selectedComp.category}</Badge><span className="font-mono text-xs text-muted-foreground">{selectedComp.sanctionNumber}</span></div><DialogTitle className="mt-1.5 font-display text-2xl font-bold">{selectedComp.name}</DialogTitle><DialogDescription>Diselenggarakan oleh Asprov PSSI Jawa Barat · {selectedComp.season}</DialogDescription></DialogHeader><Tabs defaultValue="overview" className="mt-4"><TabsList className="grid w-full grid-cols-4"><TabsTrigger value="overview">Ikhtisar</TabsTrigger><TabsTrigger value="standings">Klasemen</TabsTrigger><TabsTrigger value="bracket">Bagan Gugur</TabsTrigger><TabsTrigger value="matches">Jadwal & Laga</TabsTrigger></TabsList>

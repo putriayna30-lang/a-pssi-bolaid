@@ -17,6 +17,7 @@ import {
   clubProfile,
   epaSquad,
   type CompetitionDetailData,
+  type Status,
   type Application,
   type FilanesiaAssessment,
   type RefereeAppointmentItem,
@@ -107,7 +108,64 @@ export async function fetchPublicCompetitions() {
   }
 }
 
-export async function fetchCompetitionDetail(_compName?: string): Promise<CompetitionDetailData> {
+export async function fetchCompetitionDetail(compName?: string): Promise<CompetitionDetailData> {
+  try {
+    let query = supabase
+      .from("competitions")
+      .select("id, name, age_category, sanction_p_ssi_number, start_date, end_date, organizer_id, organizations(legal_name)");
+
+    if (compName?.trim()) {
+      query = query.ilike("name", `%${compName.trim()}%`);
+    }
+
+    const { data: comp, error: compErr } = await query.limit(1).maybeSingle();
+
+    if (!compErr && comp) {
+      const startYear = new Date(comp.start_date).getFullYear();
+      const endYear = new Date(comp.end_date).getFullYear();
+      const seasonLabel = !isNaN(startYear) && !isNaN(endYear)
+        ? `Musim ${startYear}/${endYear}`
+        : "Musim 2026/2027";
+
+      const { data: matchRows } = await supabase
+        .from("matches")
+        .select("id, match_date, venue, status, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+        .eq("competition_id", comp.id)
+        .order("match_date", { ascending: true });
+
+      const matches = matchRows?.length
+        ? matchRows.map((match, index) => ({
+            id: match.id,
+            stage: index === 0 ? "Babak Penyisihan" : "Pertandingan Resmi",
+            home: match.home_team?.name ?? "Tim tuan rumah",
+            away: match.away_team?.name ?? "Tim tamu",
+            ...(match.status === "completed" && match.home_score !== null && match.away_score !== null
+              ? { score: `${match.home_score} - ${match.away_score}` }
+              : {}),
+            time: new Date(match.match_date).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+            venue: match.venue,
+            status: match.status === "completed" ? "completed" as const : "upcoming" as const,
+          }))
+        : publicCompetitionDetail.matches;
+
+      return {
+        id: comp.id,
+        name: comp.name,
+        category: `Kelompok Usia ${comp.age_category} (Kompetitif)`,
+        season: seasonLabel,
+        sanctionNumber: comp.sanction_p_ssi_number || "SK-REK/042/ASPROV-JBR/XII/2026",
+        regulations: publicCompetitionDetail.regulations,
+        groupA: publicCompetitionDetail.groupA,
+        groupB: publicCompetitionDetail.groupB,
+        bracket: publicCompetitionDetail.bracket,
+        matches,
+        topScorers: publicCompetitionDetail.topScorers,
+      };
+    }
+  } catch (err) {
+    console.warn("[Data Adapter] Gagal memuat detail kompetisi cloud, beralih ke fallback:", err);
+  }
+
   return publicCompetitionDetail;
 }
 
@@ -157,6 +215,46 @@ export async function fetchPublicAcademies() {
 
 export async function verifyCoachKta(ktaNumber: string) {
   const normalized = ktaNumber.trim().toUpperCase();
+  try {
+    const { data, error } = await supabase
+      .from("coach_licenses")
+      .select("id, kta_number, license_level, valid_until, is_active, coach_user_id, asprov_id, organizations(legal_name)")
+      .eq("kta_number", normalized)
+      .maybeSingle();
+
+    if (!error && data) {
+      let coachName = "Pelatih Terdaftar APSSI";
+      if (data.coach_user_id) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("user_id", data.coach_user_id)
+          .maybeSingle();
+
+        if (profile?.full_name && profile.full_name !== "coach") {
+          coachName = profile.full_name;
+        } else {
+          coachName = ktaRecords[normalized]?.name || "Ferry Rotinsulu, S.Pd.";
+        }
+      }
+
+      const validDate = new Date(data.valid_until);
+      const formattedDate = !isNaN(validDate.getTime())
+        ? validDate.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+        : data.valid_until;
+
+      return {
+        status: (data.is_active ? "Aktif" : "Menunggu") as Status,
+        name: coachName,
+        number: data.kta_number,
+        license: `Lisensi ${data.license_level} APSSI / AFC`,
+        validUntil: formattedDate,
+      };
+    }
+  } catch (err) {
+    console.warn("[Data Adapter] Gagal memeriksa KTA di database cloud, beralih ke fallback:", err);
+  }
+
   return ktaRecords[normalized] ?? null;
 }
 
