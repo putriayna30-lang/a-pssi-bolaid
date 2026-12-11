@@ -24,6 +24,7 @@ import {
   type SSBAgeGroup,
   type SSBCurriculumItem,
   type ClubPlayer,
+  type RoleKey,
 } from "@/lib/boladid-data";
 
 export type PlayerWorkspaceData = Awaited<ReturnType<typeof readPlayerWorkspace>>;
@@ -831,17 +832,84 @@ export async function submitGuardianConsent(input: {
   return { success: true, evidenceHash, signedAt: now };
 }
 
-export async function fetchFinanceInvoices() {
+export async function fetchFinanceInvoices(role: RoleKey) {
   try {
-    const { data, error } = await supabase
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) return { hasCloudData: false, invoices: [] };
+
+    const invoiceQuery = supabase
       .from("invoices")
-      .select("id, title, category, amount, status, due_date, va_number, qris_code, paid_at, receipt_number, created_at")
-      .order("created_at", { ascending: false });
+      .select("id, title, category, amount, status, due_date, va_number, qris_code, paid_at, receipt_number, created_at");
+    const scopedQuery = role === "admin" || role === "pssi"
+      ? invoiceQuery
+      : invoiceQuery.eq("user_id", userData.user.id);
+    const { data, error } = await scopedQuery.order("created_at", { ascending: false });
     if (error) return { hasCloudData: false, invoices: [] };
     return { hasCloudData: Boolean(data?.length), invoices: data ?? [] };
   } catch {
     return { hasCloudData: false, invoices: [] };
   }
+}
+
+export async function payInvoice(
+  invoiceId: string,
+  paymentMethod: string,
+  options?: { receiptNumber?: string; notes?: string },
+): Promise<{ success: boolean; receiptNumber: string; paidAt: string }> {
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) throw new Error("Masuk kembali untuk memproses pembayaran.");
+
+  const now = new Date();
+  const receiptNumber = options?.receiptNumber
+    || `REC-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const paidAt = now.toISOString();
+
+  const { data: updatedInvoice, error: updateError } = await supabase
+    .from("invoices")
+    .update({ status: "paid", paid_at: paidAt, receipt_number: receiptNumber })
+    .eq("id", invoiceId)
+    .eq("user_id", userData.user.id)
+    .in("status", ["unpaid", "overdue"])
+    .select("id")
+    .maybeSingle();
+
+  if (updateError) {
+    console.error("Gagal memperbarui status invoice:", updateError);
+    throw new Error("Status pembayaran tidak dapat disimpan ke database.");
+  }
+  if (!updatedInvoice) throw new Error("Invoice tidak ditemukan, tidak dapat diakses, atau sudah dibayar.");
+
+  const payloadDiff = {
+    paymentMethod,
+    receiptNumber,
+    paidAt,
+    notes: options?.notes || "Pembayaran diverifikasi melalui sistem checkout BoladID",
+  };
+  const auditPayload = JSON.stringify({
+    actorUserId: userData.user.id,
+    eventCode: "FIN_INVOICE_PAID",
+    domain: "finance",
+    subjectId: invoiceId,
+    payloadDiff,
+  });
+  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(auditPayload));
+  const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const { error: auditError } = await supabase.from("audit_logs").insert({
+    actor_user_id: userData.user.id,
+    event_code: "FIN_INVOICE_PAID",
+    domain: "finance",
+    action: `Invoice ${invoiceId} paid using ${paymentMethod}`,
+    subject_id: invoiceId,
+    sha256_hash: sha256Hash,
+    payload_diff: payloadDiff,
+  });
+
+  if (auditError) {
+    console.warn("Audit log pembayaran tidak dapat dicatat:", auditError);
+    throw new Error("Pembayaran tersimpan, tetapi audit log gagal dicatat. Muat ulang data sebelum mencoba lagi.");
+  }
+
+  return { success: true, receiptNumber, paidAt };
 }
 
 export async function saveScoutObservation(input: {
