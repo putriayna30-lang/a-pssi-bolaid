@@ -34,6 +34,7 @@ import { Route as AppReviewRouteImport } from './routes/app.review'
 import { Route as AppScoutRouteImport } from './routes/app.scout'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as AppTeamRouteImport } from './routes/app.team'
+import { Route as AppTournamentRegistrationRouteImport } from './routes/app.tournament-registration'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -160,6 +161,12 @@ const AppTeamRoute = AppTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTournamentRegistrationRoute =
+  AppTournamentRegistrationRouteImport.update({
+    id: '/tournament-registration',
+    path: '/tournament-registration',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/app/scout': typeof AppScoutRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/team': typeof AppTeamRoute
+  '/app/tournament-registration': typeof AppTournamentRegistrationRoute
   '/app/': typeof AppIndexRoute
 }
 export interface FileRoutesByTo {
@@ -212,6 +220,7 @@ export interface FileRoutesByTo {
   '/app/scout': typeof AppScoutRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/team': typeof AppTeamRoute
+  '/app/tournament-registration': typeof AppTournamentRegistrationRoute
   '/app': typeof AppIndexRoute
 }
 export interface FileRoutesById {
@@ -240,6 +249,7 @@ export interface FileRoutesById {
   '/app/scout': typeof AppScoutRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/team': typeof AppTeamRoute
+  '/app/tournament-registration': typeof AppTournamentRegistrationRoute
   '/app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
@@ -269,6 +279,7 @@ export interface FileRouteTypes {
     | '/app/scout'
     | '/app/settings'
     | '/app/team'
+    | '/app/tournament-registration'
     | '/app/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -295,6 +306,7 @@ export interface FileRouteTypes {
     | '/app/scout'
     | '/app/settings'
     | '/app/team'
+    | '/app/tournament-registration'
     | '/app'
   id:
     | '__root__'
@@ -322,6 +334,7 @@ export interface FileRouteTypes {
     | '/app/scout'
     | '/app/settings'
     | '/app/team'
+    | '/app/tournament-registration'
     | '/app/'
   fileRoutesById: FileRoutesById
 }
@@ -512,6 +525,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/tournament-registration': {
+      id: '/app/tournament-registration'
+      path: '/tournament-registration'
+      fullPath: '/app/tournament-registration'
+      preLoaderRoute: typeof AppTournamentRegistrationRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -533,6 +553,7 @@ interface AppRouteChildren {
   AppScoutRoute: typeof AppScoutRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTeamRoute: typeof AppTeamRoute
+  AppTournamentRegistrationRoute: typeof AppTournamentRegistrationRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
@@ -554,6 +575,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppScoutRoute: AppScoutRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTeamRoute: AppTeamRoute,
+  AppTournamentRegistrationRoute: AppTournamentRegistrationRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

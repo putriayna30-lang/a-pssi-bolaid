@@ -308,6 +308,17 @@ export interface AcademyCompetitionEntry {
   submittedAt: string | null;
 }
 
+export interface CompetitionRegistrationTeam {
+  id: string;
+  name: string;
+  ageCategory: string;
+}
+
+export interface ClubCompetitionWorkspace {
+  teams: CompetitionRegistrationTeam[];
+  entries: AcademyCompetitionEntry[];
+}
+
 export interface CreateCompetitionInput {
   name: string;
   ageCategory: string;
@@ -325,22 +336,26 @@ export interface CreateCompetitionInput {
   secondaryVenue?: string;
 }
 
+function nullableRpcArgument<T>(value: T | null | undefined): T {
+  return value as T;
+}
+
 export async function createCompetition(input: CreateCompetitionInput): Promise<{ id: string; name: string }> {
   const { data, error } = await supabase.rpc("create_competition", {
     _name: input.name.trim(),
     _age_category: input.ageCategory,
     _start_date: input.startDate,
     _end_date: input.endDate,
-    _registration_open_at: input.registrationOpenAt || null,
-    _registration_close_at: input.registrationCloseAt || null,
-    _format: input.format || null,
-    _team_capacity: input.teamCapacity ?? null,
+    _registration_open_at: nullableRpcArgument(input.registrationOpenAt),
+    _registration_close_at: nullableRpcArgument(input.registrationCloseAt),
+    _format: nullableRpcArgument(input.format),
+    _team_capacity: nullableRpcArgument(input.teamCapacity),
     _registration_fee: input.registrationFee ?? 0,
-    _half_duration_minutes: input.halfDurationMinutes ?? null,
-    _ball_size: input.ballSize || null,
-    _substitution_rule: input.substitutionRule || null,
-    _primary_venue: input.primaryVenue || null,
-    _secondary_venue: input.secondaryVenue || null,
+    _half_duration_minutes: nullableRpcArgument(input.halfDurationMinutes),
+    _ball_size: nullableRpcArgument(input.ballSize),
+    _substitution_rule: nullableRpcArgument(input.substitutionRule),
+    _primary_venue: nullableRpcArgument(input.primaryVenue),
+    _secondary_venue: nullableRpcArgument(input.secondaryVenue),
   });
   if (error) throw new Error(error.message);
   const result = data ? toJsonObject(data as Json) : {};
@@ -406,6 +421,52 @@ export async function fetchAcademyCompetitionEntries(): Promise<AcademyCompetiti
   });
 }
 
+export async function fetchClubCompetitionWorkspace(): Promise<ClubCompetitionWorkspace> {
+  const workspace = await fetchOrganizationWorkspace("club");
+  if (!workspace) {
+    throw new Error("Akun klub belum terhubung ke organisasi klub.");
+  }
+
+  const [teamsResult, entriesResult] = await Promise.all([
+    supabase
+      .from("teams")
+      .select("id, name, age_category")
+      .eq("organization_id", workspace.organization.id)
+      .order("age_category", { ascending: true }),
+    supabase
+      .from("competition_team_entries")
+      .select("id, competition_id, team_id, age_category, registration_number, status, review_notes, submitted_at, teams(name)")
+      .eq("organization_id", workspace.organization.id)
+      .order("submitted_at", { ascending: false, nullsFirst: false }),
+  ]);
+
+  if (teamsResult.error || entriesResult.error) {
+    throw new Error(teamsResult.error?.message ?? entriesResult.error?.message ?? "Data pendaftaran klub belum dapat dimuat.");
+  }
+
+  return {
+    teams: (teamsResult.data ?? []).map((team) => ({
+      id: team.id,
+      name: team.name,
+      ageCategory: team.age_category,
+    })),
+    entries: (entriesResult.data ?? []).map((entry) => {
+      const team = entry.teams as unknown as { name?: string } | null;
+      return {
+        id: entry.id,
+        competitionId: entry.competition_id,
+        teamId: entry.team_id,
+        teamName: team?.name ?? "Tim belum tercatat",
+        ageCategory: entry.age_category,
+        registrationNumber: entry.registration_number,
+        status: entry.status as AcademyCompetitionEntry["status"],
+        reviewNotes: entry.review_notes,
+        submittedAt: entry.submitted_at,
+      };
+    }),
+  };
+}
+
 export async function submitAcademyCompetitionEntry(input: {
   competitionId: string;
   teamId: string;
@@ -420,6 +481,27 @@ export async function submitAcademyCompetitionEntry(input: {
     entryId: typeof result["entry_id"] === "string" ? result["entry_id"] : "",
     registrationNumber: typeof result["registration_number"] === "string" ? result["registration_number"] : "",
   };
+}
+
+export async function submitClubCompetitionEntry(input: {
+  competitionId: string;
+  teamId: string;
+}): Promise<{ entryId: string; registrationNumber: string }> {
+  const { data, error } = await supabase.rpc("submit_academy_competition_entry", {
+    _competition_id: input.competitionId,
+    _team_id: input.teamId,
+  });
+  if (error) throw new Error(error.message);
+  const result = data ? toJsonObject(data as Json) : {};
+  return {
+    entryId: typeof result["entry_id"] === "string" ? result["entry_id"] : "",
+    registrationNumber: typeof result["registration_number"] === "string" ? result["registration_number"] : "",
+  };
+}
+
+export async function withdrawClubCompetitionEntry(entryId: string): Promise<void> {
+  const { error } = await supabase.rpc("withdraw_competition_entry", { _entry_id: entryId });
+  if (error) throw new Error(error.message);
 }
 
 export async function withdrawAcademyCompetitionEntry(entryId: string): Promise<void> {

@@ -65,6 +65,7 @@ type NavItem = {
     | "/app/admin"
     | "/app/finance"
     | "/app/club"
+    | "/app/tournament-registration"
     | "/app/academy"
     | "/app/analytics"
     | "/app/settings";
@@ -102,7 +103,6 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app", label: "Dasbor SSB", icon: Home },
     { to: "/app/academy", label: "Manajemen SSB", icon: Building2 },
     { to: "/app/team", label: "Skuad & Latihan", icon: Users },
-    { to: "/app/competition", label: "Pendaftaran Turnamen", icon: Trophy },
     { to: "/app/analytics", label: "Analitik SSB", icon: BarChart3 },
     { to: "/app/finance", label: "Keuangan & Iuran", icon: CreditCard },
     { to: "/app/inbox", label: "Surat & Notifikasi", icon: Inbox },
@@ -146,11 +146,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
   ],
   club: [
     { to: "/app", label: "Dasbor Klub", icon: Home },
-    { to: "/app/club", label: "EPA & Bursa Transfer", icon: Building2 },
-    { to: "/app/analytics", label: "Analitik Pemain", icon: BarChart3 },
-    { to: "/app/passport", label: "Paspor Elektronik", icon: ShieldCheck },
-    { to: "/app/finance", label: "Kompensasi Latihan", icon: CreditCard },
-    { to: "/app/inbox", label: "Administrasi Mutasi", icon: Inbox },
+    { to: "/app/tournament-registration", label: "Pendaftaran Turnamen", icon: Trophy },
   ],
   admin: [
     { to: "/app", label: "Dasbor Admin", icon: Home },

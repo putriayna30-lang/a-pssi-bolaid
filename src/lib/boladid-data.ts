@@ -10,7 +10,7 @@ export const roles: Record<RoleKey, { label: string; scope: string; group: strin
   pssi: { label: "PSSI / Asprov", scope: "Asprov Jawa Barat", group: "Tata Kelola" },
   referee: { label: "Wasit & Match Official", scope: "Wasit Lisensi C1 Nasional · Asprov Jabar", group: "Tata Kelola" },
   scout: { label: "Pemandu Bakat (Scout)", scope: "Pemandu Bakat EPA & Timnas Junior", group: "Personal" },
-  club: { label: "Klub Profesional / EPA", scope: "Akademi Elit Pro U-16 (Nonaktif Sementara)", group: "Organisasi", inactive: true },
+  club: { label: "Klub Peserta Turnamen", scope: "Pendaftaran turnamen saja · EPA nonaktif", group: "Organisasi" },
   admin: { label: "Platform Admin", scope: "Pusat Data A-PSSI / PSSI", group: "Tata Kelola" },
 };
 

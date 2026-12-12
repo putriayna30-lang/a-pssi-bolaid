@@ -187,40 +187,280 @@ export type Database = {
           },
         ]
       }
-      competitions: {
+      competition_entry_documents: {
+        Row: {
+          content_type: string | null
+          created_at: string
+          document_type: string
+          entry_id: string
+          file_name: string | null
+          id: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["verification_status"]
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_type?: string | null
+          created_at?: string
+          document_type: string
+          entry_id: string
+          file_name?: string | null
+          id?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["verification_status"]
+          storage_path: string
+        }
+        Update: {
+          content_type?: string | null
+          created_at?: string
+          document_type?: string
+          entry_id?: string
+          file_name?: string | null
+          id?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["verification_status"]
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competition_entry_documents_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "competition_team_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competition_entry_players: {
+        Row: {
+          age_group_snapshot: string | null
+          birth_date_snapshot: string | null
+          created_at: string
+          eligibility_notes: string | null
+          eligibility_status: Database["public"]["Enums"]["competition_player_eligibility_status"]
+          entry_id: string
+          football_id: string
+          id: string
+          jersey_number: number | null
+          position: string | null
+          screened_at: string | null
+          screened_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          age_group_snapshot?: string | null
+          birth_date_snapshot?: string | null
+          created_at?: string
+          eligibility_notes?: string | null
+          eligibility_status?: Database["public"]["Enums"]["competition_player_eligibility_status"]
+          entry_id: string
+          football_id: string
+          id?: string
+          jersey_number?: number | null
+          position?: string | null
+          screened_at?: string | null
+          screened_by?: string | null
+        }
+        Update: {
+          age_group_snapshot?: string | null
+          birth_date_snapshot?: string | null
+          created_at?: string
+          eligibility_notes?: string | null
+          eligibility_status?: Database["public"]["Enums"]["competition_player_eligibility_status"]
+          entry_id?: string
+          football_id?: string
+          id?: string
+          jersey_number?: number | null
+          position?: string | null
+          screened_at?: string | null
+          screened_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competition_entry_players_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "competition_team_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_entry_players_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competition_team_entries: {
         Row: {
           age_category: string
+          competition_id: string
           created_at: string
-          end_date: string
+          fee_amount: number
           id: string
-          name: string
-          organizer_id: string
-          sanction_p_ssi_number: string | null
-          start_date: string
-          status: string
+          organization_id: string
+          registration_number: string | null
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["competition_entry_status"]
+          submitted_at: string | null
+          submitted_by: string | null
+          team_id: string
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
           age_category: string
+          competition_id: string
           created_at?: string
-          end_date: string
+          fee_amount?: number
           id?: string
-          name: string
-          organizer_id: string
-          sanction_p_ssi_number?: string | null
-          start_date: string
-          status?: string
+          organization_id: string
+          registration_number?: string | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["competition_entry_status"]
+          submitted_at?: string | null
+          submitted_by?: string | null
+          team_id: string
+          updated_at?: string
         }
         Update: {
           age_category?: string
+          competition_id?: string
+          created_at?: string
+          fee_amount?: number
+          id?: string
+          organization_id?: string
+          registration_number?: string | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["competition_entry_status"]
+          submitted_at?: string | null
+          submitted_by?: string | null
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competition_team_entries_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_team_entries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_team_entries_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competitions: {
+        Row: {
+          age_category: string
+          ball_size: string | null
+          created_at: string
+          end_date: string
+          format: string | null
+          half_duration_minutes: number | null
+          id: string
+          is_published: boolean
+          name: string
+          organizer_id: string
+          primary_venue: string | null
+          published_at: string | null
+          registration_close_at: string | null
+          registration_fee: number
+          registration_open_at: string | null
+          registration_status: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sanction_p_ssi_number: string | null
+          secondary_venue: string | null
+          start_date: string
+          status: string
+          substitution_rule: string | null
+          team_capacity: number | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          age_category: string
+          ball_size?: string | null
+          created_at?: string
+          end_date: string
+          format?: string | null
+          half_duration_minutes?: number | null
+          id?: string
+          is_published?: boolean
+          name: string
+          organizer_id: string
+          primary_venue?: string | null
+          published_at?: string | null
+          registration_close_at?: string | null
+          registration_fee?: number
+          registration_open_at?: string | null
+          registration_status?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sanction_p_ssi_number?: string | null
+          secondary_venue?: string | null
+          start_date: string
+          status?: string
+          substitution_rule?: string | null
+          team_capacity?: number | null
+          version?: number
+        }
+        Update: {
+          age_category?: string
+          ball_size?: string | null
           created_at?: string
           end_date?: string
+          format?: string | null
+          half_duration_minutes?: number | null
           id?: string
+          is_published?: boolean
           name?: string
           organizer_id?: string
+          primary_venue?: string | null
+          published_at?: string | null
+          registration_close_at?: string | null
+          registration_fee?: number
+          registration_open_at?: string | null
+          registration_status?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           sanction_p_ssi_number?: string | null
+          secondary_venue?: string | null
           start_date?: string
           status?: string
+          substitution_rule?: string | null
+          team_capacity?: number | null
+          version?: number
         }
         Relationships: [
           {
@@ -1439,6 +1679,25 @@ export type Database = {
         Returns: Json
       }
       batch_sync_field_attendance: { Args: { payload: Json }; Returns: Json }
+      create_competition: {
+        Args: {
+          _age_category: string
+          _ball_size: string
+          _end_date: string
+          _format: string
+          _half_duration_minutes: number
+          _name: string
+          _primary_venue: string
+          _registration_close_at: string
+          _registration_fee: number
+          _registration_open_at: string
+          _secondary_venue: string
+          _start_date: string
+          _substitution_rule: string
+          _team_capacity: number
+        }
+        Returns: Json
+      }
       create_organization_team: {
         Args: { _age_category: string; _team_name: string }
         Returns: Json
@@ -1514,6 +1773,14 @@ export type Database = {
         }
         Returns: Json
       }
+      review_competition_entry: {
+        Args: { _decision: string; _entry_id: string; _notes?: string }
+        Returns: Json
+      }
+      submit_academy_competition_entry: {
+        Args: { _competition_id: string; _team_id: string }
+        Returns: Json
+      }
       submit_own_attendance: {
         Args: {
           p_football_id: string
@@ -1550,6 +1817,7 @@ export type Database = {
           status: Database["public"]["Enums"]["verification_status"]
         }[]
       }
+      withdraw_competition_entry: { Args: { _entry_id: string }; Returns: Json }
     }
     Enums: {
       app_role:
@@ -1565,6 +1833,17 @@ export type Database = {
         | "club"
         | "admin"
       attendance_status: "hadir" | "izin" | "sakit" | "absen"
+      competition_entry_status:
+        | "draft"
+        | "submitted"
+        | "revision"
+        | "approved"
+        | "rejected"
+        | "withdrawn"
+      competition_player_eligibility_status:
+        | "pending"
+        | "eligible"
+        | "ineligible"
       invoice_category: "iuran" | "kta" | "lisensi" | "kompetisi"
       invoice_status: "unpaid" | "paid" | "overdue" | "cancelled"
       license_level: "D" | "C" | "B" | "A" | "Pro"
@@ -1718,6 +1997,19 @@ export const Constants = {
         "admin",
       ],
       attendance_status: ["hadir", "izin", "sakit", "absen"],
+      competition_entry_status: [
+        "draft",
+        "submitted",
+        "revision",
+        "approved",
+        "rejected",
+        "withdrawn",
+      ],
+      competition_player_eligibility_status: [
+        "pending",
+        "eligible",
+        "ineligible",
+      ],
       invoice_category: ["iuran", "kta", "lisensi", "kompetisi"],
       invoice_status: ["unpaid", "paid", "overdue", "cancelled"],
       license_level: ["D", "C", "B", "A", "Pro"],

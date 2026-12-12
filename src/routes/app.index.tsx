@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Activity, AlertCircle, Building2, CalendarDays, Camera, CheckCircle2, ChevronRight, Clock, FileText, MapPin, MessageSquareQuote, Navigation, QrCode, ShieldCheck, Shirt, Sparkles, Trophy, Upload, UserCheck, Users, ClipboardCheck } from "lucide-react";
+import { Activity, AlertCircle, CalendarDays, Camera, CheckCircle2, ChevronRight, Clock, FileText, MapPin, MessageSquareQuote, Navigation, QrCode, ShieldCheck, Shirt, Sparkles, Trophy, Upload, UserCheck, Users, ClipboardCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +14,7 @@ import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bi
 import { useRole } from "@/components/boladid/role-context";
 import { useFieldResilience } from "@/components/boladid/field-resilience";
 import { initialConsentAudits, parentKidsList, person, roles, roster, schedule, skills, type ChildRecord, type ConsentAuditItem, type RefereeAppointmentItem } from "@/lib/boladid-data";
-import { fetchAcademyWorkspaceData, fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchClubWorkspaceData, fetchCompetitionWorkspaceData, fetchPendingAuditReviewRequests, fetchPlayerDashboardData, fetchRefereeAppointmentsData, fetchScoutWorkspaceData, fetchTeamWorkspaceData, getVerificationDocumentPreview, mapPlayerProfile, submitPlayerAttendance, submitReviewDecision, type AuditReviewRequest, type PlayerWorkspaceData } from "@/lib/data-adapter";
+import { fetchAcademyWorkspaceData, fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchCompetitionWorkspaceData, fetchPendingAuditReviewRequests, fetchPlayerDashboardData, fetchRefereeAppointmentsData, fetchScoutWorkspaceData, fetchTeamWorkspaceData, getVerificationDocumentPreview, mapPlayerProfile, submitPlayerAttendance, submitReviewDecision, type AuditReviewRequest, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Beranda — A-PSSI BoladID" }, { name: "description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:title", content: "Beranda — A-PSSI BoladID" }, { property: "og:description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -494,23 +494,12 @@ function ScoutHome() {
 }
 
 function ClubHome() {
-  const [workspace, setWorkspace] = useState<Awaited<ReturnType<typeof fetchClubWorkspaceData>> | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void fetchClubWorkspaceData().then((result) => {
-      if (active) setWorkspace(result);
-    });
-    return () => { active = false; };
-  }, []);
-
   return (
     <>
-      <PageHeader title={workspace?.profile?.name ?? "Beranda Klub"} subtitle={workspace?.profile?.city || "Organisasi mengikuti assignment akun aktif."} actions={<Link to="/app/club" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Kelola skuad</Link>} />
-      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Pemain roster" value={workspace ? workspace.squad.length : "…"} /><Stat label="Pemain aktif" value={workspace ? workspace.squad.filter((player) => player.status === "active").length : "…"} /><Stat label="Organisasi" value={workspace?.profile?.isVerified ? "Terverifikasi" : workspace ? "Menunggu" : "…"} /></div>
-      <Panel title="Kesiapan administrasi skuad" className="mt-6" action={<Building2 className="h-4 w-4 text-muted-foreground" />}>
-        <p className="text-sm text-muted-foreground">{workspace?.squad.length ? `${workspace.squad.filter((player) => player.footballId.startsWith("BID-")).length} Football ID tercatat pada ${workspace.squad.length} roster.` : workspace ? "Belum ada roster pada organisasi ini." : "Memuat roster…"}</p>
-        {workspace?.squad.length ? <Link to="/app/club" className="mt-4 inline-flex rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Tinjau skuad klub</Link> : null}
+      <PageHeader title="Pendaftaran Turnamen Klub" subtitle="Akses klub dibatasi untuk mengikuti kompetisi. Workspace EPA dan bursa transfer tetap nonaktif." actions={<Link to="/app/tournament-registration" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Lihat turnamen</Link>} />
+      <Panel title="Peserta Kompetisi" className="mt-6" action={<Trophy className="h-4 w-4 text-muted-foreground" />}>
+        <p className="text-sm text-muted-foreground">Pilih turnamen yang dibuka, daftarkan tim sesuai kelompok usia, lalu pantau status pengajuan dari halaman pendaftaran.</p>
+        <Link to="/app/tournament-registration" className="mt-4 inline-flex rounded-md border px-3 py-2 text-sm font-semibold hover:bg-secondary">Buka pendaftaran turnamen</Link>
       </Panel>
     </>
   );
