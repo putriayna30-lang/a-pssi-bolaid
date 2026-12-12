@@ -16,3 +16,9 @@
 - [x] Pastikan antrean hanya diakui setelah data tersimpan di Supabase.
 - [x] Uji aturan, formulir desktop/ponsel, guard tanpa sesi, dan build; simpan perubahan.
 - [ ] Uji penulisan dan pembacaan melalui akun pemain aktif: sesi akun Supabase eksternal tidak tersedia untuk agen.
+
+## Paket A — Tab dan pembersihan UI
+- [x] Standarisasi bilah tab Akademi dan Kompetisi tanpa mengubah alur data.
+- [x] Hapus impor tidak digunakan pada Perjalanan Pemain.
+- [x] Verifikasi tata letak tab terisolasi pada 390/930/1440px; 57 tes lulus dan build OK.
+- [ ] Verifikasi perpindahan tab Akademi/Kompetisi dengan sesi nyata: Supabase eksternal tidak menyediakan sesi login bagi agen.

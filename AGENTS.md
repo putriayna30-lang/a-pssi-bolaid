@@ -90,3 +90,6 @@ use the editor.
 - Auth signup uses a database lifecycle trigger to create profiles and pending player identities; only the player role can be self-assigned, and unclaimed identities require operator review. Why: identity linking and privileged role assignment must not be spoofable.
 - Self-attendance uses an authenticated server function and an owner/active-roster scoped database function under RLS; it is self-reported, not GPS or QR verified. Why: the UI must not fabricate verification.
 - Production field queues use a separate storage version from simulated queues and retain the attendance category. Why: old simulated acknowledgments must not appear as database delivery.
+
+## Workspace tab layout
+- Academy and competition tab bars use a width-constrained horizontal scroll wrapper and non-shrinking triggers; why: long labels remain readable without widening the workspace.

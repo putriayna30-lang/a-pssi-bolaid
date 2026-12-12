@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({ select: () => ({ eq: () => ({ eq: mocks.roles }) }) }),
   rpc: mocks.rpc,
 } }));
-import { fetchPlayerProfile, registerAccount, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, verifyFootballId, type PlayerWorkspaceData } from "@/lib/data-adapter";
+import { fetchPlayerProfile, registerAccount, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, verifyFootballId, submitReviewDecision, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 const account = { fullName: "Atlet Uji", email: "atlet@example.com", password: "football-123", phone: "08123456789", nik: "1234567890123456", nisn: "", birthDate: "2008-03-14", birthPlace: "Jakarta", gender: "L" };
 const roleRegistrations: Array<{ role: Exclude<RegistrableRole, "player">; input: Record<string, unknown>; expectedMetadata: Record<string, unknown> }> = [
@@ -21,6 +21,11 @@ const roleRegistrations: Array<{ role: Exclude<RegistrableRole, "player">; input
 const empty: PlayerWorkspaceData = { profile: { full_name: "Atlet Uji", city: null, province: null }, identity: null, rosters: [], sessions: [], attendance: [], assessments: [], matches: [] };
 beforeEach(() => { vi.clearAllMocks(); });
 describe("Identitas produksi", () => {
+  it("menolak review admin tanpa permohonan verifikasi resmi sebelum penulisan", async () => {
+    await expect(submitReviewDecision({ applicationId: "request-1", organizationId: "org-1", reviewerRole: "admin", applicantType: "organization", decision: "verified" })).rejects.toThrow("Review admin memerlukan permohonan verifikasi resmi.");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
   it("tidak mengganti identitas kosong dengan pemain contoh", async () => {
     mocks.read.mockResolvedValue(empty);
     expect(await fetchPlayerProfile()).toBeNull();

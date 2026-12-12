@@ -1,33 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Activity, CheckCircle2, ChevronRight, Clock, FileCheck2, History, Info, Medal, MessageSquareQuote, PlayCircle, Plus, Target, Trophy, UserCheck, Video } from "lucide-react";
-import { toast } from "sonner";
 import { fetchPlayerDashboardData, mapPlayerProfile, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
-import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { PageHeader, Panel } from "@/components/boladid/ui-bits";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  initialPlayerGoals,
-  person,
-  playerCoachNotesList,
-  playerFilanesiaRadarData,
-  playerMatchLogsData,
-  playerQuarterlyTrends,
-  playerTrophiesList,
-  timeline,
-  type FilanesiaAssessment,
-  type FilanesiaPillar,
-  type PlayerGoalItem,
-  type PlayerMatchLog,
-} from "@/lib/boladid-data";
+import type { FilanesiaAssessment } from "@/lib/boladid-data";
 
 export const Route = createFileRoute("/app/journey")({
   head: () => ({

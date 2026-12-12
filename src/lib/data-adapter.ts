@@ -476,7 +476,7 @@ export async function fetchGlobalPlayersDirectory(
   filter: GlobalPlayersDirectoryFilter = {},
 ): Promise<{ players: DirectoryPlayerItem[]; total: number }> {
   const { data, error } = await supabase.rpc("get_global_players_directory", {
-    _search: filter.search || null,
+    _search: filter.search || "",
     _status_filter: filter.status || "all",
     _age_group_filter: filter.ageGroup || "all",
     _affiliation_filter: filter.affiliation || "all",
@@ -1644,7 +1644,7 @@ export async function submitAcademyUpgradeRequest() {
 }
 
 export async function fetchPendingAuditReviewRequests(
-  role: Extract<RoleKey, "apssi" | "pssi">,
+  role: Extract<RoleKey, "apssi" | "pssi" | "admin">,
 ): Promise<AuditReviewRequest[]> {
   try {
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -1815,7 +1815,7 @@ export async function fetchInboxBapArchives(): Promise<{ hasCloudData: boolean; 
 export async function submitReviewDecision(input: {
   applicationId: string;
   organizationId: string;
-  reviewerRole: Extract<RoleKey, "apssi" | "pssi">;
+  reviewerRole: Extract<RoleKey, "apssi" | "pssi" | "admin">;
   applicantType: "coach" | "organization";
   decision: "verified" | "revision" | "rejected";
   notes?: string;
@@ -1837,6 +1837,10 @@ export async function submitReviewDecision(input: {
     });
     if (error) throw new Error(error.message);
     return { success: true, auditLogged: true };
+  }
+
+  if (input.reviewerRole === "admin") {
+    throw new Error("Review admin memerlukan permohonan verifikasi resmi.");
   }
 
   const { data: userAuth, error: authError } = await supabase.auth.getUser();

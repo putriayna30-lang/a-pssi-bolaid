@@ -294,12 +294,14 @@ function Page() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6 space-y-6">
-        <TabsList className="grid h-auto w-full max-w-3xl grid-cols-2 sm:grid-cols-4">
-          <TabsTrigger value="matchday" className="gap-1.5"><Play className="h-4 w-4 text-accent" />Matchday Operator</TabsTrigger>
-          <TabsTrigger value="screening" className="gap-1.5"><Users className="h-4 w-4 text-primary" />Screening Pemain</TabsTrigger>
-          <TabsTrigger value="officials" className="gap-1.5"><Flag className="h-4 w-4 text-accent" />Perangkat Laga</TabsTrigger>
-          <TabsTrigger value="discipline" className="gap-1.5"><ShieldAlert className="h-4 w-4 text-destructive" />Disiplin & Fairplay</TabsTrigger>
-        </TabsList>
+        <div className="min-w-0 max-w-full overflow-x-auto p-1">
+          <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 bg-muted/50 p-1">
+            <TabsTrigger value="matchday" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm"><Play className="h-4 w-4 shrink-0 text-accent" />Matchday Operator</TabsTrigger>
+            <TabsTrigger value="screening" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm"><Users className="h-4 w-4 shrink-0 text-primary" />Screening Pemain</TabsTrigger>
+            <TabsTrigger value="officials" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm"><Flag className="h-4 w-4 shrink-0 text-accent" />Perangkat Laga</TabsTrigger>
+            <TabsTrigger value="discipline" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm"><ShieldAlert className="h-4 w-4 shrink-0 text-destructive" />Disiplin & Fairplay</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="matchday" className="space-y-6">
           <Panel

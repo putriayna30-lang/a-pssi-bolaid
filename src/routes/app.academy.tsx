@@ -780,28 +780,30 @@ function AcademyWorkspacePage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-5">
-          <TabsTrigger value="legalitas" className="gap-2">
-            <ShieldCheck className="h-4 w-4" />
-            <span>Legalitas & Akreditasi</span>
-          </TabsTrigger>
-          <TabsTrigger value="kelompok-usia" className="gap-2">
-            <Users className="h-4 w-4" />
-            <span>Kelompok Usia ({ageGroups.length})</span>
-          </TabsTrigger>
-          <TabsTrigger value="mutasi" className="gap-2">
-            <FileCheck className="h-4 w-4" />
-            <span>Mutasi ({transfers.length})</span>
-          </TabsTrigger>
-          <TabsTrigger value="kurikulum" className="gap-2">
-            <BookOpen className="h-4 w-4" />
-            <span>Kurikulum Filanesia</span>
-          </TabsTrigger>
-          <TabsTrigger value="inventaris" className="gap-2">
-            <Package className="h-4 w-4" />
-            <span>Staf & Sarana</span>
-          </TabsTrigger>
-        </TabsList>
+        <div className="min-w-0 max-w-full overflow-x-auto p-1">
+          <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 bg-muted/50 p-1">
+            <TabsTrigger value="legalitas" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>Legalitas & Akreditasi</span>
+            </TabsTrigger>
+            <TabsTrigger value="kelompok-usia" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <Users className="h-4 w-4 shrink-0" />
+              <span>Kelompok Usia ({ageGroups.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="mutasi" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <FileCheck className="h-4 w-4 shrink-0" />
+              <span>Mutasi ({transfers.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="kurikulum" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <BookOpen className="h-4 w-4 shrink-0" />
+              <span>Kurikulum Filanesia</span>
+            </TabsTrigger>
+            <TabsTrigger value="inventaris" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <Package className="h-4 w-4 shrink-0" />
+              <span>Staf & Sarana</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="legalitas">
           <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
