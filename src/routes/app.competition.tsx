@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { disciplineCases, komdisRegistryData, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
-import { broadcastMatchIncident, broadcastMatchScore, saveMatchIncidentForActiveMatch, subscribeMatchOperator } from "@/lib/data-adapter";
+import { broadcastMatchIncident, broadcastMatchScore, createCompetition, saveMatchIncidentForActiveMatch, subscribeMatchOperator } from "@/lib/data-adapter";
 
 const meta = "Pengelolaan kompetisi, screening kelayakan usia, live matchday operator, penugasan wasit, dan disiplin fairplay.";
 
@@ -182,6 +182,9 @@ function Page() {
     venuePrimary: "Stadion Arcamanik Bandung",
     venueSecondary: "Lapangan Lodaya",
     registrationFee: "Rp 2.500.000 / Tim",
+    startDate: "2027-03-01",
+    endDate: "2027-03-21",
+    registrationCloseAt: "2027-02-20",
   });
 
   const [assignments, setAssignments] = useState<MatchOfficialAssignment[]>(initialAssignments);
@@ -191,6 +194,36 @@ function Page() {
   const [selectedAssistant2, setSelectedAssistant2] = useState("Agus Pratama (C2 Daerah)");
   const [selectedFourthOfficial, setSelectedFourthOfficial] = useState("Rudi Hermawan (C3)");
   const [selectedMatchComm, setSelectedMatchComm] = useState("Asep Saepudin (PSSI Jabar)");
+
+  const handlePublishTournament = async () => {
+    const teamCapacity = Number((newTourney.teamCount.match(/\d+/)?.[0] ?? "0"));
+    const feeDigits = newTourney.registrationFee.replace(/[^0-9]/g, "");
+    try {
+      const result = await createCompetition({
+        name: newTourney.title.trim(),
+        ageCategory: newTourney.category,
+        startDate: newTourney.startDate,
+        endDate: newTourney.endDate,
+        registrationCloseAt: newTourney.registrationCloseAt ? `${newTourney.registrationCloseAt}T23:59:59Z` : undefined,
+        format: newTourney.format,
+        teamCapacity: teamCapacity || undefined,
+        registrationFee: Number(feeDigits) || 0,
+        halfDurationMinutes: newTourney.halfDuration,
+        ballSize: newTourney.ballSize,
+        substitutionRule: newTourney.subRule,
+        primaryVenue: newTourney.venuePrimary,
+        secondaryVenue: newTourney.venueSecondary,
+      });
+      toast.success("Turnamen berhasil dipublikasikan", {
+        description: result.id ? `${result.name} terbuka untuk pendaftaran SSB.` : "Kompetisi tersimpan.",
+      });
+      setIsWizardOpen(false);
+    } catch (error) {
+      toast.error("Turnamen belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    }
+  };
 
   const decide = (id: string, decision: Decision, playerName: string) => {
     setDecisions((current) => ({ ...current, [id]: decision }));
@@ -448,10 +481,10 @@ function Page() {
           {wizardStep === 1 && <div className="space-y-4"><div><label className="text-xs font-bold uppercase text-muted-foreground">Nama Resmi Turnamen</label><Input value={newTourney.title} onChange={(event) => setNewTourney((current) => ({ ...current, title: event.target.value }))} className="mt-1" /></div><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Tingkatan Rekomendasi</label><Select value={newTourney.level} onValueChange={(value) => setNewTourney((current) => ({ ...current, level: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Rekomendasi Asprov PSSI Jawa Barat">Asprov PSSI Jawa Barat</SelectItem><SelectItem value="Rekomendasi Askab/Askot PSSI">Askab / Askot PSSI</SelectItem><SelectItem value="Penyelenggaraan Mandiri SSB">Mandiri Afiliasi APSSI</SelectItem></SelectContent></Select></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Kelompok Usia</label><Select value={newTourney.category} onValueChange={(value) => setNewTourney((current) => ({ ...current, category: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="KU-10">KU-10 7v7</SelectItem><SelectItem value="KU-11">KU-11 7v7</SelectItem><SelectItem value="KU-12">KU-12 9v9</SelectItem><SelectItem value="KU-13">KU-13 9v9</SelectItem><SelectItem value="KU-14">KU-14 11v11</SelectItem><SelectItem value="KU-15">KU-15 11v11</SelectItem><SelectItem value="KU-16">KU-16 11v11</SelectItem><SelectItem value="KU-17">KU-17 11v11</SelectItem></SelectContent></Select></div></div></div>}
           {wizardStep === 2 && <div className="space-y-4"><div><label className="text-xs font-bold uppercase text-muted-foreground">Format Turnamen</label><Select value={newTourney.format} onValueChange={(value) => setNewTourney((current) => ({ ...current, format: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Fase Grup (4 Grup) + Babak Gugur 8 Besar">Fase Grup + Babak Gugur</SelectItem><SelectItem value="Fase Grup (6 Grup) + 16 Besar">Fase Grup + 16 Besar</SelectItem><SelectItem value="Sistem Setengah Kompetisi (Single Round Robin)">Liga Penuh</SelectItem></SelectContent></Select></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Jumlah Tim</label><Input value={newTourney.teamCount} onChange={(event) => setNewTourney((current) => ({ ...current, teamCount: event.target.value }))} /></div></div>}
           {wizardStep === 3 && <div className="space-y-4"><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Durasi Babak</label><Input type="number" value={newTourney.halfDuration} onChange={(event) => setNewTourney((current) => ({ ...current, halfDuration: Number(event.target.value) }))} /><p className="mt-1 text-[11px] text-muted-foreground">Standar KU-15: 2 x 35 menit</p></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Ukuran Bola</label><Select value={newTourney.ballSize} onValueChange={(value) => setNewTourney((current) => ({ ...current, ballSize: value }))}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Ukuran No. 4">No. 4: KU-10 s.d KU-12</SelectItem><SelectItem value="Ukuran No. 5">No. 5: KU-14 s.d KU-17</SelectItem></SelectContent></Select></div></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Aturan Pergantian</label><Input value={newTourney.subRule} onChange={(event) => setNewTourney((current) => ({ ...current, subRule: event.target.value }))} /></div></div>}
-          {wizardStep === 4 && <div className="space-y-4"><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Stadion Utama</label><Input value={newTourney.venuePrimary} onChange={(event) => setNewTourney((current) => ({ ...current, venuePrimary: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Lapangan Cadangan</label><Input value={newTourney.venueSecondary} onChange={(event) => setNewTourney((current) => ({ ...current, venueSecondary: event.target.value }))} /></div></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Biaya Pendaftaran</label><Input value={newTourney.registrationFee} onChange={(event) => setNewTourney((current) => ({ ...current, registrationFee: event.target.value }))} /></div></div>}
+          {wizardStep === 4 && <div className="space-y-4"><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Stadion Utama</label><Input value={newTourney.venuePrimary} onChange={(event) => setNewTourney((current) => ({ ...current, venuePrimary: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Lapangan Cadangan</label><Input value={newTourney.venueSecondary} onChange={(event) => setNewTourney((current) => ({ ...current, venueSecondary: event.target.value }))} /></div></div><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Tanggal Mulai</label><Input type="date" value={newTourney.startDate} onChange={(event) => setNewTourney((current) => ({ ...current, startDate: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Tanggal Selesai</label><Input type="date" value={newTourney.endDate} onChange={(event) => setNewTourney((current) => ({ ...current, endDate: event.target.value }))} /></div></div><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Batas Pendaftaran</label><Input type="date" value={newTourney.registrationCloseAt} onChange={(event) => setNewTourney((current) => ({ ...current, registrationCloseAt: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Biaya Pendaftaran</label><Input value={newTourney.registrationFee} onChange={(event) => setNewTourney((current) => ({ ...current, registrationFee: event.target.value }))} /></div></div></div>}
           <DialogFooter className="sm:justify-between">
             {wizardStep > 1 ? <Button variant="outline" onClick={() => setWizardStep((current) => current - 1)}>Kembali</Button> : <div />}
-            {wizardStep < 4 ? <Button onClick={() => setWizardStep((current) => current + 1)}>Lanjut ke Langkah {wizardStep + 1}</Button> : <Button onClick={() => { toast.success("Turnamen Berhasil Dibuat!", { description: `${newTourney.title} terdaftar dan menunggu persetujuan kalender Asprov PSSI.` }); setIsWizardOpen(false); }}>Terbitkan Kompetisi Resmi</Button>}
+            {wizardStep < 4 ? <Button onClick={() => setWizardStep((current) => current + 1)}>Lanjut ke Langkah {wizardStep + 1}</Button> : <Button onClick={() => void handlePublishTournament()}>Terbitkan Kompetisi Resmi</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

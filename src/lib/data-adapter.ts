@@ -278,23 +278,177 @@ export interface PublicAcademy {
   verified: boolean;
 }
 
+export interface OpenCompetitionItem {
+  id: string;
+  name: string;
+  organizerName: string;
+  ageCategory: string;
+  status: string;
+  registrationStatus: string;
+  startDate: string;
+  endDate: string;
+  registrationOpenAt: string | null;
+  registrationCloseAt: string | null;
+  registrationFee: number;
+  format: string | null;
+  teamCapacity: number | null;
+  primaryVenue: string | null;
+  secondaryVenue: string | null;
+}
+
+export interface AcademyCompetitionEntry {
+  id: string;
+  competitionId: string;
+  teamId: string;
+  teamName: string;
+  ageCategory: string;
+  registrationNumber: string | null;
+  status: "draft" | "submitted" | "revision" | "approved" | "rejected" | "withdrawn";
+  reviewNotes: string | null;
+  submittedAt: string | null;
+}
+
+export interface CreateCompetitionInput {
+  name: string;
+  ageCategory: string;
+  startDate: string;
+  endDate: string;
+  registrationOpenAt?: string;
+  registrationCloseAt?: string;
+  format?: string;
+  teamCapacity?: number;
+  registrationFee?: number;
+  halfDurationMinutes?: number;
+  ballSize?: string;
+  substitutionRule?: string;
+  primaryVenue?: string;
+  secondaryVenue?: string;
+}
+
+export async function createCompetition(input: CreateCompetitionInput): Promise<{ id: string; name: string }> {
+  const { data, error } = await supabase.rpc("create_competition", {
+    _name: input.name.trim(),
+    _age_category: input.ageCategory,
+    _start_date: input.startDate,
+    _end_date: input.endDate,
+    _registration_open_at: input.registrationOpenAt || null,
+    _registration_close_at: input.registrationCloseAt || null,
+    _format: input.format || null,
+    _team_capacity: input.teamCapacity ?? null,
+    _registration_fee: input.registrationFee ?? 0,
+    _half_duration_minutes: input.halfDurationMinutes ?? null,
+    _ball_size: input.ballSize || null,
+    _substitution_rule: input.substitutionRule || null,
+    _primary_venue: input.primaryVenue || null,
+    _secondary_venue: input.secondaryVenue || null,
+  });
+  if (error) throw new Error(error.message);
+  const result = data ? toJsonObject(data as Json) : {};
+  return {
+    id: typeof result["competition_id"] === "string" ? result["competition_id"] : "",
+    name: typeof result["name"] === "string" ? result["name"] : input.name,
+  };
+}
+
+export async function fetchOpenCompetitions(): Promise<OpenCompetitionItem[]> {
+  const { data, error } = await supabase
+    .from("competitions")
+    .select("id, name, age_category, status, registration_status, start_date, end_date, registration_open_at, registration_close_at, registration_fee, format, team_capacity, primary_venue, secondary_venue, organizations(legal_name)")
+    .eq("is_published", true)
+    .eq("registration_status", "open")
+    .order("start_date", { ascending: true });
+  if (error || !data) return [];
+  return data.map((competition) => {
+    const organization = competition.organizations as unknown as { legal_name?: string } | null;
+    return {
+      id: competition.id,
+      name: competition.name,
+      organizerName: organization?.legal_name ?? "Penyelenggara belum tercatat",
+      ageCategory: competition.age_category,
+      status: competition.status,
+      registrationStatus: competition.registration_status,
+      startDate: competition.start_date,
+      endDate: competition.end_date,
+      registrationOpenAt: competition.registration_open_at,
+      registrationCloseAt: competition.registration_close_at,
+      registrationFee: Number(competition.registration_fee || 0),
+      format: competition.format,
+      teamCapacity: competition.team_capacity,
+      primaryVenue: competition.primary_venue,
+      secondaryVenue: competition.secondary_venue,
+    };
+  });
+}
+
+export async function fetchAcademyCompetitionEntries(): Promise<AcademyCompetitionEntry[]> {
+  const workspace = await fetchOrganizationWorkspace("academy");
+  if (!workspace) return [];
+  const { data, error } = await supabase
+    .from("competition_team_entries")
+    .select("id, competition_id, team_id, age_category, registration_number, status, review_notes, submitted_at, teams(name)")
+    .eq("organization_id", workspace.organization.id)
+    .order("submitted_at", { ascending: false, nullsFirst: false });
+  if (error || !data) return [];
+  return data.map((entry) => {
+    const team = entry.teams as unknown as { name?: string } | null;
+    const status = entry.status as AcademyCompetitionEntry["status"];
+    return {
+      id: entry.id,
+      competitionId: entry.competition_id,
+      teamId: entry.team_id,
+      teamName: team?.name ?? "Tim belum tercatat",
+      ageCategory: entry.age_category,
+      registrationNumber: entry.registration_number,
+      status,
+      reviewNotes: entry.review_notes,
+      submittedAt: entry.submitted_at,
+    };
+  });
+}
+
+export async function submitAcademyCompetitionEntry(input: {
+  competitionId: string;
+  teamId: string;
+}): Promise<{ entryId: string; registrationNumber: string }> {
+  const { data, error } = await supabase.rpc("submit_academy_competition_entry", {
+    _competition_id: input.competitionId,
+    _team_id: input.teamId,
+  });
+  if (error) throw new Error(error.message);
+  const result = data ? toJsonObject(data as Json) : {};
+  return {
+    entryId: typeof result["entry_id"] === "string" ? result["entry_id"] : "",
+    registrationNumber: typeof result["registration_number"] === "string" ? result["registration_number"] : "",
+  };
+}
+
+export async function withdrawAcademyCompetitionEntry(entryId: string): Promise<void> {
+  const { error } = await supabase.rpc("withdraw_competition_entry", { _entry_id: entryId });
+  if (error) throw new Error(error.message);
+}
+
 export async function fetchPublicCompetitions(): Promise<PublicCompetition[]> {
   try {
     const { data, error } = await supabase
       .from("competitions")
-      .select("name, status, start_date, end_date, age_category, organizations(legal_name)")
+      .select("name, status, start_date, end_date, age_category, organizations(legal_name), competition_team_entries(status)")
       .order("start_date", { ascending: false });
 
     if (error || !data) return [];
-    return data.map((comp) => ({
+    return data.map((comp) => {
+      const entries = (comp.competition_team_entries ?? []) as unknown as Array<{ status?: string }>;
+      const approvedCount = entries.filter((entry) => entry.status === "approved" || entry.status === "submitted").length;
+      return {
       name: comp.name,
       org: comp.organizations?.legal_name || "Penyelenggara belum tercatat",
       status: comp.status || "Status belum diumumkan",
-      teams: null,
+      teams: approvedCount,
+
       date: comp.start_date && comp.end_date
         ? `${comp.start_date} – ${comp.end_date}`
         : comp.start_date || comp.end_date || "Jadwal belum ditetapkan",
-    }));
+      };
+    });
   } catch {
     return [];
   }

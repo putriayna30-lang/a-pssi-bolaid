@@ -17,6 +17,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Trophy,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -57,6 +58,10 @@ import {
   submitSSBPlayerRegistration,
   createOrganizationAgeGroupTeam,
   linkIndependentPlayerToSSB,
+  fetchOpenCompetitions,
+  fetchAcademyCompetitionEntries,
+  submitAcademyCompetitionEntry,
+  withdrawAcademyCompetitionEntry,
   submitAcademyUpgradeRequest,
   submitStudentTransfer,
   updateAcademyOrganizationProfile,
@@ -68,6 +73,8 @@ import {
   type SSBPlayerRegistrationInput,
   type SSBRegisteredPlayer,
   type SSBVerificationDocument,
+  type OpenCompetitionItem,
+  type AcademyCompetitionEntry,
 } from "@/lib/data-adapter";
 import { calculateFilanesiaKU } from "@/lib/player-input";
 import { cn } from "@/lib/utils";
@@ -331,6 +338,12 @@ function AcademyWorkspacePage() {
   const [linkJersey, setLinkJersey] = useState<number>(10);
   const [linkPosition, setLinkPosition] = useState("Gelandang");
   const [isLinking, setIsLinking] = useState(false);
+  const [openCompetitions, setOpenCompetitions] = useState<OpenCompetitionItem[]>([]);
+  const [competitionEntries, setCompetitionEntries] = useState<AcademyCompetitionEntry[]>([]);
+  const [isCompetitionDialogOpen, setIsCompetitionDialogOpen] = useState(false);
+  const [selectedCompetition, setSelectedCompetition] = useState<OpenCompetitionItem | null>(null);
+  const [competitionTeamId, setCompetitionTeamId] = useState("");
+  const [isSubmittingCompetition, setIsSubmittingCompetition] = useState(false);
   const [playerRegistrationStep, setPlayerRegistrationStep] = useState(1);
   const [isSubmittingPlayer, setIsSubmittingPlayer] = useState(false);
   const [playerForm, setPlayerForm] = useState<Omit<SSBPlayerRegistrationInput, "documents">>({
@@ -361,8 +374,12 @@ function AcademyWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    void fetchAcademyWorkspaceData()
-      .then((res) => {
+    void Promise.all([
+      fetchAcademyWorkspaceData(),
+      fetchOpenCompetitions(),
+      fetchAcademyCompetitionEntries(),
+    ])
+      .then(([res, competitions, entries]) => {
         if (!active) return;
         setProfile(res.profile);
         setLegalDetails(legalDetailsFromProfile(res.profile));
@@ -370,6 +387,8 @@ function AcademyWorkspacePage() {
         setCurriculums(res.curriculums);
         setAgeGroups(res.ageGroups);
         setHasCloudData(res.hasCloudData);
+        setOpenCompetitions(competitions);
+        setCompetitionEntries(entries);
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -435,13 +454,64 @@ function AcademyWorkspacePage() {
   };
 
   const refreshAcademyWorkspace = async () => {
-    const res = await fetchAcademyWorkspaceData();
+    const [res, competitions, entries] = await Promise.all([
+      fetchAcademyWorkspaceData(),
+      fetchOpenCompetitions(),
+      fetchAcademyCompetitionEntries(),
+    ]);
     setProfile(res.profile);
     setLegalDetails(legalDetailsFromProfile(res.profile));
     setDraft(res.draft);
     setCurriculums(res.curriculums);
     setAgeGroups(res.ageGroups);
     setHasCloudData(res.hasCloudData);
+    setOpenCompetitions(competitions);
+    setCompetitionEntries(entries);
+  };
+
+  const openCompetitionRegistration = (competition: OpenCompetitionItem) => {
+    const matchedTeam = ageGroups.find((group) => group.ku === competition.ageCategory);
+    setSelectedCompetition(competition);
+    setCompetitionTeamId(matchedTeam?.id ?? "");
+    setIsCompetitionDialogOpen(true);
+  };
+
+  const handleSubmitCompetitionEntry = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedCompetition || !competitionTeamId) {
+      toast.error("Pilih tim yang sesuai kelompok usia kompetisi.");
+      return;
+    }
+    setIsSubmittingCompetition(true);
+    try {
+      const result = await submitAcademyCompetitionEntry({
+        competitionId: selectedCompetition.id,
+        teamId: competitionTeamId,
+      });
+      await refreshAcademyWorkspace();
+      setIsCompetitionDialogOpen(false);
+      toast.success("Pendaftaran kompetisi dikirim", {
+        description: result.registrationNumber ? `Nomor registrasi ${result.registrationNumber}` : "Menunggu review penyelenggara.",
+      });
+    } catch (error) {
+      toast.error("Pendaftaran kompetisi belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    } finally {
+      setIsSubmittingCompetition(false);
+    }
+  };
+
+  const handleWithdrawCompetitionEntry = async (entryId: string) => {
+    try {
+      await withdrawAcademyCompetitionEntry(entryId);
+      await refreshAcademyWorkspace();
+      toast.success("Pendaftaran kompetisi ditarik.");
+    } catch (error) {
+      toast.error("Pendaftaran belum dapat ditarik", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    }
   };
 
   const handleLinkIndependentPlayer = async (event: FormEvent<HTMLFormElement>) => {
@@ -794,6 +864,10 @@ function AcademyWorkspacePage() {
               <FileCheck className="h-4 w-4 shrink-0" />
               <span>Mutasi ({transfers.length})</span>
             </TabsTrigger>
+            <TabsTrigger value="kompetisi" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <Trophy className="h-4 w-4 shrink-0" />
+              <span>Turnamen & Kompetisi ({competitionEntries.length})</span>
+            </TabsTrigger>
             <TabsTrigger value="kurikulum" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
               <BookOpen className="h-4 w-4 shrink-0" />
               <span>Kurikulum Filanesia</span>
@@ -940,6 +1014,60 @@ function AcademyWorkspacePage() {
                 </Panel>
               );
             })}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="kompetisi" className="space-y-6">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Turnamen yang Menerima Pendaftaran">
+              {openCompetitions.length === 0 ? (
+                <p className="py-4 text-sm text-muted-foreground">Belum ada turnamen yang membuka pendaftaran.</p>
+              ) : (
+                <div className="divide-y">
+                  {openCompetitions.map((competition) => {
+                    const matchingTeam = ageGroups.find((group) => group.ku === competition.ageCategory);
+                    const existingEntry = competitionEntries.find((entry) => entry.competitionId === competition.id);
+                    return (
+                      <div key={competition.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div className="min-w-0">
+                          <div className="font-semibold">{competition.name}</div>
+                          <div className="text-xs text-muted-foreground">{competition.organizerName} · {competition.ageCategory} · {competition.primaryVenue || "Venue belum tercatat"}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{competition.startDate}–{competition.endDate} · Biaya Rp {competition.registrationFee.toLocaleString("id-ID")}</div>
+                        </div>
+                        {existingEntry ? (
+                          <Badge variant="outline">{existingEntry.status}</Badge>
+                        ) : (
+                          <Button size="sm" disabled={!matchingTeam} onClick={() => openCompetitionRegistration(competition)}>Daftarkan Tim</Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Panel>
+            <Panel title="Pendaftaran Tim Saya">
+              {competitionEntries.length === 0 ? (
+                <p className="py-4 text-sm text-muted-foreground">Belum ada tim SSB yang didaftarkan ke kompetisi.</p>
+              ) : (
+                <div className="divide-y">
+                  {competitionEntries.map((entry) => (
+                    <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div>
+                        <div className="font-semibold">{entry.teamName} · {entry.ageCategory}</div>
+                        <div className="font-mono text-xs text-muted-foreground">{entry.registrationNumber || "Nomor registrasi belum dibuat"}</div>
+                        {entry.reviewNotes && <div className="mt-1 text-xs text-destructive">{entry.reviewNotes}</div>}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{entry.status}</Badge>
+                        {entry.status !== "withdrawn" && entry.status !== "approved" && (
+                          <Button size="sm" variant="outline" onClick={() => void handleWithdrawCompetitionEntry(entry.id)}>Tarik</Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
           </div>
         </TabsContent>
 
@@ -1148,6 +1276,33 @@ function AcademyWorkspacePage() {
                 {isCreatingTeam ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}
                 Tambahkan Tim
               </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isCompetitionDialogOpen} onOpenChange={setIsCompetitionDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Daftarkan Tim ke Kompetisi</DialogTitle>
+            <DialogDescription>{selectedCompetition?.name} · {selectedCompetition?.ageCategory}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitCompetitionEntry} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Tim Kelompok Usia
+              <Select value={competitionTeamId} onValueChange={setCompetitionTeamId}>
+                <SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger>
+                <SelectContent>
+                  {ageGroups.filter((group) => group.ku === selectedCompetition?.ageCategory).map((group) => (
+                    <SelectItem key={group.id} value={group.id}>{group.name} · {group.ku}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <p className="text-xs text-muted-foreground">Roster aktif akan disnapshot saat pendaftaran dikirim. Perubahan roster setelahnya tidak mengubah peserta yang sudah tercatat.</p>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsCompetitionDialogOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isSubmittingCompetition}>{isSubmittingCompetition ? "Mengirim…" : "Kirim Pendaftaran"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
