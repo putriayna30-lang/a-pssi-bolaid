@@ -1429,7 +1429,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assign_player_to_team_roster: {
+        Args: {
+          _bid_number: string
+          _jersey_number: number
+          _position: string
+          _team_id: string
+        }
+        Returns: Json
+      }
       batch_sync_field_attendance: { Args: { payload: Json }; Returns: Json }
+      create_organization_team: {
+        Args: { _age_category: string; _team_name: string }
+        Returns: Json
+      }
       decide_ssb_verification_request: {
         Args: {
           _decision: string
@@ -1438,6 +1451,36 @@ export type Database = {
           _sha256_hash: string
         }
         Returns: Json
+      }
+      get_global_players_directory: {
+        Args: {
+          _affiliation_filter?: string
+          _age_group_filter?: string
+          _limit?: number
+          _offset?: number
+          _search?: string
+          _status_filter?: string
+        }
+        Returns: {
+          avatar_url: string
+          bid_number: string
+          birth_date: string
+          birth_place: string
+          calculated_age: number
+          calculated_ku: string
+          current_organization_name: string
+          current_team_id: string
+          current_team_name: string
+          dominant_foot: string
+          football_id_id: string
+          full_name: string
+          is_independent: boolean
+          jersey_number: number
+          pending_documents_count: number
+          player_position: string
+          total_count: number
+          verification_status: string
+        }[]
       }
       has_role:
         | {
@@ -1451,6 +1494,15 @@ export type Database = {
             }
             Returns: boolean
           }
+      link_independent_player_to_ssb: {
+        Args: {
+          _bid_number: string
+          _jersey_number: number
+          _position?: string
+          _team_id: string
+        }
+        Returns: Json
+      }
       register_academy_organization: {
         Args: {
           _address: string
