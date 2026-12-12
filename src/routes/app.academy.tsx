@@ -68,6 +68,7 @@ import {
   type SSBRegisteredPlayer,
   type SSBVerificationDocument,
 } from "@/lib/data-adapter";
+import { calculateFilanesiaKU } from "@/lib/player-input";
 import { cn } from "@/lib/utils";
 
 const meta =
@@ -339,6 +340,13 @@ function AcademyWorkspacePage() {
     jerseyNumber: 1,
   });
   const [playerFiles, setPlayerFiles] = useState<Partial<Record<SSBPlayerDocumentType, File>>>({});
+  const calculatedAge = calculateFilanesiaKU(playerForm.birthDate);
+  const selectedTeam = ageGroups.find((group) => group.id === playerForm.teamId);
+  const kuRank = (ku: string) => ku === "KU-10" ? 0 : ku === "KU-12" ? 1 : ku === "KU-14" ? 2 : ku === "KU-16" ? 3 : ku === "KU-18" ? 4 : -1;
+  const isPlayingDown = Boolean(calculatedAge && selectedTeam?.ku &&
+    kuRank(selectedTeam.ku) >= 0 && kuRank(selectedTeam.ku) < kuRank(calculatedAge.recommendedKU));
+  const missingCalculatedTeam = Boolean(calculatedAge?.isEligibleGrassroots &&
+    !ageGroups.some((group) => group.ku === calculatedAge.recommendedKU));
   const [selectedSquad, setSelectedSquad] = useState<(SSBAgeGroup & { players: SSBRegisteredPlayer[] }) | null>(null);
   const [squadPhotoUrls, setSquadPhotoUrls] = useState<Record<string, string>>({});
   const [previewDocument, setPreviewDocument] = useState<{ name: string; url: string; contentType: string } | null>(null);
@@ -429,6 +437,29 @@ function AcademyWorkspacePage() {
     setHasCloudData(res.hasCloudData);
   };
 
+  const handleCreateCalculatedTeam = async () => {
+    if (!calculatedAge?.isEligibleGrassroots) return;
+    setIsCreatingTeam(true);
+    try {
+      const team = await createOrganizationAgeGroupTeam({
+        ageCategory: calculatedAge.recommendedKU,
+      });
+      await refreshAcademyWorkspace();
+      setPlayerForm((current) => ({
+        ...current,
+        ku: calculatedAge.recommendedKU,
+        teamId: team.id,
+      }));
+      toast.success(`Tim ${calculatedAge.recommendedKU} berhasil dibuat.`);
+    } catch (error) {
+      toast.error("Tim kelompok usia belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    } finally {
+      setIsCreatingTeam(false);
+    }
+  };
+
   const handleCreateTeam = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsCreatingTeam(true);
@@ -496,6 +527,14 @@ function AcademyWorkspacePage() {
     if (playerRegistrationStep === 2) {
       if (!playerForm.teamId || playerForm.jerseyNumber < 1 || playerForm.jerseyNumber > 99) {
         toast.error("Pilih kelompok usia dan nomor punggung 1–99.");
+        return;
+      }
+      if (calculatedAge && !calculatedAge.isEligibleGrassroots) {
+        toast.error("Pemain melewati batas usia Grassroots dan tidak dapat didaftarkan sebagai pemain SSB.");
+        return;
+      }
+      if (isPlayingDown) {
+        toast.error(`Anti playing down: pemain berusia ${calculatedAge?.age} tahun tidak dapat ditempatkan di bawah KU ${calculatedAge?.recommendedKU}.`);
         return;
       }
       setPlayerRegistrationStep(3);
@@ -1087,10 +1126,14 @@ function AcademyWorkspacePage() {
               <label className="grid gap-1.5 text-sm font-medium">NIK Siswa<Input required inputMode="numeric" maxLength={16} value={playerForm.nik} onChange={(event) => setPlayerForm((current) => ({ ...current, nik: event.target.value.replace(/\D/g, "").slice(0, 16) }))} /></label>
               <label className="grid gap-1.5 text-sm font-medium">NISN<Input required inputMode="numeric" maxLength={10} value={playerForm.nisn} onChange={(event) => setPlayerForm((current) => ({ ...current, nisn: event.target.value.replace(/\D/g, "").slice(0, 10) }))} /></label>
               <label className="grid gap-1.5 text-sm font-medium">Tempat Lahir<Input required value={playerForm.birthPlace} onChange={(event) => setPlayerForm((current) => ({ ...current, birthPlace: event.target.value }))} /></label>
-              <label className="grid gap-1.5 text-sm font-medium">Tanggal Lahir<Input required type="date" value={playerForm.birthDate} onChange={(event) => setPlayerForm((current) => ({ ...current, birthDate: event.target.value }))} /></label>
+              <label className="grid gap-1.5 text-sm font-medium">Tanggal Lahir<Input required type="date" value={playerForm.birthDate} onChange={(event) => { const birthDate = event.target.value; const calculated = calculateFilanesiaKU(birthDate); const matchedTeam = calculated?.isEligibleGrassroots ? ageGroups.find((group) => group.ku === calculated.recommendedKU) : undefined; setPlayerForm((current) => ({ ...current, birthDate, ku: calculated?.recommendedKU ?? current.ku, teamId: matchedTeam?.id ?? "" })); }} /></label>
+              {calculatedAge && <div className="rounded-md border bg-accent/10 p-2.5 text-xs sm:col-span-2"><div className="font-semibold text-accent-foreground">Otomatis: {calculatedAge.recommendedKU} (Usia {calculatedAge.age} Tahun)</div><div className="text-muted-foreground">{calculatedAge.filanesiaPhase}</div></div>}
               <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Jenis Kelamin<select value={playerForm.gender} onChange={(event) => setPlayerForm((current) => ({ ...current, gender: event.target.value as "L" | "P" }))} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></label>
             </div>}
             {playerRegistrationStep === 2 && <div className="grid gap-3 sm:grid-cols-2">
+              {missingCalculatedTeam && calculatedAge && <div className="sm:col-span-2"><Button type="button" variant="outline" size="sm" disabled={isCreatingTeam} onClick={() => void handleCreateCalculatedTeam()}><Plus className="mr-1.5 h-3.5 w-3.5" />Buat Tim {calculatedAge.recommendedKU} Sekarang</Button></div>}
+              {isPlayingDown && calculatedAge && <p className="text-xs text-destructive sm:col-span-2">Anti playing down: KU pilihan berada di bawah KU rekomendasi {calculatedAge.recommendedKU} untuk usia {calculatedAge.age} tahun.</p>}
+              {calculatedAge && !calculatedAge.isEligibleGrassroots && <p className="text-xs text-destructive sm:col-span-2">Pemain melewati batas usia Grassroots SSB (&gt;18 tahun).</p>}
               <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">KU Tujuan<select required value={playerForm.teamId} onChange={(event) => { const selected = ageGroups.find((group) => group.id === event.target.value); setPlayerForm((current) => ({ ...current, teamId: event.target.value, ku: (selected?.ku as SSBPlayerRegistrationInput["ku"] | undefined) ?? current.ku })); }} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option value="">Pilih kelompok usia</option>{ageGroups.map((group) => <option key={group.id} value={group.id}>{group.ku} · {group.name}</option>)}</select></label>
               <label className="grid gap-1.5 text-sm font-medium">Posisi Utama<select value={playerForm.position} onChange={(event) => setPlayerForm((current) => ({ ...current, position: event.target.value as SSBPlayerRegistrationInput["position"] }))} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option>Kiper</option><option>Bek</option><option>Gelandang</option><option>Penyerang</option></select></label>
               <label className="grid gap-1.5 text-sm font-medium">Kaki Dominan<select value={playerForm.preferredFoot} onChange={(event) => setPlayerForm((current) => ({ ...current, preferredFoot: event.target.value as SSBPlayerRegistrationInput["preferredFoot"] }))} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option>Kanan</option><option>Kiri</option><option>Keduanya</option></select></label>
@@ -1106,7 +1149,7 @@ function AcademyWorkspacePage() {
             </div>}
             <DialogFooter className="gap-2 sm:justify-between">
               <Button type="button" variant="outline" onClick={() => playerRegistrationStep === 1 ? setIsAddStudentOpen(false) : setPlayerRegistrationStep((step) => step - 1)}>{playerRegistrationStep === 1 ? "Batal" : "Kembali"}</Button>
-              <Button type="submit" disabled={isSubmittingPlayer || (playerRegistrationStep === 2 && ageGroups.length === 0) || (playerRegistrationStep === 3 && playerDocumentTypes.filter(({ type }) => Boolean(playerFiles[type])).length < 4)}>{isSubmittingPlayer ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}{playerRegistrationStep < 3 ? "Berikutnya" : isSubmittingPlayer ? "Mengirim…" : "Kirim Pendaftaran"}</Button>
+              <Button type="submit" disabled={isSubmittingPlayer || (playerRegistrationStep === 2 && (ageGroups.length === 0 || isPlayingDown || Boolean(calculatedAge && !calculatedAge.isEligibleGrassroots))) || (playerRegistrationStep === 3 && playerDocumentTypes.filter(({ type }) => Boolean(playerFiles[type])).length < 4)}>{isSubmittingPlayer ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}{playerRegistrationStep < 3 ? "Berikutnya" : isSubmittingPlayer ? "Mengirim…" : "Kirim Pendaftaran"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -25,7 +25,8 @@ function Page() {
   const [reviewNotes, setReviewNotes] = useState("");
   const [previewDocument, setPreviewDocument] = useState<{ name: string; url: string; contentType: string } | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
-  const reviewerRole: Extract<RoleKey, "apssi" | "pssi"> | null = role === "apssi" || role === "pssi" ? role : null;
+  const reviewerRole: Extract<RoleKey, "apssi" | "pssi" | "admin"> | null =
+    role === "apssi" || role === "pssi" || role === "admin" ? role : null;
   const visibleItems = items.filter((item) => item.category === category);
   const sel = visibleItems.find((item) => item.id === selId) ?? visibleItems[0];
 

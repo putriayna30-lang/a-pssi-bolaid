@@ -1,5 +1,84 @@
 import { z } from "zod";
 
+export type FilanesiaKU = "KU-10" | "KU-12" | "KU-14" | "KU-16" | "KU-18";
+
+export interface FilanesiaAgeCalculation {
+  age: number;
+  birthYear: number;
+  recommendedKU: FilanesiaKU;
+  filanesiaPhase: string;
+  isEligibleGrassroots: boolean;
+  notes: string;
+}
+
+export function calculateFilanesiaKU(birthDateStr: string, referenceYear = 2026): FilanesiaAgeCalculation | null {
+  if (!birthDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(birthDateStr)) return null;
+  const birthYear = parseInt(birthDateStr.slice(0, 4), 10);
+  if (isNaN(birthYear) || birthYear < 1990 || birthYear > referenceYear) return null;
+
+  const age = referenceYear - birthYear;
+
+  if (age <= 10) {
+    return {
+      age,
+      birthYear,
+      recommendedKU: "KU-10",
+      filanesiaPhase: "Fase Kegembiraan Sepak Bola (Fun Phase)",
+      isEligibleGrassroots: true,
+      notes: age < 6 ? "Usia Dini (<6 thn)" : "Kelompok Usia Dini",
+    };
+  }
+  if (age <= 12) {
+    return {
+      age,
+      birthYear,
+      recommendedKU: "KU-12",
+      filanesiaPhase: "Fase Pengenalan Sepak Bola (Golden Age)",
+      isEligibleGrassroots: true,
+      notes: "Kelompok Usia 11–12 Tahun",
+    };
+  }
+  if (age <= 14) {
+    return {
+      age,
+      birthYear,
+      recommendedKU: "KU-14",
+      filanesiaPhase: "Fase Pengembangan Sepak Bola",
+      isEligibleGrassroots: true,
+      notes: "Kelompok Usia 13–14 Tahun",
+    };
+  }
+  if (age <= 16) {
+    return {
+      age,
+      birthYear,
+      recommendedKU: "KU-16",
+      filanesiaPhase: "Fase Penyempurnaan Sepak Bola",
+      isEligibleGrassroots: true,
+      notes: "Kelompok Usia 15–16 Tahun (Pre-Academy)",
+    };
+  }
+  if (age <= 18) {
+    return {
+      age,
+      birthYear,
+      recommendedKU: "KU-18",
+      filanesiaPhase: "Fase Penampilan (Pro Pathway)",
+      isEligibleGrassroots: true,
+      notes: "Kelompok Usia 17–18 Tahun",
+    };
+  }
+
+  return {
+    age,
+    birthYear,
+    recommendedKU: "KU-18",
+    filanesiaPhase: "Jalur Senior / Profesional",
+    isEligibleGrassroots: false,
+    notes: "Melebihi batas usia Grassroots SSB (>18 Tahun)",
+  };
+}
+
 export const attendanceInput = z.object({
   sessionId: z.string().uuid(),
   footballId: z.string().uuid(),
