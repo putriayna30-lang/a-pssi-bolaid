@@ -1741,6 +1741,19 @@ export type Database = {
           verification_status: string
         }[]
       }
+      get_public_competitions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          age_category: string
+          end_date: string
+          id: string
+          name: string
+          organizer_name: string
+          start_date: string
+          status: string
+          teams: number
+        }[]
+      }
       has_role:
         | {
             Args: { _role: Database["public"]["Enums"]["app_role"] }

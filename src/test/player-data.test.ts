@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({ select: () => ({ eq: () => ({ eq: mocks.roles }) }) }),
   rpc: mocks.rpc,
 } }));
-import { fetchPlayerProfile, registerAccount, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, verifyFootballId, submitReviewDecision, type PlayerWorkspaceData } from "@/lib/data-adapter";
+import { createCompetition, fetchPlayerProfile, registerAccount, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, verifyFootballId, submitReviewDecision, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 const account = { fullName: "Atlet Uji", email: "atlet@example.com", password: "football-123", phone: "08123456789", nik: "1234567890123456", nisn: "", birthDate: "2008-03-14", birthPlace: "Jakarta", gender: "L" };
 const roleRegistrations: Array<{ role: Exclude<RegistrableRole, "player">; input: Record<string, unknown>; expectedMetadata: Record<string, unknown> }> = [
@@ -65,6 +65,28 @@ describe("Identitas produksi", () => {
   });
   it("menolak NIK yang bukan 16 digit", () => {
     expect(registrationInput.safeParse({ ...account, nik: "123" }).success).toBe(false);
+  });
+});
+describe("Pendaftaran turnamen", () => {
+  it("mengirim null untuk argumen opsional agar signature RPC tetap cocok", async () => {
+    mocks.rpc.mockResolvedValue({ data: { competition_id: "competition-1", name: "Turnamen U-10" }, error: null });
+    await createCompetition({
+      name: "Turnamen U-10",
+      ageCategory: "KU-10",
+      startDate: "2027-01-01",
+      endDate: "2027-01-02",
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("create_competition", expect.objectContaining({
+      _registration_open_at: null,
+      _registration_close_at: null,
+      _format: null,
+      _team_capacity: null,
+      _half_duration_minutes: null,
+      _ball_size: null,
+      _substitution_rule: null,
+      _primary_venue: null,
+      _secondary_venue: null,
+    }));
   });
 });
 describe("Presensi nyata", () => {

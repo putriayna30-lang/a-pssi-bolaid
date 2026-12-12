@@ -337,7 +337,7 @@ export interface CreateCompetitionInput {
 }
 
 function nullableRpcArgument<T>(value: T | null | undefined): T {
-  return value as T;
+  return (value ?? null) as T;
 }
 
 export async function createCompetition(input: CreateCompetitionInput): Promise<{ id: string; name: string }> {
@@ -511,24 +511,18 @@ export async function withdrawAcademyCompetitionEntry(entryId: string): Promise<
 
 export async function fetchPublicCompetitions(): Promise<PublicCompetition[]> {
   try {
-    const { data, error } = await supabase
-      .from("competitions")
-      .select("name, status, start_date, end_date, age_category, organizations(legal_name), competition_team_entries(status)")
-      .order("start_date", { ascending: false });
+    const { data, error } = await supabase.rpc("get_public_competitions");
 
     if (error || !data) return [];
-    return data.map((comp) => {
-      const entries = (comp.competition_team_entries ?? []) as unknown as Array<{ status?: string }>;
-      const approvedCount = entries.filter((entry) => entry.status === "approved" || entry.status === "submitted").length;
+    return data.map((competition) => {
       return {
-      name: comp.name,
-      org: comp.organizations?.legal_name || "Penyelenggara belum tercatat",
-      status: comp.status || "Status belum diumumkan",
-      teams: approvedCount,
-
-      date: comp.start_date && comp.end_date
-        ? `${comp.start_date} – ${comp.end_date}`
-        : comp.start_date || comp.end_date || "Jadwal belum ditetapkan",
+        name: competition.name,
+        org: competition.organizer_name,
+        status: competition.status || "Status belum diumumkan",
+        teams: Number(competition.teams),
+        date: competition.start_date && competition.end_date
+          ? `${competition.start_date} – ${competition.end_date}`
+          : competition.start_date || competition.end_date || "Jadwal belum ditetapkan",
       };
     });
   } catch {
