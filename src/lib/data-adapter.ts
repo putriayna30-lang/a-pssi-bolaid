@@ -12,7 +12,6 @@ import {
 } from "@/lib/player-input";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   person,
   playerFilanesiaRadarData,
@@ -34,31 +33,55 @@ import {
 } from "@/lib/boladid-data";
 
 type OrganizationWorkspaceRole = Extract<RoleKey, "academy" | "club" | "competition" | "apssi" | "pssi">;
-type OrganizationMembershipRow = {
-  user_id: string;
-  organization_id: string;
-  role: Database["public"]["Enums"]["app_role"];
-  created_at: string;
-};
-type OrganizationMembershipTable = {
-  Row: OrganizationMembershipRow;
-  Insert: Omit<OrganizationMembershipRow, "created_at"> & { created_at?: string };
-  Update: Partial<OrganizationMembershipRow>;
-  Relationships: [];
-};
-type OrganizationMembershipDatabase = Omit<Database, "public"> & {
-  public: Omit<Database["public"], "Tables"> & {
-    Tables: Database["public"]["Tables"] & {
-      organization_memberships: OrganizationMembershipTable;
-    };
-  };
-};
 type OrganizationWorkspace = Pick<
   Database["public"]["Tables"]["organizations"]["Row"],
-  "id" | "slug" | "legal_name" | "org_type" | "accreditation_star" | "city" | "province" | "is_verified"
+  "id" | "slug" | "legal_name" | "org_type" | "accreditation_star" | "city" | "province" | "is_verified" | "address" | "safeguarding_pact"
 >;
 
-const organizationMembershipClient = supabase as unknown as SupabaseClient<OrganizationMembershipDatabase>;
+export interface RegisterAcademyInput {
+  legalName: string;
+  city: string;
+  province: string;
+  address?: string;
+  ageCategories: string[];
+  safeguardingPact: boolean;
+}
+
+export async function registerAcademyOrganization(input: RegisterAcademyInput): Promise<{
+  organizationId: string;
+  slug: string;
+  legalName: string;
+}> {
+  const { data, error } = await supabase.rpc("register_academy_organization", {
+    _legal_name: input.legalName.trim(),
+    _city: input.city.trim(),
+    _province: input.province.trim(),
+    _address: input.address?.trim() || "",
+    _age_categories: input.ageCategories,
+    _safeguarding_pact: input.safeguardingPact,
+  });
+
+  if (error) {
+    throw new Error(error.message || "Gagal mendaftarkan organisasi SSB baru.");
+  }
+
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Respons pendaftaran organisasi SSB tidak valid.");
+  }
+
+  const organizationId = data.organization_id;
+  const slug = data.slug;
+  const legalName = data.legal_name;
+  if (typeof organizationId !== "string" || typeof slug !== "string" || typeof legalName !== "string") {
+    throw new Error("Respons pendaftaran organisasi SSB tidak lengkap.");
+  }
+
+  return {
+    organizationId,
+    slug,
+    legalName,
+  };
+}
 
 async function fetchOrganizationWorkspace(role: OrganizationWorkspaceRole): Promise<{
   userId: string;
@@ -77,7 +100,7 @@ async function fetchOrganizationWorkspace(role: OrganizationWorkspaceRole): Prom
       .maybeSingle();
     if (roleError || !activeRole) return null;
 
-    const { data: membership, error: membershipError } = await organizationMembershipClient
+    const { data: membership, error: membershipError } = await supabase
       .from("organization_memberships")
       .select("organization_id")
       .eq("user_id", authData.user.id)
@@ -87,7 +110,7 @@ async function fetchOrganizationWorkspace(role: OrganizationWorkspaceRole): Prom
 
     const { data: organization, error: organizationError } = await supabase
       .from("organizations")
-      .select("id, slug, legal_name, org_type, accreditation_star, city, province, is_verified")
+      .select("id, slug, legal_name, org_type, accreditation_star, city, province, is_verified, address, safeguarding_pact")
       .eq("id", membership.organization_id)
       .maybeSingle();
     if (organizationError || !organization) return null;
@@ -697,7 +720,7 @@ export async function fetchAdminOrganizationMemberships(): Promise<AdminOrganiza
       supabase.from("profiles").select("user_id, full_name, email").order("full_name", { ascending: true }),
       supabase.from("organizations").select("id, legal_name, slug, org_type").order("legal_name", { ascending: true }),
       supabase.from("user_roles").select("user_id, role").eq("is_active", true),
-      organizationMembershipClient.from("organization_memberships").select("user_id, organization_id, role, created_at"),
+      supabase.from("organization_memberships").select("user_id, organization_id, role, created_at"),
     ]);
     if (profileResult.error || organizationResult.error || roleResult.error || membershipResult.error) return emptyData;
 
@@ -740,7 +763,7 @@ export async function saveAdminOrganizationMembership(input: {
   organizationId: string;
   role: OrganizationWorkspaceRole;
 }) {
-  const { error } = await organizationMembershipClient
+  const { error } = await supabase
     .from("organization_memberships")
     .upsert({ user_id: input.userId, organization_id: input.organizationId, role: input.role }, { onConflict: "user_id,role" });
   if (error) throw new Error(error.message);
@@ -751,7 +774,7 @@ export async function deleteAdminOrganizationMembership(input: {
   userId: string;
   role: OrganizationWorkspaceRole;
 }) {
-  const { error } = await organizationMembershipClient
+  const { error } = await supabase
     .from("organization_memberships")
     .delete()
     .eq("user_id", input.userId)
@@ -832,14 +855,14 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       affiliationNumber: organization.slug,
       accreditationLevel: badgeLevel,
       accreditationScore: null,
-      address: [organization.city, organization.province].filter(Boolean).join(", "),
+      address: organization.address || [organization.city, organization.province].filter(Boolean).join(", "),
       status: organization.is_verified ? "verified" : "pending",
       badgeLevel,
       score: null,
       skKemenkumham: "Belum tercatat",
       npwp: "Belum tercatat",
       asprovRec: "Belum tercatat",
-      safeguardingPact: null,
+      safeguardingPact: organization.safeguarding_pact,
       documents: [],
     };
 

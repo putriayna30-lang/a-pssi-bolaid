@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       attendance_logs: {
@@ -871,9 +896,40 @@ export type Database = {
           },
         ]
       }
+      organization_memberships: {
+        Row: {
+          created_at: string
+          organization_id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          organization_id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_memberships_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           accreditation_star: number | null
+          address: string | null
           city: string
           created_at: string
           id: string
@@ -881,11 +937,13 @@ export type Database = {
           legal_name: string
           org_type: string
           province: string
+          safeguarding_pact: boolean
           slug: string
         }
         ComputedFields: never
         Insert: {
           accreditation_star?: number | null
+          address?: string | null
           city: string
           created_at?: string
           id?: string
@@ -893,10 +951,12 @@ export type Database = {
           legal_name: string
           org_type: string
           province: string
+          safeguarding_pact?: boolean
           slug: string
         }
         Update: {
           accreditation_star?: number | null
+          address?: string | null
           city?: string
           created_at?: string
           id?: string
@@ -904,6 +964,7 @@ export type Database = {
           legal_name?: string
           org_type?: string
           province?: string
+          safeguarding_pact?: boolean
           slug?: string
         }
         Relationships: []
@@ -1318,6 +1379,17 @@ export type Database = {
             }
             Returns: boolean
           }
+      register_academy_organization: {
+        Args: {
+          _address: string
+          _age_categories: string[]
+          _city: string
+          _legal_name: string
+          _province: string
+          _safeguarding_pact: boolean
+        }
+        Returns: Json
+      }
       submit_own_attendance: {
         Args: {
           p_football_id: string
@@ -1326,6 +1398,13 @@ export type Database = {
           p_status: Database["public"]["Enums"]["attendance_status"]
         }
         Returns: string
+      }
+      verify_public_football_id: {
+        Args: { p_bid_number: string }
+        Returns: {
+          bid_number: string
+          status: Database["public"]["Enums"]["verification_status"]
+        }[]
       }
     }
     Enums: {
@@ -1479,6 +1558,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [

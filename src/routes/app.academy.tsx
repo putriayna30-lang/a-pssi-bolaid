@@ -10,6 +10,7 @@ import {
   FileCheck,
   FileSpreadsheet,
   FileText,
+  LoaderCircle,
   Package,
   Plus,
   Search,
@@ -31,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import {
   Select,
@@ -47,7 +49,13 @@ import {
   type SSBStudentTransfer,
   type SSBLegalProfile,
 } from "@/lib/boladid-data";
-import { fetchAcademyWorkspaceData, submitAcademyUpgradeRequest, submitStudentTransfer } from "@/lib/data-adapter";
+import {
+  fetchAcademyWorkspaceData,
+  registerAcademyOrganization,
+  submitAcademyUpgradeRequest,
+  submitStudentTransfer,
+  type RegisterAcademyInput,
+} from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta =
@@ -76,6 +84,118 @@ const inventoryCategories: InventoryCategory[] = [
   "Medis & Keselamatan",
 ];
 
+const onboardingAgeCategories = ["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"];
+
+function AcademyOnboardingForm({
+  isSubmitting,
+  onSubmit,
+}: {
+  isSubmitting: boolean;
+  onSubmit: (formData: RegisterAcademyInput) => Promise<void>;
+}) {
+  const [legalName, setLegalName] = useState("");
+  const [city, setCity] = useState("");
+  const [province, setProvince] = useState("");
+  const [address, setAddress] = useState("");
+  const [ageCategories, setAgeCategories] = useState<string[]>([]);
+  const [safeguardingPact, setSafeguardingPact] = useState(false);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (ageCategories.length === 0) {
+      toast.error("Pilih minimal satu kelompok usia yang dibina.");
+      return;
+    }
+    if (!safeguardingPact) {
+      toast.error("Persetujuan komitmen Filanesia dan perlindungan anak wajib diberikan.");
+      return;
+    }
+    await onSubmit({ legalName, city, province, address, ageCategories, safeguardingPact });
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <section className="flex items-start gap-4 rounded-lg border border-primary/20 bg-primary/5 p-5 sm:p-7">
+        <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+          <Building2 className="size-6" aria-hidden="true" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="font-display text-xl font-bold sm:text-2xl">Daftarkan SSB &amp; Akademi Sepak Bola Anda</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Daftarkan identitas lembaga untuk mengelola kelompok usia, kurikulum Filanesia, dan permohonan akreditasi resmi PSSI.
+          </p>
+        </div>
+      </section>
+
+      <form onSubmit={handleSubmit} className="space-y-6 rounded-lg border bg-card p-5 sm:p-7">
+        <div className="space-y-4">
+          <h2 className="text-base font-semibold">Identitas SSB / Akademi</h2>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Nama Resmi SSB/Akademi
+            <Input required maxLength={200} value={legalName} onChange={(event) => setLegalName(event.target.value)} placeholder="SSB Tunas Harapan Nusantara" />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Kota/Kabupaten
+              <Input required value={city} onChange={(event) => setCity(event.target.value)} placeholder="Bandung" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Provinsi
+              <Input required value={province} onChange={(event) => setProvince(event.target.value)} placeholder="Jawa Barat" />
+            </label>
+          </div>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Alamat Home Base / Lapangan Latihan
+            <textarea
+              rows={3}
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              className="rounded-md border bg-background px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="Nama lapangan dan alamat lengkap"
+            />
+          </label>
+        </div>
+
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-semibold">Kelompok Usia (KU) yang Dibina</legend>
+          <div className="flex flex-wrap gap-2">
+            {onboardingAgeCategories.map((category) => {
+              const selected = ageCategories.includes(category);
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setAgeCategories((current) => selected
+                    ? current.filter((item) => item !== category)
+                    : [...current, category])}
+                  className={cn(
+                    "min-h-11 min-w-20 rounded-md border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted",
+                  )}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">Pilih minimal satu kelompok usia.</p>
+        </fieldset>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-md border p-4 text-sm leading-relaxed">
+          <Checkbox checked={safeguardingPact} onCheckedChange={(checked) => setSafeguardingPact(checked === true)} className="mt-0.5" />
+          <span>Bersedia mematuhi panduan pembinaan usia dini Filanesia dan perlindungan anak (safeguarding).</span>
+        </label>
+
+        <Button type="submit" disabled={isSubmitting} className="min-h-12 w-full gap-2 sm:w-auto">
+          {isSubmitting ? <LoaderCircle className="size-4 animate-spin" /> : <Building2 className="size-4" />}
+          {isSubmitting ? "Mendaftarkan SSB…" : "Daftarkan SSB Sekarang"}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
 function AcademyWorkspacePage() {
   const [activeTab, setActiveTab] = useState("legalitas");
   const [profile, setProfile] = useState<SSBLegalProfile | null>(null);
@@ -85,6 +205,7 @@ function AcademyWorkspacePage() {
   const [inventory, setInventory] = useState<SSBInventoryItem[]>([]);
   const [transfers, setTransfers] = useState<SSBStudentTransfer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
@@ -121,6 +242,27 @@ function AcademyWorkspacePage() {
       });
     return () => { active = false; };
   }, []);
+
+  const handleRegisterAcademy = async (formData: RegisterAcademyInput) => {
+    setIsSubmitting(true);
+    try {
+      await registerAcademyOrganization(formData);
+      toast.success("SSB berhasil didaftarkan!", {
+        description: "Ruang kerja telah disiapkan. Dokumen menunggu verifikasi Asprov PSSI.",
+      });
+      setIsLoading(true);
+      const res = await fetchAcademyWorkspaceData();
+      setProfile(res.profile);
+      setCurriculums(res.curriculums);
+      setAgeGroups(res.ageGroups);
+      setHasCloudData(res.hasCloudData);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Pendaftaran gagal.");
+    } finally {
+      setIsSubmitting(false);
+      setIsLoading(false);
+    }
+  };
 
   const totalStudents = ageGroups.reduce((total, group) => total + group.enrolled, 0);
   const capacityIsAvailable = ageGroups.length > 0 && ageGroups.every((group) => group.capacity !== null && group.capacity > 0);
@@ -206,7 +348,7 @@ function AcademyWorkspacePage() {
   };
 
   if (isLoading) return <PageHeader title="Memuat ruang kerja akademi…" />;
-  if (!profile) return <><PageHeader title="Organisasi akademi belum ditautkan" subtitle="Workspace ini hanya menampilkan data organisasi yang ditugaskan ke akun aktif." /><Panel><p className="text-sm text-muted-foreground">Minta admin platform menetapkan organisasi untuk role Akademi/SSB Anda.</p></Panel></>;
+  if (!profile) return <AcademyOnboardingForm isSubmitting={isSubmitting} onSubmit={handleRegisterAcademy} />;
 
   const openAddItemDialog = () => {
     toast.info("Pencatatan inventaris belum tersedia untuk organisasi ini.");
