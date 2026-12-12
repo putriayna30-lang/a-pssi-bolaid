@@ -279,12 +279,6 @@ export function AdminPage() {
     toast.success("Log audit berhasil diunduh sebagai berkas CSV.");
   };
 
-  if (activeTab === "audit") return <AdminAuditWorkspace logs={logs} onManageMembership={() => setActiveTab("rbac")} />;
-  if (activeTab === "directory") return <AdminPlayerDirectory onBack={() => setActiveTab("audit")} />;
-  if (activeTab === "rbac") return <OrganizationMembershipPanel onBack={() => setActiveTab("audit")} />;
-  if (activeTab === "resolution") return <AdminUnavailableWorkspace title="Resolusi identitas" message="Antrean rekonsiliasi identitas belum memiliki sumber data operasional yang dapat ditampilkan." onBack={() => setActiveTab("audit")} />;
-  if (activeTab === "integration") return <AdminUnavailableWorkspace title="Telemetri integrasi" message="Status konektivitas dan latensi belum tersedia dari sumber monitoring." onBack={() => setActiveTab("audit")} />;
-
   return (
     <>
       <PageHeader title="Konsol Tata Usaha & Audit Lintas Organisasi" subtitle="Pengawasan integritas identitas, rantai bukti audit terdesentralisasi, dan tata kelola hak akses regional." />
@@ -296,13 +290,15 @@ export function AdminPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid h-auto w-full grid-cols-2 p-1 sm:inline-flex sm:w-auto sm:grid-cols-5">
-          <TabsTrigger value="audit" className="py-2.5 text-xs sm:text-sm"><ShieldCheck className="mr-2 h-4 w-4" />Jejak Audit (Log)</TabsTrigger>
-          <TabsTrigger value="directory" className="py-2.5 text-xs sm:text-sm"><Users className="mr-2 h-4 w-4" />Direktori Pemain</TabsTrigger>
-          <TabsTrigger value="rbac" className="py-2.5 text-xs sm:text-sm"><KeyRound className="mr-2 h-4 w-4" />Hak Akses & RBAC</TabsTrigger>
-          <TabsTrigger value="resolution" className="py-2.5 text-xs sm:text-sm"><Fingerprint className="mr-2 h-4 w-4" />Resolusi Identitas</TabsTrigger>
-          <TabsTrigger value="integration" className="py-2.5 text-xs sm:text-sm"><Activity className="mr-2 h-4 w-4" />Integrasi & Server</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-lg bg-muted/50 p-1">
+            <TabsTrigger value="audit" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><ShieldCheck className="h-4 w-4 shrink-0" />Jejak Audit (Log)</TabsTrigger>
+            <TabsTrigger value="directory" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><Users className="h-4 w-4 shrink-0" />Direktori Pemain</TabsTrigger>
+            <TabsTrigger value="rbac" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><KeyRound className="h-4 w-4 shrink-0" />Hak Akses & RBAC</TabsTrigger>
+            <TabsTrigger value="resolution" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><Fingerprint className="h-4 w-4 shrink-0" />Resolusi Identitas</TabsTrigger>
+            <TabsTrigger value="integration" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><Activity className="h-4 w-4 shrink-0" />Integrasi & Server</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="audit" className="space-y-6">
           <Panel title="Log Kronologis Aktivitas Terverifikasi" subtitle="Perekaman otomatis setiap perubahan data identitas Dukcapil, mutasi pemain SSB, penerbitan KTA, dan sanksi Komdis." actions={<Button variant="outline" size="sm" onClick={handleExportAuditCSV} className="h-8 gap-1.5 text-xs"><Download className="h-3.5 w-3.5" />Ekspor BAP Audit (.csv)</Button>}>
@@ -317,6 +313,10 @@ export function AdminPage() {
             </table></div>
             <p className="mt-3 text-xs text-muted-foreground">Setiap catatan bersifat append-only dan diamankan dengan rantai hash SHA-256 untuk pemenuhan kepatuhan UU Perlindungan Data Pribadi (UU No. 27/2022).</p>
           </Panel>
+        </TabsContent>
+
+        <TabsContent value="directory" className="space-y-6">
+          <AdminPlayerDirectory onBack={() => setActiveTab("audit")} />
         </TabsContent>
 
         <TabsContent value="rbac" className="space-y-6"><div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]"><Panel title="Matriks Wewenang Staf Wilayah (Asprov / Askab)" subtitle="Pemberian izin granular per departemen tanpa memberikan hak superadmin penuh." actions={<Button size="sm" onClick={() => setIsAddStaffOpen(true)} className="h-8 gap-1 text-xs"><UserPlus className="h-3.5 w-3.5" />Tambah Staf Baru</Button>}><div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3 font-semibold">Nama & Wilayah</th><th className="px-2 py-3 text-center">Verif NIK</th><th className="px-2 py-3 text-center">Mutasi SSB</th><th className="px-2 py-3 text-center">Sanksi Komdis</th><th className="px-2 py-3 text-center">Break-Glass</th><th className="px-3 py-3 text-center">Status MFA</th></tr></thead><tbody className="divide-y">{staffList.map((staff) => <tr key={staff.id} className="hover:bg-muted/20"><td className="px-4 py-3"><div className="text-xs font-semibold">{staff.name}</div><div className="text-[11px] text-muted-foreground">{staff.roleTitle} · <span className="font-medium text-foreground">{staff.scope}</span></div><div className="text-[10px] text-muted-foreground">{staff.email}</div></td><td className="px-2 py-3 text-center"><Switch checked={staff.verifyDukcapil} onCheckedChange={() => togglePermission(staff.id, "verifyDukcapil")} /></td><td className="px-2 py-3 text-center"><Switch checked={staff.approveTransfer} onCheckedChange={() => togglePermission(staff.id, "approveTransfer")} /></td><td className="px-2 py-3 text-center"><Switch checked={staff.sanctionComp} onCheckedChange={() => togglePermission(staff.id, "sanctionComp")} /></td><td className="px-2 py-3 text-center"><Switch checked={staff.breakGlassEligible} onCheckedChange={() => togglePermission(staff.id, "breakGlassEligible")} disabled={staff.scope !== "Pusat"} /></td><td className="px-3 py-3 text-center"><Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-600">MFA Aktif</Badge></td></tr>)}</tbody></table></div></Panel>
