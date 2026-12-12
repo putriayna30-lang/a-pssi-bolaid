@@ -3,8 +3,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatusBadge } from "@/components/boladid/ui-bits";
 import { useRole } from "@/components/boladid/role-context";
-import type { Application, RoleKey, Status } from "@/lib/boladid-data";
-import { fetchPendingAuditReviewRequests, submitReviewDecision } from "@/lib/data-adapter";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { RoleKey, Status } from "@/lib/boladid-data";
+import { fetchPendingAuditReviewRequests, getVerificationDocumentPreview, submitReviewDecision, type AuditReviewRequest } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/review")({
@@ -14,12 +17,17 @@ export const Route = createFileRoute("/app/review")({
 
 function Page() {
   const { role } = useRole();
-  const [items, setItems] = useState<Array<Application & { isAuditRequest?: boolean; organizationId?: string }>>([]);
+  const [items, setItems] = useState<AuditReviewRequest[]>([]);
   const [selId, setSelId] = useState("");
+  const [category, setCategory] = useState<"ssb_legal" | "player" | "other">("ssb_legal");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [previewDocument, setPreviewDocument] = useState<{ name: string; url: string; contentType: string } | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const reviewerRole: Extract<RoleKey, "apssi" | "pssi"> | null = role === "apssi" || role === "pssi" ? role : null;
-  const sel = items.find((i) => i.id === selId);
+  const visibleItems = items.filter((item) => item.category === category);
+  const sel = visibleItems.find((item) => item.id === selId) ?? visibleItems[0];
 
   useEffect(() => {
     if (!reviewerRole) {
@@ -34,6 +42,7 @@ function Page() {
         if (!active) return;
         setItems(requests);
         setSelId(requests[0]?.id ?? "");
+        setCategory(requests[0]?.category ?? "ssb_legal");
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -45,15 +54,19 @@ function Page() {
     if (!sel || !reviewerRole || !sel.organizationId || (status !== "verified" && status !== "revision" && status !== "rejected")) return;
     setIsSubmitting(true);
     try {
-      const result = await submitReviewDecision({
+      const decisionInput = {
         applicationId: sel.id,
         organizationId: sel.organizationId,
         reviewerRole,
         applicantType: "organization",
         decision: status,
-        updateOrganization: false,
-      });
+        notes: reviewNotes.trim(),
+      } as const;
+      const result = sel.requestType
+        ? await submitReviewDecision({ ...decisionInput, verificationRequestId: sel.id })
+        : await submitReviewDecision({ ...decisionInput, updateOrganization: false });
       setItems((current) => current.map((item) => (item.id === sel.id ? { ...item, status } : item)));
+      setReviewNotes("");
       if (result.auditLogged) {
         toast.success(msg, { description: "Keputusan tersimpan di database dan audit_logs." });
       } else {
@@ -67,17 +80,65 @@ function Page() {
       setIsSubmitting(false);
     }
   };
+
+  const openDocument = async (document: NonNullable<AuditReviewRequest["documents"]>[number]) => {
+    setIsPreviewLoading(true);
+    try {
+      const url = await getVerificationDocumentPreview(document.storagePath);
+      setPreviewDocument({ name: document.name, url, contentType: document.contentType });
+    } catch (error) {
+      toast.error("Pratinjau berkas tidak tersedia", { description: error instanceof Error ? error.message : "Akses berkas ditolak." });
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  };
+  const requestPayload = sel?.requestPayload ?? {};
+  const requestText = (key: string) => typeof requestPayload[key] === "string" ? requestPayload[key] as string : "—";
+  const detailFields = sel?.requestType === "ssb_legal_verification_request"
+    ? [
+        ["Nama resmi", requestText("legal_name")],
+        ["Nama populer", requestText("popular_name")],
+        ["SK Kemenkumham", requestText("ahu_number")],
+        ["NPWP badan", requestText("foundation_npwp")],
+        ["Afiliasi Asprov", requestText("asprov_affiliation_number")],
+        ["Ketua / penanggung jawab", requestText("legal_representative")],
+        ["Telepon / WhatsApp", requestText("contact_phone")],
+        ["Email resmi", requestText("official_email")],
+        ["Homebase", requestText("homebase_address")],
+      ]
+    : sel?.requestType === "player_verification_request"
+      ? [
+          ["Nama lengkap", requestText("full_name")],
+          ["NIK", requestText("nik_last4") === "—" ? "Terenkripsi sebagai hash" : `••••••••••••${requestText("nik_last4")}`],
+          ["NISN", requestText("nisn")],
+          ["Tempat / tanggal lahir", `${requestText("birth_place")} · ${requestText("birth_date")}`],
+          ["Jenis kelamin", requestText("gender")],
+          ["KU", requestText("ku")],
+          ["Posisi", requestText("position")],
+          ["Kaki dominan", requestText("preferred_foot")],
+          ["Nomor punggung", requestText("jersey_number")],
+        ]
+      : [];
+  const categoryCount = (value: "ssb_legal" | "player" | "other") => items.filter((item) => item.category === value).length;
+  const canDecide = Boolean(sel && sel.status === "pending" && reviewerRole && sel.organizationId);
   return (
     <>
-      <PageHeader title={role === "apssi" ? "Review Permohonan Organisasi" : "Verifikasi Organisasi & Kompetisi"} subtitle="Daftar mengikuti organisasi yang ditugaskan ke akun ini." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <PageHeader title={role === "apssi" ? "Review Permohonan ASPROV" : "Verifikasi Permohonan PSSI"} subtitle="Berkas hanya tampil sesuai wilayah assignment dan hak akses reviewer." />
+      <Tabs value={category} onValueChange={(value) => { setCategory(value as typeof category); setReviewNotes(""); }}>
+        <TabsList className="grid h-auto w-full max-w-3xl grid-cols-1 sm:grid-cols-3">
+          <TabsTrigger value="ssb_legal">Keabsahan SSB ({categoryCount("ssb_legal")})</TabsTrigger>
+          <TabsTrigger value="player">Verifikasi Pemain ({categoryCount("player")})</TabsTrigger>
+          <TabsTrigger value="other">Mutasi & Lainnya ({categoryCount("other")})</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         <Panel>
-          {isLoading ? <p className="py-4 text-sm text-muted-foreground">Memuat permohonan…</p> : items.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Belum ada permohonan untuk organisasi tertaut.</p> : <ul className="divide-y">
-            {items.map((a) => (
-              <li key={a.id}>
-                <button onClick={() => setSelId(a.id)} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-3 text-left", a.id === selId && "bg-secondary")}>
-                  <div className="min-w-0"><div className="truncate font-semibold">{a.name}</div><div className="text-xs text-muted-foreground">{a.id} · {a.type} · {a.region}</div></div>
-                  <StatusBadge status={a.status} />
+          {isLoading ? <p className="py-4 text-sm text-muted-foreground">Memuat permohonan…</p> : visibleItems.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Belum ada permohonan pada kategori ini.</p> : <ul className="divide-y">
+            {visibleItems.map((item) => (
+              <li key={item.id}>
+                <button onClick={() => { setSelId(item.id); setReviewNotes(""); }} className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-3 text-left", item.id === sel?.id && "bg-secondary")}>
+                  <div className="min-w-0"><div className="truncate font-semibold">{item.name}</div><div className="text-xs text-muted-foreground">{item.type} · {item.region} · {item.submitted}</div></div>
+                  <StatusBadge status={item.status} />
                 </button>
               </li>
             ))}
@@ -85,22 +146,33 @@ function Page() {
         </Panel>
         {sel && (
           <Panel title="Detail permohonan">
-            <dl className="space-y-3 text-sm">
-              <div><dt className="text-muted-foreground">Pemohon</dt><dd className="font-semibold">{sel.name}</dd></div>
-              <div><dt className="text-muted-foreground">Jenis</dt><dd>{sel.type}</dd></div>
-              <div><dt className="text-muted-foreground">Wilayah</dt><dd>{sel.region}</dd></div>
-              <div><dt className="text-muted-foreground">Bukti</dt><dd>{sel.license}</dd></div>
-              <div><dt className="text-muted-foreground">Diajukan</dt><dd>{sel.submitted}</dd></div>
-              <div><dt className="text-muted-foreground">Status</dt><dd><StatusBadge status={sel.status} /></dd></div>
+            <dl className="grid grid-cols-[minmax(110px,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Pemohon</dt><dd className="break-words font-semibold">{sel.name}</dd>
+              <dt className="text-muted-foreground">Jenis</dt><dd>{sel.type}</dd>
+              <dt className="text-muted-foreground">Wilayah</dt><dd>{sel.region}</dd>
+              <dt className="text-muted-foreground">Bukti / ID</dt><dd className="break-all">{sel.license}</dd>
+              <dt className="text-muted-foreground">Diajukan</dt><dd>{sel.submitted}</dd>
+              <dt className="text-muted-foreground">Status</dt><dd><StatusBadge status={sel.status} /></dd>
+              {detailFields.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
             </dl>
-            <div className="mt-6 grid gap-2">
-              <button disabled={isSubmitting} onClick={() => void decide("verified", "Permohonan disetujui")} className="rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">Setujui</button>
-              <button disabled={isSubmitting} onClick={() => void decide("revision", "Diminta perbaikan")} className="rounded-lg border py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">Minta perbaikan</button>
-              <button disabled={isSubmitting} onClick={() => void decide("rejected", "Permohonan ditolak")} className="rounded-lg py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">Tolak dengan alasan</button>
+            {sel.documents && sel.documents.length > 0 && <div className="mt-5 space-y-2 border-t pt-4"><h3 className="text-sm font-semibold">Dokumen pendukung</h3><ul className="divide-y">{sel.documents.map((document) => <li key={document.storagePath} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><div className="min-w-0"><div className="truncate font-medium">{document.name}</div><div className="text-muted-foreground">{document.size ? `${(document.size / (1024 * 1024)).toFixed(1)} MB` : "Ukuran tidak tercatat"} · {document.status === "pending" ? "Menunggu verifikasi" : document.status}</div></div><button type="button" disabled={isPreviewLoading} onClick={() => void openDocument(document)} className="shrink-0 rounded border px-2.5 py-1.5 font-medium disabled:opacity-50">Lihat Berkas</button></li>)}</ul></div>}
+            <label className="mt-5 grid gap-1.5 border-t pt-4 text-sm font-medium">Catatan verifikator<textarea value={reviewNotes} onChange={(event) => setReviewNotes(event.target.value)} rows={3} maxLength={2000} className="rounded-md border bg-background px-3 py-2 text-sm font-normal" placeholder="Catatan untuk pemohon" /></label>
+            {sel.reviewNotes && <p className="mt-2 text-xs text-muted-foreground">Catatan sebelumnya: {sel.reviewNotes}</p>}
+            <div className="mt-5 grid gap-2">
+              <button disabled={!canDecide || isSubmitting} onClick={() => void decide("verified", "Pengajuan disetujui dan diverifikasi resmi")} className="rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">Setujui & Verifikasi Resmi</button>
+              <button disabled={!canDecide || isSubmitting} onClick={() => void decide("revision", "Perbaikan diminta kepada pemohon")} className="rounded-md border py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50">Minta Perbaikan / Revisi</button>
+              <button disabled={!canDecide || isSubmitting} onClick={() => void decide("rejected", "Pengajuan ditolak")} className="rounded-md py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">Tolak</button>
             </div>
           </Panel>
         )}
       </div>
+      <Dialog open={previewDocument !== null} onOpenChange={(open) => { if (!open) setPreviewDocument(null); }}>
+        <DialogContent className="max-h-[90vh] max-w-4xl">
+          <DialogHeader><DialogTitle>{previewDocument?.name ?? "Pratinjau Dokumen"}</DialogTitle><DialogDescription>Pratinjau privat berlaku sementara.</DialogDescription></DialogHeader>
+          {previewDocument?.contentType === "application/pdf" ? <iframe title={`Pratinjau ${previewDocument.name}`} src={previewDocument.url} className="h-[65vh] w-full rounded border" /> : previewDocument && <img src={previewDocument.url} alt={previewDocument.name} className="mx-auto max-h-[65vh] max-w-full object-contain" />}
+          <DialogFooter><Button variant="outline" onClick={() => setPreviewDocument(null)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -10,7 +10,7 @@ import {
   type PlayerAttendanceInput,
   type RegistrableRole,
 } from "@/lib/player-input";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import {
   person,
@@ -830,16 +830,289 @@ export interface AcademyRegistrationDraft {
   province: string;
 }
 
+export type SSBPlayerDocumentType = "birth_certificate" | "family_card" | "school_record" | "official_photo";
+export type SSBLegalDocumentType = "ahu" | "npwp" | "field_permit" | "safeguarding" | "asprov_recommendation";
+export type SSBReviewCategory = "ssb_legal" | "player" | "other";
+
+export interface SSBRegistrationDocumentInput<TType extends string> {
+  type: TType;
+  file: File;
+}
+
+export interface SSBVerificationDocument {
+  type: string;
+  name: string;
+  fileName: string;
+  size: number;
+  contentType: string;
+  storagePath: string;
+  status: Status;
+  uploadedAt: string;
+}
+
+export interface SSBPlayerRegistrationInput {
+  fullName: string;
+  nik: string;
+  nisn: string;
+  birthPlace: string;
+  birthDate: string;
+  gender: "L" | "P";
+  position: "Kiper" | "Bek" | "Gelandang" | "Penyerang";
+  preferredFoot: "Kanan" | "Kiri" | "Keduanya";
+  teamId: string;
+  ku: "KU-10" | "KU-12" | "KU-14" | "KU-16" | "KU-18";
+  jerseyNumber: number;
+  documents: Array<SSBRegistrationDocumentInput<SSBPlayerDocumentType>>;
+}
+
+export interface SSBDetailProfileInput {
+  legalName: string;
+  popularName: string;
+  ahuNumber: string;
+  foundationNpwp: string;
+  asprovAffiliationNumber: string;
+  legalRepresentative: string;
+  contactPhone: string;
+  officialEmail: string;
+  homebaseAddress: string;
+  legalDocuments: Array<SSBRegistrationDocumentInput<SSBLegalDocumentType>>;
+}
+
+export interface SSBRegisteredPlayer {
+  id: string;
+  footballId: string;
+  fullName: string;
+  birthDate: string;
+  gender: string;
+  jerseyNumber: number | null;
+  position: string | null;
+  status: Database["public"]["Enums"]["verification_status"];
+  photoPath: string | null;
+  documents: SSBVerificationDocument[];
+}
+
+export interface AuditReviewRequest extends Application {
+  isAuditRequest: true;
+  organizationId: string;
+  category: SSBReviewCategory;
+  createdAt: string;
+  requestType?: "ssb_legal_verification_request" | "player_verification_request";
+  requestPayload?: Record<string, unknown>;
+  documents?: SSBVerificationDocument[];
+  reviewNotes?: string | null;
+}
+
+const verificationBucket = "ssb-verification-documents";
+const maxVerificationFileSize = 8 * 1024 * 1024;
+const allowedVerificationMimeTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+
+function toJsonObject(value: Json): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function toVerificationDocuments(value: Json): SSBVerificationDocument[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const document = item as Record<string, unknown>;
+    if (
+      typeof document["type"] !== "string" ||
+      typeof document["name"] !== "string" ||
+      typeof document["file_name"] !== "string" ||
+      typeof document["size"] !== "number" ||
+      typeof document["content_type"] !== "string" ||
+      typeof document["storage_path"] !== "string" ||
+      typeof document["uploaded_at"] !== "string"
+    ) return [];
+    const status = document["status"];
+    return [{
+      type: document["type"],
+      name: document["name"],
+      fileName: document["file_name"],
+      size: document["size"],
+      contentType: document["content_type"],
+      storagePath: document["storage_path"],
+      status: status === "verified" || status === "revision" || status === "rejected" ? status : "pending",
+      uploadedAt: document["uploaded_at"],
+    }];
+  });
+}
+
+function makeDocumentHash(value: unknown): Promise<string> {
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value))).then((buffer) =>
+    Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+  );
+}
+
+async function uploadVerificationDocuments<TType extends string>(
+  organizationId: string,
+  requestId: string,
+  documents: Array<SSBRegistrationDocumentInput<TType>>,
+  requiredTypes: readonly TType[],
+): Promise<SSBVerificationDocument[]> {
+  const documentTypes = new Set(documents.map((document) => document.type));
+  if (requiredTypes.some((type) => !documentTypes.has(type)) || documents.length !== requiredTypes.length) {
+    throw new Error("Pilih semua dokumen wajib sebelum mengirim pengajuan.");
+  }
+
+  for (const { file } of documents) {
+    if (!file.size || file.size > maxVerificationFileSize || !allowedVerificationMimeTypes.has(file.type)) {
+      throw new Error("Berkas harus berupa PDF, JPG, atau PNG dengan ukuran maksimal 8 MB.");
+    }
+  }
+
+  const uploadedPaths: string[] = [];
+  try {
+    const storedDocuments: SSBVerificationDocument[] = [];
+    for (const { type, file } of documents) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "document";
+      const storagePath = `${organizationId}/${requestId}/${type}-${crypto.randomUUID()}-${safeName}`;
+      const { error } = await supabase.storage.from(verificationBucket).upload(storagePath, file, {
+        cacheControl: "3600",
+        contentType: file.type,
+        upsert: false,
+      });
+      if (error) throw new Error(error.message);
+      uploadedPaths.push(storagePath);
+      storedDocuments.push({
+        type,
+        name: file.name,
+        fileName: file.name,
+        size: file.size,
+        contentType: file.type,
+        storagePath,
+        status: "pending",
+        uploadedAt: new Date().toISOString(),
+      });
+    }
+    return storedDocuments;
+  } catch (error) {
+    if (uploadedPaths.length) await supabase.storage.from(verificationBucket).remove(uploadedPaths);
+    throw error;
+  }
+}
+
+export async function getVerificationDocumentPreview(storagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(verificationBucket)
+    .createSignedUrl(storagePath, 60);
+  if (error || !data?.signedUrl) throw new Error(error?.message ?? "Pratinjau dokumen tidak tersedia.");
+  return data.signedUrl;
+}
+
+export async function submitSSBLegalVerification(input: SSBDetailProfileInput): Promise<{ requestId: string }> {
+  const workspace = await fetchOrganizationWorkspace("academy");
+  if (!workspace) throw new Error("Organisasi akademi belum ditautkan ke akun ini.");
+
+  const payload = {
+    legal_name: input.legalName.trim(),
+    popular_name: input.popularName.trim(),
+    ahu_number: input.ahuNumber.trim(),
+    foundation_npwp: input.foundationNpwp.trim(),
+    asprov_affiliation_number: input.asprovAffiliationNumber.trim(),
+    legal_representative: input.legalRepresentative.trim(),
+    contact_phone: input.contactPhone.trim(),
+    official_email: input.officialEmail.trim(),
+    homebase_address: input.homebaseAddress.trim(),
+  };
+  if (Object.values(payload).some((value) => !value)) {
+    throw new Error("Lengkapi semua biodata legal SSB sebelum mengajukan verifikasi.");
+  }
+
+  const requestId = crypto.randomUUID();
+  const documents = await uploadVerificationDocuments(
+    workspace.organization.id,
+    requestId,
+    input.legalDocuments,
+    ["ahu", "npwp", "field_permit", "safeguarding", "asprov_recommendation"],
+  );
+  try {
+    const sha256Hash = await makeDocumentHash({ requestId, payload, documents });
+    const { error } = await supabase.rpc("submit_ssb_legal_verification", {
+      _request_id: requestId,
+      _payload: payload as Json,
+      _documents: documents as unknown as Json,
+      _sha256_hash: sha256Hash,
+    });
+    if (error) throw new Error(error.message);
+    return { requestId };
+  } catch (error) {
+    await supabase.storage.from(verificationBucket).remove(documents.map((document) => document.storagePath));
+    throw error;
+  }
+}
+
+export async function submitSSBPlayerRegistration(input: SSBPlayerRegistrationInput): Promise<{
+  requestId: string;
+  footballId: string;
+  bidNumber: string;
+}> {
+  const workspace = await fetchOrganizationWorkspace("academy");
+  if (!workspace) throw new Error("Organisasi akademi belum ditautkan ke akun ini.");
+  if (!/^\d{16}$/.test(input.nik) || !/^\d{10}$/.test(input.nisn)) {
+    throw new Error("NIK harus 16 digit dan NISN harus 10 digit.");
+  }
+
+  const requestId = crypto.randomUUID();
+  const payload = {
+    full_name: input.fullName.trim(),
+    nik_last4: input.nik.slice(-4),
+    nisn: input.nisn,
+    birth_place: input.birthPlace.trim(),
+    birth_date: input.birthDate,
+    gender: input.gender,
+    position: input.position,
+    preferred_foot: input.preferredFoot,
+    ku: input.ku,
+    jersey_number: input.jerseyNumber,
+  };
+  if (!payload.full_name || !payload.birth_place || !input.teamId) {
+    throw new Error("Lengkapi biodata pemain dan pilih kelompok usia.");
+  }
+
+  const nikHash = await hashIdentity(input.nik);
+  const documents = await uploadVerificationDocuments(
+    workspace.organization.id,
+    requestId,
+    input.documents,
+    ["birth_certificate", "family_card", "school_record", "official_photo"],
+  );
+  try {
+    const sha256Hash = await makeDocumentHash({ requestId, payload, documents, nikHash });
+    const { data, error } = await supabase.rpc("submit_ssb_player_registration", {
+      _request_id: requestId,
+      _team_id: input.teamId,
+      _nik_hash: nikHash,
+      _payload: payload as Json,
+      _documents: documents as unknown as Json,
+      _sha256_hash: sha256Hash,
+    });
+    if (error) throw new Error(error.message);
+    const result = toJsonObject(data);
+    if (
+      typeof result["request_id"] !== "string" ||
+      typeof result["football_id"] !== "string" ||
+      typeof result["bid_number"] !== "string"
+    ) throw new Error("Respons pendaftaran pemain tidak lengkap.");
+    return { requestId: result["request_id"], footballId: result["football_id"], bidNumber: result["bid_number"] };
+  } catch (error) {
+    await supabase.storage.from(verificationBucket).remove(documents.map((document) => document.storagePath));
+    throw error;
+  }
+}
+
 export async function fetchAcademyWorkspaceData(): Promise<{
   profile: SSBLegalProfile | null;
-  ageGroups: SSBAgeGroup[];
+  ageGroups: Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }>;
   curriculums: SSBCurriculumItem[];
   hasCloudData: boolean;
   draft: AcademyRegistrationDraft | null;
 }> {
   const emptyWorkspace: {
     profile: SSBLegalProfile | null;
-    ageGroups: SSBAgeGroup[];
+    ageGroups: Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }>;
     curriculums: SSBCurriculumItem[];
     hasCloudData: boolean;
     draft: AcademyRegistrationDraft | null;
@@ -861,35 +1134,79 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       };
     }
     const { organization } = workspace;
-    const [{ data: teamsData, error: teamsError }, { data: currData, error: curriculumError }] = await Promise.all([
+    const [teamsResult, curriculumResult, requestsResult] = await Promise.all([
       supabase
         .from("teams")
-        .select("id, name, age_category, rosters(id, is_active)")
+        .select("id, name, age_category, rosters(id, is_active, jersey_number, position, football_ids(id, bid_number, status, birth_date, gender))")
         .eq("organization_id", organization.id),
       supabase
         .from("ssb_curriculums")
         .select("id, title, age_category, accreditation_level, approved_by_asprov, created_at, document_summary, duration_weeks")
         .eq("organization_id", organization.id),
+      supabase
+        .from("verification_requests")
+        .select("id, football_id, request_type, status, request_payload, documents, created_at, review_notes")
+        .eq("organization_id", organization.id)
+        .order("created_at", { ascending: false })
+        .limit(500),
     ]);
 
-    if (teamsError) console.warn("[Data Adapter] Kelompok usia akademi tidak tersedia:", teamsError.message);
-    if (curriculumError) console.warn("[Data Adapter] Kurikulum akademi tidak tersedia:", curriculumError.message);
+    if (teamsResult.error) console.warn("[Data Adapter] Kelompok usia akademi tidak tersedia:", teamsResult.error.message);
+    if (curriculumResult.error) console.warn("[Data Adapter] Kurikulum akademi tidak tersedia:", curriculumResult.error.message);
+    if (requestsResult.error) console.warn("[Data Adapter] Pengajuan verifikasi akademi tidak tersedia:", requestsResult.error.message);
 
-    const ageGroups: SSBAgeGroup[] = (teamsData ?? []).map((team) => ({
-      id: team.id,
-      ku: team.age_category as SSBAgeGroup["ku"],
-      name: team.name,
-      headCoach: "Belum tercatat",
-      coachLicense: "Belum tercatat",
-      coachKta: "Belum tercatat",
-      enrolled: (team.rosters ?? []).filter((roster) => roster.is_active).length,
-      capacity: null,
-      coachRatio: "Belum tercatat",
-      homeGround: "Belum tercatat",
-      schedule: "Belum tercatat",
+    const requests = requestsResult.data ?? [];
+    const latestPlayerRequests = new Map<string, (typeof requests)[number]>();
+    for (const request of requests) {
+      if (request.request_type === "player_verification_request" && request.football_id && !latestPlayerRequests.has(request.football_id)) {
+        latestPlayerRequests.set(request.football_id, request);
+      }
+    }
+
+    const ageGroups: Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }> = await Promise.all((teamsResult.data ?? []).map(async (team) => {
+      const activeRosters = (team.rosters ?? []).filter((roster) => roster.is_active);
+      const players = await Promise.all(activeRosters.flatMap((roster) => {
+        const identity = roster.football_ids;
+        if (!identity) return [];
+        return [async (): Promise<SSBRegisteredPlayer> => {
+          const request = latestPlayerRequests.get(identity.id);
+          const payload = request ? toJsonObject(request.request_payload) : {};
+          const documents = request ? toVerificationDocuments(request.documents) : [];
+          const photoDocument = documents.find((document) => document.type === "official_photo");
+          return {
+            id: roster.id,
+            footballId: identity.bid_number,
+            fullName: typeof payload["full_name"] === "string"
+              ? payload["full_name"]
+              : `Football ID ${identity.bid_number}`,
+            birthDate: identity.birth_date,
+            gender: identity.gender,
+            jerseyNumber: roster.jersey_number,
+            position: roster.position,
+            status: request?.status ?? identity.status,
+            photoPath: photoDocument?.storagePath ?? null,
+            documents,
+          };
+        }];
+      }).map((loadPlayer) => loadPlayer()));
+
+      return {
+        id: team.id,
+        ku: team.age_category as SSBAgeGroup["ku"],
+        name: team.name,
+        headCoach: "Belum tercatat",
+        coachLicense: "Belum tercatat",
+        coachKta: "Belum tercatat",
+        enrolled: activeRosters.length,
+        capacity: null,
+        coachRatio: "Belum tercatat",
+        homeGround: "Belum tercatat",
+        schedule: "Belum tercatat",
+        players,
+      };
     }));
 
-    const curriculums: SSBCurriculumItem[] = (currData ?? []).map((curriculum) => ({
+    const curriculums: SSBCurriculumItem[] = (curriculumResult.data ?? []).map((curriculum) => ({
       id: curriculum.id,
       title: curriculum.title,
       ageCategory: curriculum.age_category,
@@ -910,6 +1227,14 @@ export async function fetchAcademyWorkspaceData(): Promise<{
     const badgeLevel: SSBLegalProfile["badgeLevel"] = starCount === 1 || starCount === 2 || starCount === 3
       ? `Bintang ${starCount}`
       : "Belum tercatat";
+    const latestLegalRequest = requests.find((request) => request.request_type === "ssb_legal_verification_request");
+    const legalPayload = latestLegalRequest ? toJsonObject(latestLegalRequest.request_payload) : {};
+    const legalDocuments = latestLegalRequest ? toVerificationDocuments(latestLegalRequest.documents) : [];
+    const legalStatus: SSBLegalProfile["status"] = organization.is_verified
+      ? "verified"
+      : latestLegalRequest?.status === "pending" || latestLegalRequest?.status === "revision" || latestLegalRequest?.status === "rejected"
+        ? latestLegalRequest.status
+        : "not_submitted";
     const mappedProfile: SSBLegalProfile = {
       id: organization.id,
       organizationId: organization.id,
@@ -921,14 +1246,30 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       accreditationLevel: badgeLevel,
       accreditationScore: null,
       address: organization.address ?? "",
-      status: organization.is_verified ? "verified" : "pending",
+      status: legalStatus,
+      popularName: typeof legalPayload["popular_name"] === "string" ? legalPayload["popular_name"] : "",
+      ahuNumber: typeof legalPayload["ahu_number"] === "string" ? legalPayload["ahu_number"] : "",
+      foundationNpwp: typeof legalPayload["foundation_npwp"] === "string" ? legalPayload["foundation_npwp"] : "",
+      asprovAffiliationNumber: typeof legalPayload["asprov_affiliation_number"] === "string" ? legalPayload["asprov_affiliation_number"] : "",
+      legalRepresentative: typeof legalPayload["legal_representative"] === "string" ? legalPayload["legal_representative"] : "",
+      contactPhone: typeof legalPayload["contact_phone"] === "string" ? legalPayload["contact_phone"] : "",
+      officialEmail: typeof legalPayload["official_email"] === "string" ? legalPayload["official_email"] : "",
+      homebaseAddress: typeof legalPayload["homebase_address"] === "string" ? legalPayload["homebase_address"] : organization.address ?? "",
       badgeLevel,
       score: null,
-      skKemenkumham: "Belum tercatat",
-      npwp: "Belum tercatat",
-      asprovRec: "Belum tercatat",
+      skKemenkumham: typeof legalPayload["ahu_number"] === "string" ? legalPayload["ahu_number"] : "Belum tercatat",
+      npwp: typeof legalPayload["foundation_npwp"] === "string" ? legalPayload["foundation_npwp"] : "Belum tercatat",
+      asprovRec: typeof legalPayload["asprov_affiliation_number"] === "string" ? legalPayload["asprov_affiliation_number"] : "Belum tercatat",
       safeguardingPact: organization.safeguarding_pact,
-      documents: [],
+      uploadedDocuments: legalDocuments,
+      documents: legalDocuments.map((document) => ({
+        name: document.name,
+        number: document.status === "verified" ? "Terverifikasi" : "Menunggu verifikasi",
+        status: document.status === "verified" || document.status === "revision" || document.status === "rejected"
+          ? document.status
+          : "pending",
+        validUntil: "Belum tercatat",
+      })),
     };
 
     return { profile: mappedProfile, ageGroups, curriculums, hasCloudData: true, draft: null };
@@ -1134,33 +1475,57 @@ export async function submitAcademyUpgradeRequest() {
 
 export async function fetchPendingAuditReviewRequests(
   role: Extract<RoleKey, "apssi" | "pssi">,
-): Promise<Array<Application & { isAuditRequest: true; organizationId: string }>> {
+): Promise<AuditReviewRequest[]> {
   try {
-    const workspace = await fetchOrganizationWorkspace(role);
-    if (!workspace) return [];
-    const organizationId = workspace.organization.id;
-    const eventCodes = ["ssb_student_transfer", "club_transfer_request", "academy_upgrade_request", "review_decision"];
-    const { data, error } = await supabase
-      .from("audit_logs")
-      .select("id, event_code, action, subject_id, payload_diff, created_at")
-      .in("event_code", eventCodes)
-      .order("created_at", { ascending: false })
-      .limit(200);
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) return [];
+    const { data: activeRole, error: roleError } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", authData.user.id)
+      .eq("role", role)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (roleError || !activeRole) return [];
 
-    if (error || !data) return [];
+    let organizationId: string | null = null;
+    if (role === "apssi") {
+      const workspace = await fetchOrganizationWorkspace(role);
+      if (!workspace) return [];
+      organizationId = workspace.organization.id;
+    }
+    const eventCodes = ["ssb_student_transfer", "club_transfer_request", "academy_upgrade_request", "review_decision"];
+    const [auditResult, verificationResult] = await Promise.all([
+      supabase
+        .from("audit_logs")
+        .select("id, event_code, action, subject_id, payload_diff, created_at")
+        .in("event_code", eventCodes)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabase
+        .from("verification_requests")
+        .select("id, organization_id, football_id, request_type, status, request_payload, documents, created_at, review_notes, organizations(legal_name, city, province), football_ids(bid_number)")
+        .in("request_type", ["ssb_legal_verification_request", "player_verification_request"])
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
+
+    if (auditResult.error) console.warn("[Data Adapter] Audit request lama tidak tersedia:", auditResult.error.message);
+    if (verificationResult.error) console.warn("[Data Adapter] Request verifikasi tidak tersedia:", verificationResult.error.message);
 
     const pendingEvents = new Set(eventCodes.filter((eventCode) => eventCode !== "review_decision"));
-    const rows = data.flatMap((row) => {
+    const rows = (auditResult.data ?? []).flatMap((row) => {
       const payload = row.payload_diff && typeof row.payload_diff === "object" && !Array.isArray(row.payload_diff)
         ? row.payload_diff as Record<string, unknown>
         : {};
-      return payload["organization_id"] === organizationId ? [{ row, payload }] : [];
+      return (role === "pssi" || payload["organization_id"] === organizationId) ? [{ row, payload }] : [];
     });
     const decidedRequestIds = new Set(
       rows.filter(({ row }) => row.event_code === "review_decision" && row.subject_id).map(({ row }) => row.subject_id!),
     );
 
-    return rows
+    const legacyRequests: AuditReviewRequest[] = rows
       .filter(({ row }) => pendingEvents.has(row.event_code) && row.subject_id && !decidedRequestIds.has(row.subject_id))
       .map(({ row, payload }) => {
         const text = (key: string, fallback: string) => typeof payload[key] === "string" ? payload[key] as string : fallback;
@@ -1179,9 +1544,41 @@ export async function fetchPendingAuditReviewRequests(
           status: "pending" as const,
           license: text("football_id", text("requested_accreditation", text("surat_keluar_no", "Permohonan audit"))),
           isAuditRequest: true as const,
-          organizationId,
+          category: "other" as const,
+          createdAt: row.created_at,
+          organizationId: typeof payload["organization_id"] === "string" ? payload["organization_id"] : "",
         };
       });
+
+    const verificationRequests: AuditReviewRequest[] = (verificationResult.data ?? []).map((row) => {
+      const payload = toJsonObject(row.request_payload);
+      const isLegalRequest = row.request_type === "ssb_legal_verification_request";
+      const organization = row.organizations;
+      const player = row.football_ids;
+      return {
+        id: row.id,
+        name: typeof payload["full_name"] === "string"
+          ? payload["full_name"]
+          : typeof payload["legal_name"] === "string"
+            ? payload["legal_name"]
+            : organization?.legal_name ?? "Pengajuan SSB",
+        type: isLegalRequest ? "Keabsahan Legal SSB" : "Verifikasi Pemain SSB",
+        region: [organization?.city, organization?.province].filter(Boolean).join(", ") || "Wilayah belum tercatat",
+        submitted: new Date(row.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+        status: row.status,
+        license: player?.bid_number ?? "Berkas verifikasi SSB",
+        isAuditRequest: true,
+        organizationId: row.organization_id,
+        category: isLegalRequest ? "ssb_legal" : "player",
+        createdAt: row.created_at,
+        requestType: isLegalRequest ? "ssb_legal_verification_request" : "player_verification_request",
+        requestPayload: payload,
+        documents: toVerificationDocuments(row.documents),
+        reviewNotes: row.review_notes,
+      };
+    });
+
+    return [...legacyRequests, ...verificationRequests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch {
     return [];
   }
@@ -1253,15 +1650,44 @@ export async function submitReviewDecision(input: {
   decision: "verified" | "revision" | "rejected";
   notes?: string;
   updateOrganization?: boolean;
+  verificationRequestId?: string;
 }) {
-  const workspace = await fetchOrganizationWorkspace(input.reviewerRole);
-  if (!workspace || workspace.organization.id !== input.organizationId) {
-    throw new Error("Organisasi review tidak sesuai dengan assignment akun ini.");
+  if (input.verificationRequestId) {
+    const sha256Hash = await makeDocumentHash({
+      request_id: input.verificationRequestId,
+      decision: input.decision,
+      notes: input.notes ?? null,
+      decided_at: new Date().toISOString(),
+    });
+    const { error } = await supabase.rpc("decide_ssb_verification_request", {
+      _request_id: input.verificationRequestId,
+      _decision: input.decision,
+      _notes: input.notes ?? "",
+      _sha256_hash: sha256Hash,
+    });
+    if (error) throw new Error(error.message);
+    return { success: true, auditLogged: true };
   }
 
   const { data: userAuth, error: authError } = await supabase.auth.getUser();
   if (authError || !userAuth.user) {
     throw new Error("Sesi pengguna tidak valid untuk mencatat keputusan review.");
+  }
+
+  if (input.reviewerRole === "pssi") {
+    const { data: activeRole, error: roleError } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userAuth.user.id)
+      .eq("role", "pssi")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (roleError || !activeRole) throw new Error("Role PSSI aktif diperlukan untuk memproses permohonan.");
+  } else {
+    const workspace = await fetchOrganizationWorkspace(input.reviewerRole);
+    if (!workspace || workspace.organization.id !== input.organizationId) {
+      throw new Error("Organisasi review tidak sesuai dengan assignment akun ini.");
+    }
   }
 
   const metadata = {

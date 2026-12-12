@@ -715,14 +715,32 @@ export interface SSBLegalProfile {
   accreditationLevel?: "Bintang 1" | "Bintang 2" | "Bintang 3" | "Belum tercatat";
   accreditationScore?: number | null;
   address?: string;
-  status?: "verified" | "pending";
+  status?: "verified" | "pending" | "revision" | "rejected" | "not_submitted";
+  popularName?: string;
+  ahuNumber?: string;
+  foundationNpwp?: string;
+  asprovAffiliationNumber?: string;
+  legalRepresentative?: string;
+  contactPhone?: string;
+  officialEmail?: string;
+  homebaseAddress?: string;
+  uploadedDocuments?: Array<{
+    type: string;
+    name: string;
+    fileName: string;
+    size: number;
+    contentType: string;
+    storagePath: string;
+    status: Status;
+    uploadedAt: string;
+  }>;
   badgeLevel: "Bintang 1" | "Bintang 2" | "Bintang 3" | "Belum tercatat";
   score: number | null;
   skKemenkumham: string;
   npwp: string;
   asprovRec: string;
   safeguardingPact: boolean | null;
-  documents: Array<{ name: string; number: string; status: "verified" | "pending" | "revision"; validUntil: string }>;
+  documents: Array<{ name: string; number: string; status: "verified" | "pending" | "revision" | "rejected"; validUntil: string }>;
 }
 
 export interface SSBAgeGroup {

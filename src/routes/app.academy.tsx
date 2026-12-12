@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   Search,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Users,
@@ -52,12 +51,21 @@ import {
 } from "@/lib/boladid-data";
 import {
   fetchAcademyWorkspaceData,
+  getVerificationDocumentPreview,
   registerAcademyOrganization,
+  submitSSBLegalVerification,
+  submitSSBPlayerRegistration,
   submitAcademyUpgradeRequest,
   submitStudentTransfer,
   updateAcademyOrganizationProfile,
   type AcademyRegistrationDraft,
   type RegisterAcademyInput,
+  type SSBDetailProfileInput,
+  type SSBLegalDocumentType,
+  type SSBPlayerDocumentType,
+  type SSBPlayerRegistrationInput,
+  type SSBRegisteredPlayer,
+  type SSBVerificationDocument,
 } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
@@ -88,6 +96,69 @@ const inventoryCategories: InventoryCategory[] = [
 ];
 
 const onboardingAgeCategories = ["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"];
+
+const legalDocumentTypes: Array<{ type: SSBLegalDocumentType; label: string }> = [
+  { type: "ahu", label: "SK Kemenkumham" },
+  { type: "npwp", label: "NPWP Badan" },
+  { type: "field_permit", label: "Izin Lapangan" },
+  { type: "safeguarding", label: "Pakta Safeguarding" },
+  { type: "asprov_recommendation", label: "Rekomendasi Askab/Askot" },
+];
+
+const playerDocumentTypes: Array<{ type: SSBPlayerDocumentType; label: string }> = [
+  { type: "birth_certificate", label: "Akta Kelahiran / KIA" },
+  { type: "family_card", label: "Kartu Keluarga" },
+  { type: "school_record", label: "NISN / Rapor" },
+  { type: "official_photo", label: "Pas Foto Resmi" },
+];
+
+const legalDocumentNames: Record<string, string> = Object.fromEntries(legalDocumentTypes.map(({ type, label }) => [type, label]));
+const playerDocumentNames: Record<string, string> = Object.fromEntries(playerDocumentTypes.map(({ type, label }) => [type, label]));
+
+function formatFileSize(size: number) {
+  return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function DocumentUploadField({
+  label,
+  file,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  file: File | null;
+  onChange: (file: File | null) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="grid min-w-0 gap-1.5 text-xs font-medium">
+      <span>{label}</span>
+      <Input
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+        className="h-auto min-h-11 cursor-pointer px-2 py-2 text-xs file:mr-2 file:rounded file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-xs"
+      />
+      <span className="min-h-4 truncate text-[11px] font-normal text-muted-foreground">
+        {file ? `${file.name} · ${formatFileSize(file.size)} · Dipilih ${new Date().toLocaleDateString("id-ID")}` : "PDF, JPG, atau PNG · Maks. 8 MB"}
+      </span>
+    </label>
+  );
+}
+function legalDetailsFromProfile(profile: SSBLegalProfile | null): Omit<SSBDetailProfileInput, "legalDocuments"> {
+  return {
+    legalName: profile?.legalName ?? profile?.name ?? "",
+    popularName: profile?.popularName ?? "",
+    ahuNumber: profile?.ahuNumber ?? "",
+    foundationNpwp: profile?.foundationNpwp ?? "",
+    asprovAffiliationNumber: profile?.asprovAffiliationNumber ?? "",
+    legalRepresentative: profile?.legalRepresentative ?? "",
+    contactPhone: profile?.contactPhone ?? "",
+    officialEmail: profile?.officialEmail ?? "",
+    homebaseAddress: profile?.homebaseAddress ?? profile?.address ?? "",
+  };
+}
 
 function AcademyOnboardingForm({
   isSubmitting,
@@ -206,14 +277,13 @@ function AcademyOnboardingForm({
     </div>
   );
 }
-
 function AcademyWorkspacePage() {
   const [activeTab, setActiveTab] = useState("legalitas");
   const [profile, setProfile] = useState<SSBLegalProfile | null>(null);
   const [draft, setDraft] = useState<AcademyRegistrationDraft | null>(null);
   const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>([]);
   const [hasCloudData, setHasCloudData] = useState(false);
-  const [ageGroups, setAgeGroups] = useState<SSBAgeGroup[]>([]);
+  const [ageGroups, setAgeGroups] = useState<Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }>>([]);
   const [inventory, setInventory] = useState<SSBInventoryItem[]>([]);
   const [transfers, setTransfers] = useState<SSBStudentTransfer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -244,6 +314,30 @@ function AcademyWorkspacePage() {
   const [newItemQty, setNewItemQty] = useState("10");
   const [newItemUnit, setNewItemUnit] = useState("Buah");
   const [newItemLocation, setNewItemLocation] = useState("Gudang Arcamanik");
+  const [legalDetails, setLegalDetails] = useState<Omit<SSBDetailProfileInput, "legalDocuments">>(() => legalDetailsFromProfile(null));
+  const [legalFiles, setLegalFiles] = useState<Partial<Record<SSBLegalDocumentType, File>>>({});
+  const [isSubmittingLegal, setIsSubmittingLegal] = useState(false);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [playerRegistrationStep, setPlayerRegistrationStep] = useState(1);
+  const [isSubmittingPlayer, setIsSubmittingPlayer] = useState(false);
+  const [playerForm, setPlayerForm] = useState<Omit<SSBPlayerRegistrationInput, "documents">>({
+    fullName: "",
+    nik: "",
+    nisn: "",
+    birthPlace: "",
+    birthDate: "",
+    gender: "L",
+    position: "Gelandang",
+    preferredFoot: "Kanan",
+    teamId: "",
+    ku: "KU-10",
+    jerseyNumber: 1,
+  });
+  const [playerFiles, setPlayerFiles] = useState<Partial<Record<SSBPlayerDocumentType, File>>>({});
+  const [selectedSquad, setSelectedSquad] = useState<(SSBAgeGroup & { players: SSBRegisteredPlayer[] }) | null>(null);
+  const [squadPhotoUrls, setSquadPhotoUrls] = useState<Record<string, string>>({});
+  const [previewDocument, setPreviewDocument] = useState<{ name: string; url: string; contentType: string } | null>(null);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -251,6 +345,7 @@ function AcademyWorkspacePage() {
       .then((res) => {
         if (!active) return;
         setProfile(res.profile);
+        setLegalDetails(legalDetailsFromProfile(res.profile));
         setDraft(res.draft);
         setCurriculums(res.curriculums);
         setAgeGroups(res.ageGroups);
@@ -272,6 +367,7 @@ function AcademyWorkspacePage() {
       setIsLoading(true);
       const res = await fetchAcademyWorkspaceData();
       setProfile(res.profile);
+      setLegalDetails(legalDetailsFromProfile(res.profile));
       setDraft(res.draft);
       setCurriculums(res.curriculums);
       setAgeGroups(res.ageGroups);
@@ -315,6 +411,107 @@ function AcademyWorkspacePage() {
       toast.error(error instanceof Error ? error.message : "Gagal memperbarui profil SSB.");
     } finally {
       setIsUpdatingOrg(false);
+    }
+  };
+
+  const refreshAcademyWorkspace = async () => {
+    const res = await fetchAcademyWorkspaceData();
+    setProfile(res.profile);
+    setLegalDetails(legalDetailsFromProfile(res.profile));
+    setDraft(res.draft);
+    setCurriculums(res.curriculums);
+    setAgeGroups(res.ageGroups);
+    setHasCloudData(res.hasCloudData);
+  };
+
+  const handleLegalVerificationSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSubmittingLegal(true);
+    try {
+      await submitSSBLegalVerification({
+        ...legalDetails,
+        legalDocuments: legalDocumentTypes.flatMap(({ type }) => legalFiles[type] ? [{ type, file: legalFiles[type]! }] : []),
+      });
+      await refreshAcademyWorkspace();
+      setLegalFiles({});
+      toast.success("Pengajuan keabsahan SSB terkirim", { description: "Berkas masuk ke antrean review ASPROV." });
+    } catch (error) {
+      toast.error("Pengajuan legal belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    } finally {
+      setIsSubmittingLegal(false);
+    }
+  };
+
+  const openAddStudentDialog = () => {
+    const firstTeam = ageGroups[0];
+    setPlayerForm((current) => ({
+      ...current,
+      teamId: firstTeam?.id ?? "",
+      ku: (firstTeam?.ku as SSBPlayerRegistrationInput["ku"] | undefined) ?? "KU-10",
+    }));
+    setPlayerFiles({});
+    setPlayerRegistrationStep(1);
+    setIsAddStudentOpen(true);
+  };
+
+  const handlePlayerRegistrationSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (playerRegistrationStep === 1) {
+      if (!playerForm.fullName.trim() || !/^\d{16}$/.test(playerForm.nik) || !/^\d{10}$/.test(playerForm.nisn) || !playerForm.birthPlace.trim() || !playerForm.birthDate) {
+        toast.error("Lengkapi biodata; NIK harus 16 digit dan NISN 10 digit.");
+        return;
+      }
+      setPlayerRegistrationStep(2);
+      return;
+    }
+    if (playerRegistrationStep === 2) {
+      if (!playerForm.teamId || playerForm.jerseyNumber < 1 || playerForm.jerseyNumber > 99) {
+        toast.error("Pilih kelompok usia dan nomor punggung 1–99.");
+        return;
+      }
+      setPlayerRegistrationStep(3);
+      return;
+    }
+
+    setIsSubmittingPlayer(true);
+    try {
+      const request = await submitSSBPlayerRegistration({
+        ...playerForm,
+        documents: playerDocumentTypes.flatMap(({ type }) => playerFiles[type] ? [{ type, file: playerFiles[type]! }] : []),
+      });
+      await refreshAcademyWorkspace();
+      setIsAddStudentOpen(false);
+      setPlayerForm((current) => ({ ...current, fullName: "", nik: "", nisn: "", birthPlace: "", birthDate: "", jerseyNumber: 1 }));
+      setPlayerFiles({});
+      toast.success("Pemain didaftarkan", { description: `Football ID ${request.bidNumber} menunggu verifikasi.` });
+    } catch (error) {
+      toast.error("Pendaftaran pemain belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    } finally {
+      setIsSubmittingPlayer(false);
+    }
+  };
+
+  const openSquad = (group: SSBAgeGroup & { players: SSBRegisteredPlayer[] }) => {
+    setSelectedSquad(group);
+    setSquadPhotoUrls({});
+    void Promise.all(group.players.flatMap((player) => player.photoPath ? [
+      getVerificationDocumentPreview(player.photoPath)
+        .then((url) => [player.id, url] as const)
+        .catch(() => null),
+    ] : [])).then((photos) => {
+      setSquadPhotoUrls(Object.fromEntries(photos.filter((photo): photo is readonly [string, string] => photo !== null)));
+    });
+  };
+
+  const openDocumentPreview = async (document: SSBVerificationDocument) => {
+    setIsLoadingPreview(true);
+    try {
+      const url = await getVerificationDocumentPreview(document.storagePath);
+      setPreviewDocument({ name: document.name, url, contentType: document.contentType });
+    } catch (error) {
+      toast.error("Pratinjau dokumen tidak tersedia", { description: error instanceof Error ? error.message : "Akses berkas ditolak." });
+    } finally {
+      setIsLoadingPreview(false);
     }
   };
 
@@ -412,7 +609,7 @@ function AcademyWorkspacePage() {
     <div className="space-y-6">
       <PageHeader
         title={profile.name}
-        subtitle={`${profile.address || [profile.city, profile.province].filter(Boolean).join(", ") || "Lokasi belum tercatat"} · ${profile.status === "verified" ? "Organisasi terverifikasi" : "Menunggu verifikasi"}`}
+        subtitle={`${profile.address || [profile.city, profile.province].filter(Boolean).join(", ") || "Lokasi belum tercatat"} · ${profile.status === "verified" ? "Terverifikasi Resmi ASPROV" : profile.status === "pending" ? "Menunggu Verifikasi ASPROV" : profile.status === "revision" ? "Perlu Perbaikan" : profile.status === "rejected" ? "Pengajuan Ditolak" : "Belum Terverifikasi"}`}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
@@ -466,7 +663,7 @@ function AcademyWorkspacePage() {
         <Stat
           label="Akreditasi PSSI"
           value={profile.badgeLevel}
-          hint={profile.status === "verified" ? "Organisasi terverifikasi" : "Status verifikasi menunggu"}
+          hint={profile.status === "verified" ? "Terverifikasi Resmi ASPROV" : profile.status === "pending" ? "Menunggu Verifikasi ASPROV" : profile.status === "revision" ? "Perlu perbaikan dokumen" : "Belum terverifikasi"}
         />
         <Stat
           label="Staf tercatat"
@@ -501,46 +698,35 @@ function AcademyWorkspacePage() {
 
         <TabsContent value="legalitas">
           <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-            <Panel title="Status Badan Hukum & Dokumen Resmi">
-              <p className="mb-4 text-xs text-muted-foreground">
-                Data legalitas organisasi, afiliasi Asprov, dan kepatuhan perlindungan pemain usia
-                muda.
-              </p>
-              <div className="space-y-3">
-                {profile.documents.slice(0, 3).map((document) => (
-                  <LegalDocument
-                    key={document.name}
-                    icon={FileCheck}
-                    title={document.name}
-                    detail={`Nomor: ${document.number}`}
-                    verified={document.status === "verified"}
-                    statusLabel="Terverifikasi"
-                  />
-                ))}
-                {profile.documents.length === 0 && <p className="text-sm text-muted-foreground">Belum ada dokumen hukum yang tercatat untuk organisasi ini.</p>}
-                <div className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <ShieldAlert className="h-4 w-4 text-primary" />
-                      <span className="text-sm font-semibold">Pakta Perlindungan Anak PSSI</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Komitmen perlindungan pemain dari kekerasan, pelecehan, dan penelantaran.
-                    </p>
-                    <p className="text-xs font-medium text-primary">
-                      {profile.safeguardingPact === null ? "Status pakta belum tercatat" : profile.safeguardingPact ? "Pakta aktif dan terverifikasi" : "Pakta belum terverifikasi"}
-                    </p>
-                  </div>
-                  <Badge
-                    variant={profile.safeguardingPact === true ? "secondary" : "outline"}
-                    className={profile.safeguardingPact === true
-                      ? "shrink-0 border-success/20 bg-success/10 text-success"
-                      : "shrink-0 text-muted-foreground"}
-                  >
-                    {profile.safeguardingPact === null ? "Belum tercatat" : profile.safeguardingPact ? "Dipatuhi" : "Perlu Tindakan"}
-                  </Badge>
+            <Panel title="Detail Legalitas & Pengajuan ASPROV">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground">Status keabsahan lembaga</div>
+                  <div className="mt-1 font-semibold">{profile.status === "verified" ? "Terverifikasi Resmi ASPROV" : profile.status === "pending" ? "Menunggu Verifikasi ASPROV" : profile.status === "revision" ? "Perlu Perbaikan" : profile.status === "rejected" ? "Pengajuan Ditolak" : "Belum Terverifikasi"}</div>
                 </div>
+                <Badge variant={profile.status === "verified" ? "default" : "secondary"}>{profile.status === "verified" ? "Resmi" : profile.status === "pending" ? "Menunggu" : profile.status === "revision" ? "Revisi" : profile.status === "rejected" ? "Ditolak" : "Belum diajukan"}</Badge>
               </div>
+              <form onSubmit={handleLegalVerificationSubmit} className="space-y-5">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1.5 text-xs font-medium">Nama Resmi SSB<Input required value={legalDetails.legalName} onChange={(event) => setLegalDetails((current) => ({ ...current, legalName: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">Nama Populer<Input required value={legalDetails.popularName} onChange={(event) => setLegalDetails((current) => ({ ...current, popularName: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">Nomor SK Kemenkumham<Input required value={legalDetails.ahuNumber} onChange={(event) => setLegalDetails((current) => ({ ...current, ahuNumber: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">NPWP Yayasan / Badan<Input required value={legalDetails.foundationNpwp} onChange={(event) => setLegalDetails((current) => ({ ...current, foundationNpwp: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">Nomor Afiliasi Asprov<Input required value={legalDetails.asprovAffiliationNumber} onChange={(event) => setLegalDetails((current) => ({ ...current, asprovAffiliationNumber: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">Ketua / Penanggung Jawab<Input required value={legalDetails.legalRepresentative} onChange={(event) => setLegalDetails((current) => ({ ...current, legalRepresentative: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">Telepon / WhatsApp<Input required type="tel" value={legalDetails.contactPhone} onChange={(event) => setLegalDetails((current) => ({ ...current, contactPhone: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium">Email Resmi<Input required type="email" value={legalDetails.officialEmail} onChange={(event) => setLegalDetails((current) => ({ ...current, officialEmail: event.target.value }))} /></label>
+                  <label className="grid gap-1.5 text-xs font-medium sm:col-span-2">Homebase / Alamat Lapangan<textarea required rows={2} value={legalDetails.homebaseAddress} onChange={(event) => setLegalDetails((current) => ({ ...current, homebaseAddress: event.target.value }))} className="rounded-md border bg-background px-3 py-2 text-sm font-normal" /></label>
+                </div>
+                <div>
+                  <h3 className="mb-3 text-sm font-semibold">Dokumen keabsahan lembaga</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {legalDocumentTypes.map(({ type, label }) => <DocumentUploadField key={type} label={label} file={legalFiles[type] ?? null} disabled={isSubmittingLegal} onChange={(file) => setLegalFiles((current) => ({ ...current, [type]: file ?? undefined }))} />)}
+                  </div>
+                </div>
+                {profile.uploadedDocuments && profile.uploadedDocuments.length > 0 && <div className="space-y-2 border-t pt-4"><h3 className="text-sm font-semibold">Berkas tersimpan</h3>{profile.uploadedDocuments.map((document) => <div key={document.storagePath} className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="min-w-0 truncate">{legalDocumentNames[document.type] ?? document.name} · {document.name} · {formatFileSize(document.size)} · {new Date(document.uploadedAt).toLocaleDateString("id-ID")}</span><Button type="button" size="sm" variant="outline" disabled={isLoadingPreview} onClick={() => void openDocumentPreview(document)}><FileText className="mr-1 h-3.5 w-3.5" />Lihat</Button></div>)}</div>}
+                <div className="flex justify-end border-t pt-4"><Button type="submit" disabled={isSubmittingLegal} className="min-h-11 gap-2">{isSubmittingLegal ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}{isSubmittingLegal ? "Mengirim Pengajuan…" : "Ajukan Verifikasi ke ASPROV"}</Button></div>
+              </form>
             </Panel>
 
             <Panel title="Indikator Akreditasi Bintang PSSI">
@@ -571,7 +757,7 @@ function AcademyWorkspacePage() {
                         variant="secondary"
                         className="shrink-0 border-success/20 bg-success/10 text-success"
                       >
-                        Terverifikasi
+                        {document.status === "verified" ? "Terverifikasi" : document.status === "revision" ? "Perlu revisi" : document.status === "rejected" ? "Ditolak" : "Menunggu"}
                       </Badge>
                     </li>
                   ))}
@@ -590,16 +776,10 @@ function AcademyWorkspacePage() {
                 Jenjang latihan mengacu pada tahapan perkembangan Filanesia PSSI.
               </p>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                toast.info("Penambahan kelompok usia memerlukan persetujuan Admin Akademi.")
-              }
-            >
-              <Plus />
-              Tambah Kelompok Usia
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={openAddStudentDialog} disabled={ageGroups.length === 0}><Plus />Tambah Pemain</Button>
+              <Button variant="outline" size="sm" onClick={() => toast.info("Penambahan kelompok usia memerlukan persetujuan Admin Akademi.")}><Plus />Tambah Kelompok Usia</Button>
+            </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {ageGroups.map((group) => {
@@ -641,9 +821,9 @@ function AcademyWorkspacePage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => toast.info(`Menampilkan roster latihan ${group.ku}.`)}
+                        onClick={() => openSquad(group)}
                       >
-                        Lihat Skuad
+                        Lihat Skuad ({group.players.length})
                       </Button>
                     </div>
                   </div>
@@ -805,6 +985,74 @@ function AcademyWorkspacePage() {
         </TabsContent>
 
       </Tabs>
+
+      <Dialog open={Boolean(selectedSquad)} onOpenChange={(open) => { if (!open) setSelectedSquad(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Skuad {selectedSquad?.ku} · {selectedSquad?.name}</DialogTitle>
+            <DialogDescription>{selectedSquad?.players.length ?? 0} pemain aktif terdaftar pada kelompok usia ini.</DialogDescription>
+          </DialogHeader>
+          {selectedSquad?.players.length ? <ul className="divide-y">
+            {selectedSquad.players.map((player) => <li key={player.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start">
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-muted">
+                {squadPhotoUrls[player.id] ? <img src={squadPhotoUrls[player.id]} alt={`Pas foto ${player.fullName}`} className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center text-sm font-bold text-muted-foreground">{player.fullName.slice(0, 1)}</div>}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{player.fullName}</h3><Badge variant={player.status === "verified" ? "default" : player.status === "pending" ? "secondary" : "destructive"}>{player.status === "verified" ? "Terverifikasi" : player.status === "pending" ? "Menunggu Verifikasi" : player.status === "revision" ? "Perlu Perbaikan" : "Ditolak"}</Badge></div>
+                <p className="mt-1 text-xs text-muted-foreground">{player.position ?? "Posisi belum tercatat"} · No. {player.jerseyNumber ?? "—"} · {player.footballId}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {player.documents.map((document) => <Button key={document.storagePath} type="button" size="sm" variant="outline" disabled={isLoadingPreview} onClick={() => void openDocumentPreview(document)}><FileText className="mr-1 h-3.5 w-3.5" />{playerDocumentNames[document.type] ?? document.name}</Button>)}
+                </div>
+              </div>
+            </li>)}
+          </ul> : <p className="py-8 text-center text-sm text-muted-foreground">Belum ada pemain aktif pada kelompok usia ini.</p>}
+          <DialogFooter><Button variant="outline" onClick={() => setSelectedSquad(null)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Tambah Siswa / Pemain SSB</DialogTitle>
+            <DialogDescription>Tahap {playerRegistrationStep} dari 3 · {playerRegistrationStep === 1 ? "Biodata siswa" : playerRegistrationStep === 2 ? "Parameter sepak bola" : "Dokumen verifikasi"}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-3 gap-1" aria-label="Tahap pendaftaran">
+            {["Biodata", "Sepak Bola", "Dokumen"].map((step, index) => <div key={step} className={`border-b-2 pb-2 text-center text-xs ${playerRegistrationStep === index + 1 ? "border-primary font-semibold text-foreground" : "border-muted text-muted-foreground"}`}>{index + 1}. {step}</div>)}
+          </div>
+          <form onSubmit={handlePlayerRegistrationSubmit} className="space-y-4">
+            {playerRegistrationStep === 1 && <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Nama Lengkap Sesuai Akta<Input required maxLength={200} value={playerForm.fullName} onChange={(event) => setPlayerForm((current) => ({ ...current, fullName: event.target.value }))} /></label>
+              <label className="grid gap-1.5 text-sm font-medium">NIK Siswa<Input required inputMode="numeric" maxLength={16} value={playerForm.nik} onChange={(event) => setPlayerForm((current) => ({ ...current, nik: event.target.value.replace(/\D/g, "").slice(0, 16) }))} /></label>
+              <label className="grid gap-1.5 text-sm font-medium">NISN<Input required inputMode="numeric" maxLength={10} value={playerForm.nisn} onChange={(event) => setPlayerForm((current) => ({ ...current, nisn: event.target.value.replace(/\D/g, "").slice(0, 10) }))} /></label>
+              <label className="grid gap-1.5 text-sm font-medium">Tempat Lahir<Input required value={playerForm.birthPlace} onChange={(event) => setPlayerForm((current) => ({ ...current, birthPlace: event.target.value }))} /></label>
+              <label className="grid gap-1.5 text-sm font-medium">Tanggal Lahir<Input required type="date" value={playerForm.birthDate} onChange={(event) => setPlayerForm((current) => ({ ...current, birthDate: event.target.value }))} /></label>
+              <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Jenis Kelamin<select value={playerForm.gender} onChange={(event) => setPlayerForm((current) => ({ ...current, gender: event.target.value as "L" | "P" }))} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></label>
+            </div>}
+            {playerRegistrationStep === 2 && <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">KU Tujuan<select required value={playerForm.teamId} onChange={(event) => { const selected = ageGroups.find((group) => group.id === event.target.value); setPlayerForm((current) => ({ ...current, teamId: event.target.value, ku: (selected?.ku as SSBPlayerRegistrationInput["ku"] | undefined) ?? current.ku })); }} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option value="">Pilih kelompok usia</option>{ageGroups.map((group) => <option key={group.id} value={group.id}>{group.ku} · {group.name}</option>)}</select></label>
+              <label className="grid gap-1.5 text-sm font-medium">Posisi Utama<select value={playerForm.position} onChange={(event) => setPlayerForm((current) => ({ ...current, position: event.target.value as SSBPlayerRegistrationInput["position"] }))} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option>Kiper</option><option>Bek</option><option>Gelandang</option><option>Penyerang</option></select></label>
+              <label className="grid gap-1.5 text-sm font-medium">Kaki Dominan<select value={playerForm.preferredFoot} onChange={(event) => setPlayerForm((current) => ({ ...current, preferredFoot: event.target.value as SSBPlayerRegistrationInput["preferredFoot"] }))} className="min-h-11 rounded-md border bg-background px-3 text-sm"><option>Kanan</option><option>Kiri</option><option>Keduanya</option></select></label>
+              <label className="grid gap-1.5 text-sm font-medium">Nomor Punggung<Input required type="number" min={1} max={99} value={playerForm.jerseyNumber} onChange={(event) => setPlayerForm((current) => ({ ...current, jerseyNumber: Number(event.target.value) }))} /></label>
+            </div>}
+            {playerRegistrationStep === 3 && <div className="grid gap-4 sm:grid-cols-2">
+              {playerDocumentTypes.map(({ type, label }) => <DocumentUploadField key={type} label={label} file={playerFiles[type] ?? null} disabled={isSubmittingPlayer} onChange={(file) => setPlayerFiles((current) => ({ ...current, [type]: file ?? undefined }))} />)}
+              <p className="text-xs text-muted-foreground sm:col-span-2">NIK diproses menjadi hash untuk pencocokan identitas. Berkas hanya dapat dibuka oleh akademi dan reviewer berwenang.</p>
+            </div>}
+            <DialogFooter className="gap-2 sm:justify-between">
+              <Button type="button" variant="outline" onClick={() => playerRegistrationStep === 1 ? setIsAddStudentOpen(false) : setPlayerRegistrationStep((step) => step - 1)}>{playerRegistrationStep === 1 ? "Batal" : "Kembali"}</Button>
+              <Button type="submit" disabled={isSubmittingPlayer || (playerRegistrationStep === 2 && ageGroups.length === 0)}>{isSubmittingPlayer ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}{playerRegistrationStep < 3 ? "Berikutnya" : isSubmittingPlayer ? "Mengirim…" : "Kirim Pendaftaran"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={previewDocument !== null} onOpenChange={(open) => { if (!open) setPreviewDocument(null); }}>
+        <DialogContent className="max-h-[90vh] max-w-4xl">
+          <DialogHeader><DialogTitle>{previewDocument?.name ?? "Pratinjau Dokumen"}</DialogTitle><DialogDescription>Pratinjau privat berlaku sementara.</DialogDescription></DialogHeader>
+          {previewDocument?.contentType === "application/pdf" ? <iframe title={`Pratinjau ${previewDocument.name}`} src={previewDocument.url} className="h-[65vh] w-full rounded border" /> : previewDocument && <img src={previewDocument.url} alt={previewDocument.name} className="mx-auto max-h-[65vh] max-w-full object-contain" />}
+          <DialogFooter><Button variant="outline" onClick={() => setPreviewDocument(null)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={selectedCurriculum !== null} onOpenChange={(open) => !open && setSelectedCurriculum(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -1037,43 +1285,6 @@ function AcademyWorkspacePage() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function LegalDocument({
-  icon: Icon,
-  title,
-  detail,
-  verified,
-  statusLabel,
-}: {
-  icon: typeof FileCheck;
-  title: string;
-  detail: string;
-  verified: boolean;
-  statusLabel: string;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border p-4">
-      <div className="min-w-0 space-y-1">
-        <div className="flex items-center gap-2">
-          <Icon className={cn("h-4 w-4", verified ? "text-success" : "text-warning")} />
-          <span className="text-sm font-semibold">{title}</span>
-        </div>
-        <p className="text-xs text-muted-foreground">{detail}</p>
-      </div>
-      <Badge
-        variant="secondary"
-        className={cn(
-          "shrink-0",
-          verified
-            ? "border-success/20 bg-success/10 text-success"
-            : "border-warning/30 bg-warning/15 text-gold-foreground",
-        )}
-      >
-        {verified ? statusLabel : "Perlu Verifikasi"}
-      </Badge>
     </div>
   );
 }

@@ -12,31 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       attendance_logs: {
@@ -930,12 +905,20 @@ export type Database = {
         Row: {
           accreditation_star: number | null
           address: string | null
+          ahu_number: string | null
+          asprov_affiliation_number: string | null
           city: string
+          contact_phone: string | null
           created_at: string
+          foundation_npwp: string | null
+          homebase_address: string | null
           id: string
           is_verified: boolean
           legal_name: string
+          legal_representative: string | null
+          official_email: string | null
           org_type: string
+          popular_name: string | null
           province: string
           safeguarding_pact: boolean
           slug: string
@@ -944,12 +927,20 @@ export type Database = {
         Insert: {
           accreditation_star?: number | null
           address?: string | null
+          ahu_number?: string | null
+          asprov_affiliation_number?: string | null
           city: string
+          contact_phone?: string | null
           created_at?: string
+          foundation_npwp?: string | null
+          homebase_address?: string | null
           id?: string
           is_verified?: boolean
           legal_name: string
+          legal_representative?: string | null
+          official_email?: string | null
           org_type: string
+          popular_name?: string | null
           province: string
           safeguarding_pact?: boolean
           slug: string
@@ -957,12 +948,20 @@ export type Database = {
         Update: {
           accreditation_star?: number | null
           address?: string | null
+          ahu_number?: string | null
+          asprov_affiliation_number?: string | null
           city?: string
+          contact_phone?: string | null
           created_at?: string
+          foundation_npwp?: string | null
+          homebase_address?: string | null
           id?: string
           is_verified?: boolean
           legal_name?: string
+          legal_representative?: string | null
+          official_email?: string | null
           org_type?: string
+          popular_name?: string | null
           province?: string
           safeguarding_pact?: boolean
           slug?: string
@@ -1361,12 +1360,85 @@ export type Database = {
         }
         Relationships: []
       }
+      verification_requests: {
+        Row: {
+          created_at: string
+          documents: NonNullable<Json>
+          football_id: string | null
+          id: string
+          organization_id: string
+          request_payload: NonNullable<Json>
+          request_type: string
+          requested_by: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewer_role: Database["public"]["Enums"]["app_role"] | null
+          reviewer_user_id: string | null
+          status: Database["public"]["Enums"]["verification_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          documents: NonNullable<Json>
+          football_id?: string | null
+          id: string
+          organization_id: string
+          request_payload: NonNullable<Json>
+          request_type: string
+          requested_by: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewer_role?: Database["public"]["Enums"]["app_role"] | null
+          reviewer_user_id?: string | null
+          status?: Database["public"]["Enums"]["verification_status"]
+        }
+        Update: {
+          created_at?: string
+          documents?: NonNullable<Json>
+          football_id?: string | null
+          id?: string
+          organization_id?: string
+          request_payload?: NonNullable<Json>
+          request_type?: string
+          requested_by?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewer_role?: Database["public"]["Enums"]["app_role"] | null
+          reviewer_user_id?: string | null
+          status?: Database["public"]["Enums"]["verification_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_requests_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verification_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       batch_sync_field_attendance: { Args: { payload: Json }; Returns: Json }
+      decide_ssb_verification_request: {
+        Args: {
+          _decision: string
+          _notes: string
+          _request_id: string
+          _sha256_hash: string
+        }
+        Returns: Json
+      }
       has_role:
         | {
             Args: { _role: Database["public"]["Enums"]["app_role"] }
@@ -1398,6 +1470,26 @@ export type Database = {
           p_status: Database["public"]["Enums"]["attendance_status"]
         }
         Returns: string
+      }
+      submit_ssb_legal_verification: {
+        Args: {
+          _documents: Json
+          _payload: Json
+          _request_id: string
+          _sha256_hash: string
+        }
+        Returns: string
+      }
+      submit_ssb_player_registration: {
+        Args: {
+          _documents: Json
+          _nik_hash: string
+          _payload: Json
+          _request_id: string
+          _sha256_hash: string
+          _team_id: string
+        }
+        Returns: Json
       }
       verify_public_football_id: {
         Args: { p_bid_number: string }
@@ -1558,9 +1650,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: [
