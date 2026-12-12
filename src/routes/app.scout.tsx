@@ -157,7 +157,6 @@ function Page() {
   };
 
   const handleCreateObservation = async () => {
-    const matched = scoutProfiles.find((player) => player.name === selectedObsPlayer);
     try {
       await saveScoutObservation({
         athleteName: selectedObsPlayer,
@@ -170,23 +169,8 @@ function Page() {
         status: "finalized",
       });
 
-      const record: MatchObservationRecord = {
-        id: `OBS-2026-${String(observations.length + 81).padStart(3, "0")}`,
-        playerName: selectedObsPlayer,
-        playerClub: matched?.club ?? "SSB Garuda Muda Bandung",
-        ageCategory: "U-15",
-        matchEvent,
-        opponent,
-        date: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
-        scoutName: "Coach Danurwindo (PSSI Scout)",
-        minutesObserved,
-        pillars: obsPillars,
-        strengths: strengths || "Pengambilan keputusan cepat dan postur proporsional.",
-        weaknesses: weaknesses || "Stamina pada 15 menit akhir perlu ditingkatkan.",
-        recommendation,
-        status: "Finalized",
-      };
-      setObservations((current) => [record, ...current]);
+      const workspace = await fetchScoutWorkspaceData();
+      setObservations(workspace.observations);
       setIsLiveCloud(true);
       setIsObservationOpen(false);
       toast.success("Laporan observasi berhasil disimpan ke Supabase", { description: `Data ${selectedObsPlayer} masuk ke riwayat scouting.` });
@@ -207,20 +191,7 @@ function Page() {
       toast.error("Persetujuan kepatuhan perlindungan anak UU PDP wajib dicentang.");
       return;
     }
-    setContactRequests((current) => [{
-      id: `REQ-SAF-2026-${String(current.length + 13).padStart(3, "0")}`,
-      playerName: targetContactPlayer.name,
-      playerAge: targetContactPlayer.age,
-      clubName: targetContactPlayer.club,
-      guardianName: "Wali Terdaftar di Dukcapil",
-      requestingClub: "Persib Bandung Pro Academy (EPA U-16)",
-      scoutName: "Danurwindo (Scout ID: SC-009)",
-      purpose: requestPurpose,
-      submittedAt: "Baru saja",
-      status: "Menunggu Persetujuan Wali",
-    }, ...current]);
-    setIsContactModalOpen(false);
-    toast.success("Permohonan Izin Resmi Dikirim ke Wali Murid", { description: "Komunikasi hanya dapat dilakukan setelah wali menyetujui permohonan." });
+    toast.info("Permohonan kontak belum dikirim karena workflow persetujuan wali belum tersedia.");
   };
 
   const featuredPlayer = scoutProfiles[0];
@@ -283,9 +254,9 @@ function Page() {
 
       <Dialog open={isContactModalOpen} onOpenChange={setIsContactModalOpen}><DialogContent className="max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2 text-accent"><ShieldAlert className="h-5 w-5" />Permohonan Izin Kontak Resmi ke Wali</DialogTitle><DialogDescription>UU PDP No. 27/2022 dan standar safeguarding PSSI.</DialogDescription></DialogHeader>{targetContactPlayer && <div className="space-y-4 py-2"><div className="rounded-lg bg-muted/60 p-3 text-xs"><div>Pemain: <strong>{targetContactPlayer.name}</strong> ({targetContactPlayer.age} tahun)</div><div>SSB Asal: {targetContactPlayer.club}</div></div><label className="grid gap-1.5 text-xs font-semibold">Maksud & Tujuan Komunikasi<Textarea value={requestPurpose} onChange={(event) => setRequestPurpose(event.target.value)} rows={3} /></label><label className="flex cursor-pointer items-start gap-2 rounded-lg border bg-card p-3 text-xs leading-relaxed"><input type="checkbox" checked={legalConsentChecked} onChange={(event) => setLegalConsentChecked(event.target.checked)} className="mt-0.5" /><span>Saya menjamin tidak ada kontak langsung ke anak, seluruh komunikasi diawasi wali, dan tunduk pada UU PDP serta protokol safeguarding.</span></label></div>}<DialogFooter><Button variant="outline" onClick={() => setIsContactModalOpen(false)}>Batal</Button><Button onClick={handleSubmitContactRequest} disabled={!legalConsentChecked} className="gap-2"><Send className="h-4 w-4" /> Kirim Permohonan Resmi</Button></DialogFooter></DialogContent></Dialog>
 
-      <Dialog open={Boolean(dossierRecord)} onOpenChange={(open) => { if (!open) setDossierRecord(null); }}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Dossier Scouting Resmi APSSI</DialogTitle><DialogDescription>Dokumen evaluasi untuk dewan teknis klub profesional.</DialogDescription></DialogHeader>{dossierRecord && <div className="space-y-4 rounded-xl border bg-muted/20 p-4"><div className="flex justify-between border-b pb-3"><div><span className="font-mono text-xs">{dossierRecord.id}</span><h3 className="font-bold">{dossierRecord.playerName}</h3><p className="text-xs text-muted-foreground">{dossierRecord.playerClub} · {dossierRecord.ageCategory}</p></div><Badge>{dossierRecord.recommendation}</Badge></div><div className="grid grid-cols-2 gap-2 text-xs"><div>Laga: <strong>{dossierRecord.matchEvent}</strong></div><div>Lawan: <strong>{dossierRecord.opponent}</strong></div><div>Tanggal: <strong>{dossierRecord.date}</strong></div><div>Scout: <strong>{dossierRecord.scoutName}</strong></div></div><div className="rounded-lg border bg-background p-3 text-xs space-y-1"><div>Teknik: <strong>{dossierRecord.pillars.teknik}/100</strong></div><div>Taktik: <strong>{dossierRecord.pillars.taktik}/100</strong></div><div>Fisik: <strong>{dossierRecord.pillars.fisik}/100</strong></div><div>Kecepatan: <strong>{dossierRecord.pillars.kecepatan}/100</strong></div><div>Mental: <strong>{dossierRecord.pillars.mental}/100</strong></div></div><p className="text-xs"><strong>Kelebihan:</strong> {dossierRecord.strengths}</p><p className="text-xs"><strong>Kelemahan:</strong> {dossierRecord.weaknesses}</p></div>}<DialogFooter><Button variant="outline" onClick={() => setDossierRecord(null)}>Tutup</Button><Button onClick={() => { window.print(); toast.success("Mempersiapkan cetak dokumen dossier..."); }} className="gap-2"><Printer className="h-4 w-4" /> Cetak Dossier PDF</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={Boolean(dossierRecord)} onOpenChange={(open) => { if (!open) setDossierRecord(null); }}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Dossier Scouting Resmi APSSI</DialogTitle><DialogDescription>Dokumen evaluasi untuk dewan teknis klub profesional.</DialogDescription></DialogHeader>{dossierRecord && <div className="space-y-4 rounded-xl border bg-muted/20 p-4"><div className="flex justify-between border-b pb-3"><div><span className="font-mono text-xs">{dossierRecord.id}</span><h3 className="font-bold">{dossierRecord.playerName}</h3><p className="text-xs text-muted-foreground">{dossierRecord.playerClub} · {dossierRecord.ageCategory}</p></div><Badge>{dossierRecord.recommendation}</Badge></div><div className="grid grid-cols-2 gap-2 text-xs"><div>Laga: <strong>{dossierRecord.matchEvent}</strong></div><div>Lawan: <strong>{dossierRecord.opponent}</strong></div><div>Tanggal: <strong>{dossierRecord.date}</strong></div><div>Scout: <strong>{dossierRecord.scoutName}</strong></div></div><div className="rounded-lg border bg-background p-3 text-xs space-y-1"><div>Teknik: <strong>{dossierRecord.pillars.teknik}/100</strong></div><div>Taktik: <strong>{dossierRecord.pillars.taktik}/100</strong></div><div>Fisik: <strong>{dossierRecord.pillars.fisik}/100</strong></div><div>Kecepatan: <strong>{dossierRecord.pillars.kecepatan}/100</strong></div><div>Mental: <strong>{dossierRecord.pillars.mental}/100</strong></div></div><p className="text-xs"><strong>Kelebihan:</strong> {dossierRecord.strengths}</p><p className="text-xs"><strong>Kelemahan:</strong> {dossierRecord.weaknesses}</p></div>}<DialogFooter><Button variant="outline" onClick={() => setDossierRecord(null)}>Tutup</Button><Button onClick={() => { window.print(); toast.info("Cetak dossier hanya menyiapkan tampilan lokal; dossier belum tersimpan sebagai arsip."); }} className="gap-2"><Printer className="h-4 w-4" /> Cetak Dossier PDF</Button></DialogFooter></DialogContent></Dialog>
 
-      <Dialog open={Boolean(activePlayer)} onOpenChange={(open) => { if (!open) setActivePlayer(null); }}><DialogContent><DialogHeader><DialogTitle>Catatan Rahasia Scout</DialogTitle><DialogDescription>{activePlayer?.name} · {activePlayer?.club}</DialogDescription></DialogHeader><label htmlFor="scout-secret-note" className="grid gap-2 text-sm font-medium">Evaluasi Internal<Textarea id="scout-secret-note" autoFocus value={draftNote} onChange={(event) => setDraftNote(event.target.value)} rows={5} /></label><DialogFooter><Button variant="outline" onClick={() => setActivePlayer(null)}>Batal</Button><Button disabled={!activePlayer} onClick={() => { if (activePlayer) setSavedNotes((current) => ({ ...current, [activePlayer.name]: draftNote })); toast.success("Catatan scouting disimpan"); setActivePlayer(null); }}>Simpan Catatan</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={Boolean(activePlayer)} onOpenChange={(open) => { if (!open) setActivePlayer(null); }}><DialogContent><DialogHeader><DialogTitle>Catatan Rahasia Scout</DialogTitle><DialogDescription>{activePlayer?.name} · {activePlayer?.club}</DialogDescription></DialogHeader><label htmlFor="scout-secret-note" className="grid gap-2 text-sm font-medium">Evaluasi Internal<Textarea id="scout-secret-note" autoFocus value={draftNote} onChange={(event) => setDraftNote(event.target.value)} rows={5} /></label><DialogFooter><Button variant="outline" onClick={() => setActivePlayer(null)}>Batal</Button><Button disabled={!activePlayer} onClick={() => toast.info("Catatan belum disimpan karena layanan catatan scout belum tersedia.")}>Simpan Catatan</Button></DialogFooter></DialogContent></Dialog>
     </>
   );
 }

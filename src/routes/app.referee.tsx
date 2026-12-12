@@ -113,29 +113,16 @@ function Page() {
   };
 
   const recordIncident = (incident: string) => {
-    setIncidents((current) => [{ minute: match.minute, description: incident }, ...current]);
-    toast.success(`${incident} tercatat`, { description: "Insiden ditambahkan pada berita acara pertandingan." });
+    toast.info(`${incident} belum dicatat karena layanan BAP belum terhubung ke database.`);
   };
 
   const signReport = () => {
     if (!signatureName.trim()) return;
-    setClosed(true);
-    setSignatureOpen(false);
-    toast.success("Berita acara ditandatangani", { description: `Disahkan oleh ${signatureName.trim()} · ${incidents.length} insiden tercatat.` });
+    toast.info("Berita acara belum ditandatangani karena penyimpanan BAP belum tersedia.");
   };
 
   const handleExportC01Form = () => {
-    const content = `BERITA ACARA PERTANDINGAN (FORMULIR C-01)\nKOMITE WASIT PSSI\nNomor ST: ${appointments[0]?.letterNumber ?? "ST-WASIT/088"}\nLaga: ${match.home} vs ${match.away}\nSkor Akhir: ${match.homeScore} - ${match.awayScore}\nWasit Utama: ${match.referee}\nTotal Insiden: ${incidents.length}\nStatus: Sah Ditandatangani Secara Digital`;
-    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `Formulir_C01_${match.home}_vs_${match.away}.txt`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
-    toast.success("Salinan Formulir C-01 resmi berhasil diunduh");
+    toast.info("Formulir C-01 belum tersedia karena BAP pertandingan belum tersimpan.");
   };
 
   return <>

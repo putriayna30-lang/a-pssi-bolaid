@@ -59,6 +59,27 @@ describe("Identitas produksi", () => {
     });
     expect(mocks.rpc).toHaveBeenCalledWith("verify_public_football_id", { p_bid_number: "BID-ATLET-UJI" });
   });
+  it("menyimpan persetujuan wali ke relasi yang dipilih melalui satu RPC", async () => {
+    mocks.rpc.mockResolvedValue({
+      data: { success: true, evidence_hash: "a".repeat(64), signed_at: "2026-12-12T10:00:00Z" },
+      error: null,
+    });
+    const { submitGuardianConsent } = await import("@/lib/data-adapter");
+
+    await expect(submitGuardianConsent({
+      guardianshipId: "guardian-child-2",
+      title: "Persetujuan wali",
+      guardianName: "Nama Wali",
+      medical: true,
+      media: true,
+      safeguarding: true,
+    })).resolves.toMatchObject({ success: true, evidenceHash: "a".repeat(64) });
+
+    expect(mocks.rpc).toHaveBeenCalledWith("submit_guardian_consent", expect.objectContaining({
+      p_guardianship_id: "guardian-child-2",
+      p_guardian_name: "Nama Wali",
+    }));
+  });
   it("tidak menganggap konfirmasi email sebagai sesi aktif", async () => {
     mocks.signup.mockResolvedValue({ data: { session: null, user: { id: "new-user" } }, error: null });
     expect((await registerPlayer(account)).session).toBeNull();
@@ -87,6 +108,15 @@ describe("Pendaftaran turnamen", () => {
       _primary_venue: null,
       _secondary_venue: null,
     }));
+  });
+  it("menolak respons RPC kompetisi tanpa ID draf", async () => {
+    mocks.rpc.mockResolvedValue({ data: { name: "Draf Uji" }, error: null });
+    await expect(createCompetition({
+      name: "Draf Uji",
+      ageCategory: "KU-15",
+      startDate: "2027-01-01",
+      endDate: "2027-01-02",
+    })).rejects.toThrow("Database tidak mengembalikan ID draf kompetisi.");
   });
 });
 describe("Presensi nyata", () => {

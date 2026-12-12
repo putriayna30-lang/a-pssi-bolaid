@@ -359,10 +359,64 @@ export async function createCompetition(input: CreateCompetitionInput): Promise<
   });
   if (error) throw new Error(error.message);
   const result = data ? toJsonObject(data as Json) : {};
+  const competitionId = result["competition_id"];
+  if (typeof competitionId !== "string") throw new Error("Database tidak mengembalikan ID draf kompetisi.");
   return {
-    id: typeof result["competition_id"] === "string" ? result["competition_id"] : "",
+    id: competitionId,
     name: typeof result["name"] === "string" ? result["name"] : input.name,
   };
+}
+
+export interface CompetitionReviewItem {
+  id: string;
+  name: string;
+  ageCategory: string;
+  startDate: string;
+  endDate: string;
+  organizerName: string;
+}
+
+export async function fetchPendingCompetitionReviews(): Promise<CompetitionReviewItem[]> {
+  const { data, error } = await supabase
+    .from("competitions")
+    .select("id, name, age_category, start_date, end_date, organizations(legal_name)")
+    .eq("status", "draft")
+    .eq("is_published", false)
+    .order("created_at", { ascending: true });
+  if (error || !data) return [];
+
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    ageCategory: row.age_category,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    organizerName: row.organizations?.legal_name ?? "Penyelenggara belum tercatat",
+  }));
+}
+
+export async function reviewCompetition(input: {
+  competitionId: string;
+  decision: "approved" | "revision" | "rejected";
+  notes: string;
+}) {
+  const reviewClient = supabase as unknown as {
+    rpc: (
+      functionName: "review_competition",
+      args: { p_competition_id: string; p_decision: string; p_notes: string },
+    ) => PromiseLike<{ data: Json | null; error: { message: string } | null }>;
+  };
+  const { data, error } = await reviewClient.rpc("review_competition", {
+    p_competition_id: input.competitionId,
+    p_decision: input.decision,
+    p_notes: input.notes.trim(),
+  });
+  if (error) throw new Error(error.message);
+  const result = data ? toJsonObject(data) : {};
+  if (result["competition_id"] !== input.competitionId || result["decision"] !== input.decision) {
+    throw new Error("Konfirmasi keputusan kompetisi tidak valid.");
+  }
+  return { success: true };
 }
 
 export async function fetchOpenCompetitions(): Promise<OpenCompetitionItem[]> {
@@ -2143,9 +2197,10 @@ export async function submitReviewDecision(input: {
   return { success: true, auditLogged };
 }
 
-export function subscribeMatchOperator(onIncident: (incident: unknown) => void, onScore: (home: number, away: number) => void) {
-  const channel = supabase.channel("match-live-operator", {
-    config: { broadcast: { self: false } },
+export function subscribeMatchOperator(matchId: string, onIncident: (incident: unknown) => void, onScore: (home: number, away: number) => void) {
+  if (!matchId) return () => {};
+  const channel = supabase.channel(`match-live:${matchId}`, {
+    config: { broadcast: { self: false }, private: true },
   });
 
   channel
@@ -2160,14 +2215,16 @@ export function subscribeMatchOperator(onIncident: (incident: unknown) => void, 
   return () => void supabase.removeChannel(channel);
 }
 
-export async function broadcastMatchScore(home: number, away: number) {
-  const channel = supabase.channel("match-live-operator");
+export async function broadcastMatchScore(matchId: string, home: number, away: number) {
+  if (!matchId) throw new Error("ID pertandingan aktif belum tersedia.");
+  const channel = supabase.channel(`match-live:${matchId}`, { config: { private: true } });
   await channel.send({ type: "broadcast", event: "score_sync", payload: { home, away } });
   await supabase.removeChannel(channel);
 }
 
-export async function broadcastMatchIncident(incident: unknown) {
-  const channel = supabase.channel("match-live-operator");
+export async function broadcastMatchIncident(matchId: string, incident: unknown) {
+  if (!matchId) throw new Error("ID pertandingan aktif belum tersedia.");
+  const channel = supabase.channel(`match-live:${matchId}`, { config: { private: true } });
   await channel.send({ type: "broadcast", event: "new_incident", payload: incident });
   await supabase.removeChannel(channel);
 }
@@ -2194,6 +2251,20 @@ export async function saveMatchIncident(input: { matchId: string; teamId: string
   return { success: true };
 }
 
+export async function fetchActiveMatchId(): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("matches")
+    .select("id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+    .order("match_date", { ascending: false })
+    .limit(25);
+  if (error || !data) return null;
+  const match = data.find((item) =>
+    item.home_team?.name?.toLowerCase().includes("garuda muda")
+    && item.away_team?.name?.toLowerCase().includes("saint prima")
+  );
+  return match?.id ?? null;
+}
+
 export async function saveMatchIncidentForActiveMatch(input: {
   team: "home" | "away";
   minute: number;
@@ -2201,27 +2272,35 @@ export async function saveMatchIncidentForActiveMatch(input: {
   playerName: string;
   notes: string;
 }) {
-  const { data: matches, error } = await supabase
+  const { data: matches, error: matchError } = await supabase
     .from("matches")
     .select("id, home_team_id, away_team_id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
     .order("match_date", { ascending: false })
     .limit(25);
 
-  if (error) throw new Error(error.message);
+  if (matchError) throw new Error(matchError.message);
   const match = matches?.find((item) =>
     item.home_team?.name?.toLowerCase().includes("garuda muda")
     && item.away_team?.name?.toLowerCase().includes("saint prima"),
   );
   if (!match) throw new Error("Pertandingan Garuda Muda–Saint Prima belum terdaftar di cloud.");
 
-  return saveMatchIncident({
-    matchId: match.id,
-    teamId: input.team === "home" ? match.home_team_id : match.away_team_id,
-    minute: input.minute,
-    incidentType: input.incidentType,
-    playerName: input.playerName,
-    notes: input.notes,
+  const incidentClient = supabase as unknown as {
+    rpc: (
+      functionName: "record_match_incident",
+      args: { p_match_id: string; p_team_id: string; p_minute: number; p_incident_type: string; p_player_name: string; p_notes: string },
+    ) => PromiseLike<{ data: Json | null; error: { message: string } | null }>;
+  };
+  const { data, error: rpcError } = await incidentClient.rpc("record_match_incident", {
+    p_match_id: match.id,
+    p_team_id: input.team === "home" ? match.home_team_id : match.away_team_id,
+    p_minute: input.minute,
+    p_incident_type: input.incidentType,
+    p_player_name: input.playerName,
+    p_notes: input.notes,
   });
+  if (rpcError) throw new Error(rpcError.message);
+  return { success: true, result: data };
 }
 
 export async function fetchInboxData() {
@@ -2251,54 +2330,43 @@ export async function fetchInboxConsentAuditTrail() {
 }
 
 export async function submitGuardianConsent(input: {
+  guardianshipId: string;
   title: string;
   guardianName: string;
   medical: boolean;
   media: boolean;
   safeguarding: boolean;
 }) {
-  const { data: guardianship, error: guardianshipError } = await supabase
-    .from("guardianships")
-    .select("id")
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle();
-  if (guardianshipError || !guardianship) throw new Error("Relasi wali aktif belum ditemukan.");
-
-  const now = new Date().toISOString();
-  const evidencePayload = JSON.stringify({
-    title: input.title,
-    guardianName: input.guardianName,
-    medical: input.medical,
-    media: input.media,
-    safeguarding: input.safeguarding,
-    signedAt: now,
+  const consentClient = supabase as unknown as {
+    rpc: (
+      functionName: "submit_guardian_consent",
+      args: {
+        p_guardianship_id: string;
+        p_title: string;
+        p_guardian_name: string;
+        p_medical: boolean;
+        p_media: boolean;
+        p_safeguarding: boolean;
+      },
+    ) => PromiseLike<{
+      data: { success?: boolean; evidence_hash?: string; signed_at?: string } | null;
+      error: { message: string } | null;
+    }>;
+  };
+  const { data, error } = await consentClient.rpc("submit_guardian_consent", {
+    p_guardianship_id: input.guardianshipId,
+    p_title: input.title.trim(),
+    p_guardian_name: input.guardianName.trim(),
+    p_medical: input.medical,
+    p_media: input.media,
+    p_safeguarding: input.safeguarding,
   });
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(evidencePayload));
-  const evidenceHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
-  const { error: updateError } = await supabase
-    .from("guardianships")
-    .update({
-      consent_medical: input.medical,
-      consent_media: input.media,
-      consent_safeguarding: input.safeguarding,
-      consent_signed_at: now,
-    })
-    .eq("id", guardianship.id);
-  if (updateError) throw new Error(updateError.message);
-
-  const { error: auditError } = await supabase
-    .from("consent_audit_trail")
-    .insert({
-      guardianship_id: guardianship.id,
-      action: "approved",
-      reason: input.title,
-      evidence_hash: evidenceHash,
-    });
-  if (auditError) throw new Error(auditError.message);
-
-  return { success: true, evidenceHash, signedAt: now };
+  if (error) throw new Error(error.message || "Persetujuan wali belum tersimpan.");
+  if (!data?.success || !data.evidence_hash || !data.signed_at) {
+    throw new Error("Konfirmasi penyimpanan persetujuan wali tidak valid.");
+  }
+  return { success: true, evidenceHash: data.evidence_hash, signedAt: data.signed_at };
 }
 
 export async function fetchFinanceInvoices(role: RoleKey) {
@@ -2340,7 +2408,7 @@ export async function saveScoutObservation(input: {
     const { data: profile } = await supabase
       .from("profiles")
       .select("user_id")
-      .ilike("full_name", `%${input.athleteName}%`)
+      .eq("full_name", input.athleteName)
       .limit(1)
       .maybeSingle();
     if (profile?.user_id) {
@@ -2355,7 +2423,7 @@ export async function saveScoutObservation(input: {
   }
   if (!athleteFootballId) throw new Error("Football ID atlet belum terhubung untuk nama yang dipilih.");
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("scout_observations")
     .insert({
       scout_user_id: user.user.id,
@@ -2368,36 +2436,25 @@ export async function saveScoutObservation(input: {
       weaknesses: input.weaknesses ?? null,
       recommendation: input.recommendation ?? null,
       status: input.status ?? "draft",
-    });
+    })
+    .select("id")
+    .maybeSingle();
   if (error) throw new Error(error.message);
-  return { success: true };
+  if (data === null || typeof data.id !== "string") {
+    throw new Error("Observasi tersimpan tetapi ID hasil insert tidak diterima.");
+  }
+  return { success: true, observationId: data.id };
 }
 
 export interface AnalyticsPlayerItem {
   id: string;
   name: string;
   footballId: string;
-  age: number;
-  dob: string;
-  club: string;
-  category: string;
   position: string;
-  dominantFoot: string;
-  minutesPlayed: number;
-  matches: number;
-  goals: number;
-  assists: number;
-  passAccuracy: number;
-  interceptions: number;
-  yellowCards: number;
-  redCards: number;
+  quarter: string;
+  assessedAt: string;
   filanesiaScore: number;
   pillars: { teknik: number; taktik: number; fisik: number; mental: number; sosial: number };
-  standingHeightCm: number;
-  sittingHeightCm: number;
-  weightKg: number;
-  maturityOffsetYears: number;
-  phvStatus: "pre" | "peak" | "post";
 }
 
 export interface AnalyticsWorkspaceData {
@@ -2406,7 +2463,6 @@ export interface AnalyticsWorkspaceData {
   regionalMetrics?: {
     totalAssessed: number;
     avgFilanesiaScore: number;
-    dpdCount: number;
     topPillars: { teknik: number; taktik: number; fisik: number; mental: number; sosial: number };
   };
 }
@@ -2415,7 +2471,7 @@ export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceD
   try {
     const { data: assessments, error } = await supabase
       .from("filanesia_assessments")
-      .select("id, teknik, taktik, fisik, mental, sosial, growth_phv_status, notes, football_ids(id, bid_number, birth_date, primary_position, preferred_foot, user_id)")
+      .select("id, quarter, created_at, teknik, taktik, fisik, mental, sosial, football_ids(id, bid_number, primary_position, user_id)")
       .order("created_at", { ascending: false })
       .limit(20);
 
@@ -2437,62 +2493,50 @@ export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceD
       profiles?.forEach((profile) => profileMap.set(profile.user_id, profile.full_name));
     }
 
-    const players = assessments.map((item, index) => {
+    const players = assessments.map((item) => {
       const footballId = item.football_ids as unknown as {
         id?: string;
         bid_number?: string;
-        birth_date?: string;
         primary_position?: string;
-        preferred_foot?: string;
         user_id?: string;
       } | null;
       const pillars = {
-        teknik: Number(item.teknik) || 75,
-        taktik: Number(item.taktik) || 70,
-        fisik: Number(item.fisik) || 75,
-        mental: Number(item.mental) || 75,
-        sosial: Number(item.sosial) || 75,
+        teknik: Number(item.teknik),
+        taktik: Number(item.taktik),
+        fisik: Number(item.fisik),
+        mental: Number(item.mental),
+        sosial: Number(item.sosial),
       };
       const filanesiaScore = Number(((pillars.teknik + pillars.taktik + pillars.fisik + pillars.mental + pillars.sosial) / 5).toFixed(1));
       const profileName = footballId?.user_id ? profileMap.get(footballId.user_id) : undefined;
 
       return {
         id: item.id,
-        name: profileName || (index === 0 ? "Rizky Pratama" : `Atlet BoladID (${footballId?.bid_number ?? "KU-15"})`),
-        footballId: footballId?.bid_number ?? "BID-3273-009121",
-        age: 14.8,
-        dob: footballId?.birth_date ?? "15 Agustus 2011",
-        club: "SSB Garuda Muda Bandung",
-        category: "KU-15 Grassroots/Youth",
-        position: footballId?.primary_position ?? "Gelandang Serang (GS)",
-        dominantFoot: footballId?.preferred_foot ?? "Kanan",
-        minutesPlayed: 1050,
-        matches: 14,
-        goals: 9,
-        assists: 6,
-        passAccuracy: 84,
-        interceptions: 28,
-        yellowCards: 1,
-        redCards: 0,
+        name: profileName || "Nama belum tersedia",
+        footballId: footballId?.bid_number ?? "",
+        position: footballId?.primary_position ?? "Belum tercatat",
+        quarter: item.quarter,
+        assessedAt: item.created_at,
         filanesiaScore,
         pillars,
-        standingHeightCm: 164,
-        sittingHeightCm: 84,
-        weightKg: 52,
-        maturityOffsetYears: -0.4,
-        phvStatus: item.growth_phv_status?.toLowerCase().includes("peak") ? "peak" as const : "pre" as const,
       };
     });
 
     const totalScore = players.reduce((sum, player) => sum + player.filanesiaScore, 0);
+    const topPillars = {
+      teknik: Number((players.reduce((sum, player) => sum + player.pillars.teknik, 0) / players.length).toFixed(1)),
+      taktik: Number((players.reduce((sum, player) => sum + player.pillars.taktik, 0) / players.length).toFixed(1)),
+      fisik: Number((players.reduce((sum, player) => sum + player.pillars.fisik, 0) / players.length).toFixed(1)),
+      mental: Number((players.reduce((sum, player) => sum + player.pillars.mental, 0) / players.length).toFixed(1)),
+      sosial: Number((players.reduce((sum, player) => sum + player.pillars.sosial, 0) / players.length).toFixed(1)),
+    };
     return {
       hasCloudData: true,
       players,
       regionalMetrics: {
         totalAssessed: assessments.length,
         avgFilanesiaScore: Number((totalScore / players.length).toFixed(1)),
-        dpdCount: 38,
-        topPillars: { teknik: 78.5, taktik: 76.2, fisik: 77.4, mental: 79.1, sosial: 80 },
+        topPillars,
       },
     };
   } catch (error) {

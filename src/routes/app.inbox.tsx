@@ -125,6 +125,7 @@ function Page() {
     if (role !== "parent" || !consentItem || !canSubmitConsent) return;
     try {
       await submitGuardianConsent({
+        guardianshipId: consentItem.guardianshipId!,
         title: consentItem.title,
         guardianName: guardianName.trim(),
         medical: clauses.medical,

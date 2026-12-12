@@ -18,7 +18,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  marketplaceCatalog,
   type Invoice,
   type InvoiceCategory,
   type MarketplaceCategory,
@@ -186,43 +185,12 @@ const financeHeaders: Partial<Record<RoleKey, { title: string; subtitle: string 
   },
 };
 
-const coachSalaryData = [
-  { id: "SLIP-2026-12", month: "Desember 2026", gross: 4500000, tax: 225000, net: 4275000, status: "siap_cair" },
-  { id: "SLIP-2026-11", month: "November 2026", gross: 4500000, tax: 225000, net: 4275000, status: "lunas" },
-];
-
-const studentFeeData = [
-  { name: "Rizky Pratama", ku: "KU-15 Elite", amount: 350000, status: "paid" },
-  { name: "Satria Pratama", ku: "KU-10 Dasar", amount: 250000, status: "paid" },
-  { name: "Dimas Anggara", ku: "KU-15 Elite", amount: 350000, status: "pending" },
-  { name: "Fajar Nugraha", ku: "KU-12 Terampil", amount: 300000, status: "overdue" },
-];
-
-const matchdayBudgetAllocations = [
-  { role: "Wasit Utama", budget: 1250000, status: "verified" },
-  { role: "Asisten Wasit 1 & 2", budget: 1700000, status: "verified" },
-  { role: "Pengawas Pertandingan", budget: 850000, status: "verified" },
-  { role: "Paramedis Lapangan & Ambulans", budget: 1500000, status: "ready" },
-];
-
-const apssiDpdRevenue = [
-  { region: "DPD APSSI Jawa Barat", coaches: 412, total: 20600000, status: "remitted" },
-  { region: "DPD APSSI DKI Jakarta", coaches: 388, total: 19400000, status: "remitted" },
-  { region: "DPD APSSI Jawa Tengah", coaches: 295, total: 14750000, status: "remitted" },
-];
-
-const pssiAffiliationData = [
-  { ssb: "SSB Garuda Muda Bandung", star: "Bintang 3", fee: 1500000, status: "paid" },
-  { ssb: "Saint Prima Bandung", star: "Bintang 2", fee: 1000000, status: "paid" },
-  { ssb: "Bina Sentra Cirebon", star: "Bintang 3", fee: 1500000, status: "pending" },
-];
-
-const refereeHonorData = [
-  { id: "HON-01", match: "Garuda Muda U-15 vs Saint Prima", date: "12 Des 2026", role: "Wasit Utama", venue: "Stadion Arcamanik", fee: 1250000, status: "siap_cair", stNumber: "ST-WASIT/088" },
-  { id: "HON-02", match: "Bina Sentra U-15 vs UNI Bandung", date: "06 Des 2026", role: "Wasit Utama", venue: "Stadion Siliwangi", fee: 1250000, status: "lunas", stNumber: "ST-WASIT/074", paidAt: "08 Des 2026" },
-  { id: "HON-03", match: "Saswco U-15 vs Terang Bangsa", date: "29 Nov 2026", role: "Asisten Wasit 1", venue: "Stadion Arcamanik", fee: 850000, status: "lunas", stNumber: "ST-WASIT/062", paidAt: "01 Des 2026" },
-  { id: "HON-04", match: "Persib EPA U-16 vs Asiop U-16", date: "15 Des 2026", role: "Wasit Utama", venue: "Stadion GBLA", fee: 1500000, status: "menunggu_laga", stNumber: "ST-WASIT/095" },
-];
+const coachSalaryData: Array<{ id: string; month: string; gross: number; tax: number; net: number; status: string }> = [];
+const studentFeeData: Array<{ name: string; ku: string; amount: number; status: string }> = [];
+const matchdayBudgetAllocations: Array<{ role: string; budget: number; status: string }> = [];
+const apssiDpdRevenue: Array<{ region: string; coaches: number; total: number; status: string }> = [];
+const pssiAffiliationData: Array<{ ssb: string; star: string; fee: number; status: string }> = [];
+const refereeHonorData: Array<{ id: string; match: string; date: string; role: string; venue: string; fee: number; status: string; stNumber: string; paidAt?: string }> = [];
 
 function formatIDR(value: number) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -329,13 +297,7 @@ function Page() {
     category.id === "all" || allowedMktCategories.includes(category.id as MarketplaceCategory)
   );
 
-  const filteredMarketplace = marketplaceCatalog
-    .filter((item) => allowedMktCategories.includes(item.category))
-    .filter((item) => {
-      if (selectedMktCategory !== "all" && item.category !== selectedMktCategory) return false;
-      const query = searchQuery.trim().toLowerCase();
-      return !query || item.name.toLowerCase().includes(query) || item.provider.toLowerCase().includes(query) || item.description.toLowerCase().includes(query);
-    });
+  const filteredMarketplace: MarketplaceItem[] = [];
 
   const handleCopyVA = async () => {
     if (paymentMethod === "qris") return;
@@ -359,30 +321,7 @@ function Page() {
   };
 
   const handleCreateOrder = () => {
-    if (!orderModalItem) return;
-    const calculatedTotal = orderModalItem.category === "asuransi"
-      ? orderModalItem.price * orderDurationMonths
-      : orderModalItem.price * orderQuantity;
-    const beneficiaryName = orderBeneficiary.split(" (")[0] || orderBeneficiary;
-    const footballIdMatch = orderBeneficiary.match(/\(([^)]+)\)/);
-    const newOrder: ActivePolicyOrOrder = {
-      id: `ORD-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      itemTitle: orderModalItem.name,
-      category: orderModalItem.category,
-      provider: orderModalItem.provider,
-      beneficiaryName,
-      footballId: footballIdMatch?.[1] || "ORG-32-004",
-      policyOrOrderNumber: `POL-${Date.now().toString().slice(-8)}`,
-      coverage: orderModalItem.coverageMax || "Paket Layanan Resmi Terverifikasi",
-      premiumPaid: calculatedTotal,
-      startDate: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
-      expiryDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
-      status: "active",
-    };
-    setPolicies((current) => [newOrder, ...current]);
-    setOrderModalItem(null);
-    setActiveTab("policies");
-    toast.success("Pesanan & Polis Berhasil Diterbitkan!", { description: `${orderModalItem.name} aktif untuk ${beneficiaryName}.` });
+    toast.info("Pemesanan belum tersedia karena katalog dan layanan penerbitan belum terhubung.");
   };
 
   const handleFileClaim = () => {
@@ -390,24 +329,7 @@ function Page() {
       toast.error("Lengkapi diagnosis dan biaya klaim.");
       return;
     }
-    const claimNumber = `CLM-2026-${Math.floor(100 + Math.random() * 900)}`;
-    const parsedAmount = parseInt(claimAmount.replace(/\D/g, ""), 10) || 2500000;
-    setPolicies((current) => current.map((policy) => policy.id === claimModalPolicy.id ? {
-      ...policy,
-      claimHistory: [{
-        claimId: claimNumber,
-        incidentDate: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
-        description: `${claimDiagnosis} (RS: ${claimHospital || "RS Ortopedi Mitra"}) · BAP ${claimMatchBAP}`,
-        amountRequested: parsedAmount,
-        amountApproved: Math.round(parsedAmount * 0.95),
-        status: "in_review",
-      }, ...(policy.claimHistory || [])],
-    } : policy));
-    setClaimModalPolicy(null);
-    setClaimDiagnosis("");
-    setClaimHospital("");
-    setClaimAmount("");
-    toast.success("Pengajuan Klaim Asuransi Dikirim!", { description: `Nomor Tiket: ${claimNumber}. Tim medis Asprov PSSI memverifikasi dokumen.` });
+    toast.info("Pengajuan klaim belum tersedia karena layanan klaim belum terhubung.");
   };
 
   if (isReceivingRole(role)) {
@@ -420,17 +342,10 @@ function Page() {
 
       {hasFinanceAccess && (
         <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {role === "referee" ? (
-            <><Stat label="Honor Siap Cair" value="Rp 1.250.000" hint="1 laga terverifikasi ST" /><Stat label="Total Diterima" value="Rp 2.100.000" hint="Musim berjalan" /><Stat label="Laga Mendatang" value="1 laga" hint="Honor estimasi Rp 1.500.000" /><Stat label="Status Pajak" value="Terverifikasi" hint="PPh 21 aktif" /></>
-          ) : role === "coach" ? (
-            <><Stat label="Gaji Siap Cair" value="Rp 4.275.000" hint="Desember 2026" /><Stat label="Lisensi Aktif" value="B AFC" hint="Berlaku s.d. Nov 2028" /><Stat label="CPD Terpenuhi" value="25 / 30 Jam" hint="Workshop Filanesia" /><Stat label="Klaim Disetujui" value="100%" hint="Reimbursement medis" /></>
-          ) : role === "academy" ? (
-            <><Stat label="Kas Masuk Bulan Ini" value="Rp 14.850.000" hint="85% siswa lunas" /><Stat label="Iuran Tertagih" value="90%" hint="Rp 1.650.000 tertunggak" /><Stat label="Afiliasi Asprov" value="Lunas" hint="Musim 2026/2027" /><Stat label="Siswa Berasuransi" value="48 siswa" hint="Polis kolektif aktif" /></>
-          ) : role === "competition" ? (
-            <><Stat label="Kas Registrasi Tim" value="Rp 24.000.000" hint="16 tim terdaftar" /><Stat label="Honor Perangkat" value="Rp 3.800.000" hint="Wasit dan pengawas" /><Stat label="Kas Siaga Medis" value="Rp 1.500.000" hint="Ambulans matchday" /><Stat label="Tiket Laga" value="Rp 4.200.000" hint="Rekonsiliasi penjualan" /></>
-          ) : (
-            <><Stat label="Tagihan Menunggu" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan perlu diselesaikan`} /><Stat label="Total Terbayar" value={formatIDR(paidTotal)} hint="Kwitansi digital tersimpan" /><Stat label="Status Asuransi" value="Aktif" hint="Jaminan medis atlet" /><Stat label="Kwitansi Tersimpan" value={`${paidInvoices.length} dokumen`} hint="Bukti pembayaran sah" /></>
-          )}
+          <Stat label="Tagihan Menunggu" value={formatIDR(pendingTotal)} hint={`${pendingInvoices.length} tagihan dari database`} />
+          <Stat label="Total Terbayar" value={formatIDR(paidTotal)} hint="Berdasarkan invoice yang dapat diakses" />
+          <Stat label="Tagihan Terdaftar" value={roleInvoices.length.toString()} hint="Sumber: invoice database" />
+          <Stat label="Kwitansi Tersimpan" value={paidInvoices.length.toString()} hint="Invoice lunas yang dapat diakses" />
         </div>
       )}
 
@@ -491,11 +406,11 @@ function Page() {
 
         {tabs.some((tab) => tab.id === "policies") && <TabsContent value="policies" className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">Daftar Polis & Pesanan Aktif</h3><p className="text-xs text-muted-foreground">Perlindungan medis dan logistik tercatat pada ekosistem Football ID.</p></div>{tabs.some((tab) => tab.id === "marketplace") && <Button size="sm" onClick={() => setActiveTab("marketplace")} className="gap-1.5"><Plus className="h-4 w-4" />Tambah Polis / Pesanan</Button>}</div>
-          <div className="space-y-4">{policies.map((policy) => <Panel key={policy.id} className="p-5"><div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between"><div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><Badge>{policy.category === "asuransi" ? "Polis Asuransi" : "Pesanan Layanan"}</Badge><span className="font-mono text-xs font-bold">#{policy.policyOrOrderNumber}</span><Badge variant="outline">Aktif</Badge></div><h4 className="text-lg font-bold">{policy.itemTitle}</h4><p className="text-xs text-muted-foreground">Penyedia: <strong className="text-foreground">{policy.provider}</strong> · Tertanggung: <strong className="text-foreground">{policy.beneficiaryName}</strong> ({policy.footballId})</p><div className="rounded-lg bg-secondary/50 p-3 text-xs"><div>Cakupan: <strong>{policy.coverage}</strong></div><div className="mt-1 text-muted-foreground">Berlaku: {policy.startDate} s.d. {policy.expiryDate} · Total: {formatIDR(policy.premiumPaid)}</div></div></div><div className="flex flex-col items-start gap-2 md:items-end">{policy.category === "asuransi" ? <Button size="sm" onClick={() => setClaimModalPolicy(policy)} className="gap-1.5 bg-destructive text-destructive-foreground"><HeartPulse className="h-4 w-4" />Ajukan Klaim Cedera</Button> : <Badge variant="outline">Jadwal Terkonfirmasi</Badge>}<Button variant="outline" size="sm" onClick={() => toast.success("Sertifikat Polis Siap Diunduh", { description: `Dokumen #${policy.policyOrOrderNumber} digenerate.` })} className="gap-1.5"><Download className="h-3.5 w-3.5" />Unduh Polis Digital</Button></div></div>{policy.claimHistory && policy.claimHistory.length > 0 && <div className="mt-4 border-t pt-4"><h5 className="mb-2 text-xs font-bold uppercase text-muted-foreground">Riwayat Klaim Medis</h5><div className="space-y-2">{policy.claimHistory.map((claim) => <div key={claim.claimId} className="flex flex-wrap justify-between gap-3 rounded-lg border p-3 text-xs"><div><strong>#{claim.claimId}</strong><p className="mt-1 text-muted-foreground">{claim.description}</p></div><div className="text-right font-bold">{formatIDR(claim.amountApproved)}<div className="text-[10px] font-normal text-muted-foreground">Permintaan {formatIDR(claim.amountRequested)}</div></div></div>)}</div></div>}</Panel>)}</div>
+          <div className="space-y-4">{policies.map((policy) => <Panel key={policy.id} className="p-5"><div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between"><div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><Badge>{policy.category === "asuransi" ? "Polis Asuransi" : "Pesanan Layanan"}</Badge><span className="font-mono text-xs font-bold">#{policy.policyOrOrderNumber}</span><Badge variant="outline">Aktif</Badge></div><h4 className="text-lg font-bold">{policy.itemTitle}</h4><p className="text-xs text-muted-foreground">Penyedia: <strong className="text-foreground">{policy.provider}</strong> · Tertanggung: <strong className="text-foreground">{policy.beneficiaryName}</strong> ({policy.footballId})</p><div className="rounded-lg bg-secondary/50 p-3 text-xs"><div>Cakupan: <strong>{policy.coverage}</strong></div><div className="mt-1 text-muted-foreground">Berlaku: {policy.startDate} s.d. {policy.expiryDate} · Total: {formatIDR(policy.premiumPaid)}</div></div></div><div className="flex flex-col items-start gap-2 md:items-end">{policy.category === "asuransi" ? <Button size="sm" onClick={() => setClaimModalPolicy(policy)} className="gap-1.5 bg-destructive text-destructive-foreground"><HeartPulse className="h-4 w-4" />Ajukan Klaim Cedera</Button> : <Badge variant="outline">Jadwal Terkonfirmasi</Badge>}<Button variant="outline" size="sm" onClick={() => toast.info("Sertifikat polis belum tersedia dari database", { description: `Dokumen #${policy.policyOrOrderNumber} digenerate.` })} className="gap-1.5"><Download className="h-3.5 w-3.5" />Unduh Polis Digital</Button></div></div>{policy.claimHistory && policy.claimHistory.length > 0 && <div className="mt-4 border-t pt-4"><h5 className="mb-2 text-xs font-bold uppercase text-muted-foreground">Riwayat Klaim Medis</h5><div className="space-y-2">{policy.claimHistory.map((claim) => <div key={claim.claimId} className="flex flex-wrap justify-between gap-3 rounded-lg border p-3 text-xs"><div><strong>#{claim.claimId}</strong><p className="mt-1 text-muted-foreground">{claim.description}</p></div><div className="text-right font-bold">{formatIDR(claim.amountApproved)}<div className="text-[10px] font-normal text-muted-foreground">Permintaan {formatIDR(claim.amountRequested)}</div></div></div>)}</div></div>}</Panel>)}</div>
         </TabsContent>}
 
         {tabs.some((tab) => tab.id === "reports") && <TabsContent value="reports" className="space-y-6">
-          <Panel title="Ringkasan Arus Kas & Rekonsiliasi Otomatis"><p className="mb-4 text-xs text-muted-foreground">Ringkasan dihitung dari invoice yang dapat diakses akun ini; rekonsiliasi bank belum terhubung.</p><div className="mb-6 grid gap-4 sm:grid-cols-3"><div className="rounded-lg border p-4"><div className="text-xs text-muted-foreground">Pemasukan Iuran & KTA</div><div className="mt-1 text-xl font-bold">{formatIDR(paidDuesAndLicenses)}</div><div className="text-[11px] text-muted-foreground">Total invoice lunas</div></div><div className="rounded-lg border p-4"><div className="text-xs text-muted-foreground">Premi Asuransi & Logistik</div><div className="mt-1 text-xl font-bold">{formatIDR(0)}</div><div className="text-[11px] text-muted-foreground">Belum ada sumber transaksi</div></div><div className="rounded-lg border p-4"><div className="text-xs text-muted-foreground">Klaim Medis Terbantu</div><div className="mt-1 text-xl font-bold">{formatIDR(0)}</div><div className="text-[11px] text-muted-foreground">Belum ada sumber klaim</div></div></div><div className="flex flex-wrap justify-between gap-3 border-t pt-4"><span className="text-xs text-muted-foreground">Status rekonsiliasi: <strong>Belum tersedia</strong></span><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast.success("Laporan Rekonsiliasi CSV Berhasil Diekspor")}><FileSpreadsheet className="mr-1 h-4 w-4" />Ekspor CSV</Button><Button size="sm" onClick={() => toast.success("Laporan Audit Keuangan PDF Berhasil Digenerate")}><Download className="mr-1 h-4 w-4" />Unduh Laporan PDF</Button></div></div></Panel>
+          <Panel title="Ringkasan Arus Kas & Rekonsiliasi Otomatis"><p className="mb-4 text-xs text-muted-foreground">Ringkasan dihitung dari invoice yang dapat diakses akun ini; rekonsiliasi bank belum terhubung.</p><div className="mb-6 grid gap-4 sm:grid-cols-3"><div className="rounded-lg border p-4"><div className="text-xs text-muted-foreground">Pemasukan Iuran & KTA</div><div className="mt-1 text-xl font-bold">{formatIDR(paidDuesAndLicenses)}</div><div className="text-[11px] text-muted-foreground">Total invoice lunas</div></div><div className="rounded-lg border p-4"><div className="text-xs text-muted-foreground">Premi Asuransi & Logistik</div><div className="mt-1 text-xl font-bold">{formatIDR(0)}</div><div className="text-[11px] text-muted-foreground">Belum ada sumber transaksi</div></div><div className="rounded-lg border p-4"><div className="text-xs text-muted-foreground">Klaim Medis Terbantu</div><div className="mt-1 text-xl font-bold">{formatIDR(0)}</div><div className="text-[11px] text-muted-foreground">Belum ada sumber klaim</div></div></div><div className="flex flex-wrap justify-between gap-3 border-t pt-4"><span className="text-xs text-muted-foreground">Status rekonsiliasi: <strong>Belum tersedia</strong></span><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast.info("Laporan rekonsiliasi belum tersedia dari database")}><FileSpreadsheet className="mr-1 h-4 w-4" />Ekspor CSV</Button><Button size="sm" onClick={() => toast.info("Laporan audit keuangan PDF belum tersedia")}><Download className="mr-1 h-4 w-4" />Unduh Laporan PDF</Button></div></div></Panel>
         </TabsContent>}
 
         {tabs.some((tab) => tab.id === "honor") && <TabsContent value="honor" className="space-y-4">
@@ -531,11 +446,11 @@ function Page() {
         </TabsContent>}
 
         {tabs.some((tab) => tab.id === "salary") && <TabsContent value="salary" className="space-y-3">
-          {coachSalaryData.map((item) => <Panel key={item.id} className="p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><strong>{item.month}</strong><Badge variant={item.status === "lunas" ? "secondary" : "outline"}>{item.status === "lunas" ? "Lunas" : "Siap Cair"}</Badge></div><p className="text-xs text-muted-foreground">Honor bruto {formatIDR(item.gross)} · PPh 21 {formatIDR(item.tax)}</p></div><div className="text-left sm:text-right"><div className="text-lg font-bold text-primary">{formatIDR(item.net)}</div><Button size="sm" variant="outline" className="mt-2 gap-1" onClick={() => toast.success("Slip gaji PDF siap diunduh", { description: item.id })}><Download className="h-4 w-4" />Unduh Slip & Potongan</Button></div></div></Panel>)}
+          {coachSalaryData.map((item) => <Panel key={item.id} className="p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><div className="flex items-center gap-2"><strong>{item.month}</strong><Badge variant={item.status === "lunas" ? "secondary" : "outline"}>{item.status === "lunas" ? "Lunas" : "Siap Cair"}</Badge></div><p className="text-xs text-muted-foreground">Honor bruto {formatIDR(item.gross)} · PPh 21 {formatIDR(item.tax)}</p></div><div className="text-left sm:text-right"><div className="text-lg font-bold text-primary">{formatIDR(item.net)}</div><Button size="sm" variant="outline" className="mt-2 gap-1" onClick={() => toast.info("Slip gaji belum tersedia dari database", { description: item.id })}><Download className="h-4 w-4" />Unduh Slip & Potongan</Button></div></div></Panel>)}
         </TabsContent>}
         {tabs.some((tab) => tab.id === "claims") && <TabsContent value="claims">
           <Panel title="Klaim Reimbursement Medis / CPD" subtitle="Ajukan biaya sesi medis atau workshop kepelatihan mandiri.">
-            <form className="grid max-w-2xl gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); toast.success("Pengajuan reimbursement terkirim."); }}>
+            <form className="grid max-w-2xl gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); toast.info("Reimbursement belum dikirim karena layanan klaim belum tersedia."); }}>
               <label className="grid gap-1.5 text-sm font-medium">Jenis Pengeluaran<select className="h-9 rounded-md border bg-background px-3 text-xs"><option>Workshop Filanesia / CPD Mandiri</option><option>Fisioterapi Cedera Lapangan</option><option>Peralatan Khusus Pelatih</option></select></label>
               <label className="grid gap-1.5 text-sm font-medium">Nominal (Rp)<Input required type="number" min="1" placeholder="750000" /></label>
               <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Nota / Sertifikat<input required type="file" accept="image/*,.pdf" className="block w-full rounded-md border bg-background px-3 py-2 text-xs" /></label>
@@ -545,7 +460,7 @@ function Page() {
         </TabsContent>}
 
         {tabs.some((tab) => tab.id === "student_fees") && <TabsContent value="student_fees" className="space-y-4">
-          <Panel title="Rekap Iuran Siswa Desember 2026" subtitle="Status SPP menurut kelompok usia."><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="pb-3">Nama Siswa</th><th className="pb-3">Kelompok Usia</th><th className="pb-3">Nominal</th><th className="pb-3">Status</th><th className="pb-3">Tindakan</th></tr></thead><tbody>{studentFeeData.map((row) => <tr key={row.name} className="border-b last:border-0"><td className="py-3 font-bold">{row.name}</td><td className="py-3">{row.ku}</td><td className="py-3">{formatIDR(row.amount)}</td><td className="py-3"><Badge variant={row.status === "paid" ? "secondary" : row.status === "overdue" ? "destructive" : "outline"}>{row.status === "paid" ? "Lunas" : row.status === "overdue" ? "Jatuh Tempo" : "Menunggu"}</Badge></td><td className="py-3">{row.status !== "paid" && <Button size="sm" variant="outline" className="gap-1" onClick={() => toast.success(`Reminder WhatsApp dikirim kepada wali ${row.name}.`)}><Send className="h-3.5 w-3.5" />Reminder WhatsApp</Button>}</td></tr>)}</tbody></table></div></Panel>
+          <Panel title="Rekap Iuran Siswa Desember 2026" subtitle="Status SPP menurut kelompok usia."><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="pb-3">Nama Siswa</th><th className="pb-3">Kelompok Usia</th><th className="pb-3">Nominal</th><th className="pb-3">Status</th><th className="pb-3">Tindakan</th></tr></thead><tbody>{studentFeeData.map((row) => <tr key={row.name} className="border-b last:border-0"><td className="py-3 font-bold">{row.name}</td><td className="py-3">{row.ku}</td><td className="py-3">{formatIDR(row.amount)}</td><td className="py-3"><Badge variant={row.status === "paid" ? "secondary" : row.status === "overdue" ? "destructive" : "outline"}>{row.status === "paid" ? "Lunas" : row.status === "overdue" ? "Jatuh Tempo" : "Menunggu"}</Badge></td><td className="py-3">{row.status !== "paid" && <Button size="sm" variant="outline" className="gap-1" onClick={() => toast.info(`Reminder WhatsApp belum dikirim untuk ${row.name}; layanan pesan belum terhubung.`)}><Send className="h-3.5 w-3.5" />Reminder WhatsApp</Button>}</td></tr>)}</tbody></table></div></Panel>
         </TabsContent>}
 
         {tabs.some((tab) => tab.id === "matchday_costs") && <TabsContent value="matchday_costs" className="space-y-3">
@@ -566,7 +481,7 @@ function Page() {
 
       <Dialog open={Boolean(checkoutInvoice)} onOpenChange={(open) => !open && !isPaying && setCheckoutInvoice(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Selesaikan Pembayaran</DialogTitle><DialogDescription>{checkoutInvoice?.title} (#{checkoutInvoice?.id})</DialogDescription></DialogHeader>{checkoutInvoice && <div className="space-y-4"><div className="rounded-lg bg-secondary/50 p-3"><div className="text-xs text-muted-foreground">Nominal Tagihan</div><div className="text-2xl font-black">{formatIDR(checkoutInvoice.amount)}</div></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Pilih Metode Pembayaran</label><div className="mt-2 grid grid-cols-2 gap-2">{(["qris", "bca_va", "mandiri_va", "bri_va"] as PaymentMethod[]).map((method) => <button key={method} type="button" disabled={isPaying} onClick={() => setPaymentMethod(method)} className={cn("flex items-center gap-2 rounded-lg border p-2.5 text-left text-xs font-semibold", paymentMethod === method ? "border-primary bg-primary/10 text-primary" : "bg-background")}>{method === "qris" ? <QrCode className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />}{paymentMethodLabels[method]}</button>)}</div></div>{paymentMethod === "qris" ? <div className="flex flex-col items-center rounded-xl border p-4"><QrCode className="h-32 w-32" /><span className="text-xs text-muted-foreground">QRIS GPN Standar BI</span></div> : <div className="rounded-xl border p-4"><div className="text-xs text-muted-foreground">Nomor Virtual Account</div><div className="mt-1 flex justify-between"><span className="font-mono font-bold">{formatVA(virtualAccounts[paymentMethod])}</span><Button variant="ghost" size="sm" disabled={isPaying} onClick={handleCopyVA}>{isCopied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}{isCopied ? "Tersalin" : "Salin"}</Button></div></div>}</div>}<DialogFooter><Button variant="outline" disabled={isPaying} onClick={() => setCheckoutInvoice(null)}>Batal</Button><Button disabled={isPaying} onClick={handleConfirmPayment}>{isPaying && <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />}{isPaying ? "Memproses..." : "Konfirmasi Pembayaran"}</Button></DialogFooter></DialogContent></Dialog>
 
-      <Dialog open={Boolean(receiptInvoice)} onOpenChange={(open) => !open && setReceiptInvoice(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2 text-success"><CheckCircle2 className="h-5 w-5" />Kwitansi Pembayaran Resmi</DialogTitle><DialogDescription>Nomor Bukti: {receiptInvoice?.receiptNo}</DialogDescription></DialogHeader>{receiptInvoice && <div className="space-y-3 rounded-xl border p-4 text-xs"><div className="flex justify-between"><span>Status</span><Badge>LUNAS</Badge></div><div className="flex justify-between"><span>Tagihan</span><strong>{receiptInvoice.title}</strong></div><div className="flex justify-between"><span>Penerbit</span><strong>{receiptInvoice.biller}</strong></div><div className="flex justify-between"><span>Pembayar</span><strong>{receiptInvoice.recipient}</strong></div><div className="flex justify-between"><span>Waktu</span><strong>{receiptInvoice.paidAt}</strong></div><div className="flex justify-between"><span>Metode</span><strong>{receiptInvoice.paymentMethod}</strong></div><div className="flex justify-between border-t pt-2 text-sm"><span>Total Disetor</span><strong className="text-primary">{formatIDR(receiptInvoice.amount)}</strong></div></div>}<DialogFooter><Button className="w-full gap-2" onClick={() => { toast.success("Kwitansi PDF Berhasil Diunduh"); setReceiptInvoice(null); }}><Download className="h-4 w-4" />Unduh Kwitansi PDF</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={Boolean(receiptInvoice)} onOpenChange={(open) => !open && setReceiptInvoice(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2 text-success"><CheckCircle2 className="h-5 w-5" />Kwitansi Pembayaran Resmi</DialogTitle><DialogDescription>Nomor Bukti: {receiptInvoice?.receiptNo}</DialogDescription></DialogHeader>{receiptInvoice && <div className="space-y-3 rounded-xl border p-4 text-xs"><div className="flex justify-between"><span>Status</span><Badge>LUNAS</Badge></div><div className="flex justify-between"><span>Tagihan</span><strong>{receiptInvoice.title}</strong></div><div className="flex justify-between"><span>Penerbit</span><strong>{receiptInvoice.biller}</strong></div><div className="flex justify-between"><span>Pembayar</span><strong>{receiptInvoice.recipient}</strong></div><div className="flex justify-between"><span>Waktu</span><strong>{receiptInvoice.paidAt}</strong></div><div className="flex justify-between"><span>Metode</span><strong>{receiptInvoice.paymentMethod}</strong></div><div className="flex justify-between border-t pt-2 text-sm"><span>Total Disetor</span><strong className="text-primary">{formatIDR(receiptInvoice.amount)}</strong></div></div>}<DialogFooter><Button className="w-full gap-2" onClick={() => { toast.info("Kwitansi PDF belum tersedia dari database"); setReceiptInvoice(null); }}><Download className="h-4 w-4" />Unduh Kwitansi PDF</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={Boolean(activeItemDetail)} onOpenChange={(open) => !open && setActiveItemDetail(null)}><DialogContent className="max-w-lg"><DialogHeader><Badge variant="outline" className="w-fit text-accent">{activeItemDetail?.providerBadge}</Badge><DialogTitle>{activeItemDetail?.name}</DialogTitle><DialogDescription>Penyedia: {activeItemDetail?.provider}</DialogDescription></DialogHeader>{activeItemDetail && <div className="space-y-4 text-xs"><p className="text-muted-foreground">{activeItemDetail.description}</p>{activeItemDetail.coverageMax && <div className="rounded-lg border p-3"><strong>Plafon Santunan:</strong><div className="mt-1 font-bold">{activeItemDetail.coverageMax}</div></div>}<ul className="space-y-1.5">{activeItemDetail.features.map((feature) => <li key={feature} className="flex gap-2"><Check className="h-3.5 w-3.5 text-primary" />{feature}</li>)}</ul><div className="flex justify-between rounded-lg bg-secondary/50 p-3"><div><div className="text-[10px] text-muted-foreground">Biaya Registrasi</div><strong>{formatIDR(activeItemDetail.price)}</strong></div><span>{activeItemDetail.priceUnit}</span></div></div>}<DialogFooter><Button variant="outline" onClick={() => setActiveItemDetail(null)}>Tutup</Button><Button onClick={() => { const item = activeItemDetail; setActiveItemDetail(null); setOrderModalItem(item); }}>Lanjutkan Pemesanan</Button></DialogFooter></DialogContent></Dialog>
 

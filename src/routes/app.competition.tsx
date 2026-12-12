@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { disciplineCases, komdisRegistryData, screeningDocs, weeklyFixtures } from "@/lib/boladid-data";
 import { cn } from "@/lib/utils";
-import { broadcastMatchIncident, broadcastMatchScore, createCompetition, saveMatchIncidentForActiveMatch, subscribeMatchOperator } from "@/lib/data-adapter";
+import { broadcastMatchIncident, broadcastMatchScore, createCompetition, fetchActiveMatchId, saveMatchIncidentForActiveMatch, subscribeMatchOperator } from "@/lib/data-adapter";
 
 const meta = "Pengelolaan kompetisi, screening kelayakan usia, live matchday operator, penugasan wasit, dan disiplin fairplay.";
 
@@ -142,9 +142,18 @@ function Page() {
   const [opCardType, setOpCardType] = useState<"yellow" | "red">("yellow");
 
   const [isRealtimeActive, setIsRealtimeActive] = useState(false);
+  const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = subscribeMatchOperator(
+    let unsubscribe = () => {};
+    void fetchActiveMatchId().then((matchId) => {
+      setActiveMatchId(matchId);
+      if (!matchId) {
+        setIsRealtimeActive(false);
+        return;
+      }
+      unsubscribe = subscribeMatchOperator(
+      matchId,
       (payload) => {
         const incident = payload as MatchIncident;
         setIncidents((current) => {
@@ -162,9 +171,10 @@ function Page() {
         setAwayScore(away);
       },
     );
-    setIsRealtimeActive(true);
+      setIsRealtimeActive(true);
+    });
 
-    return unsubscribe;
+    return () => unsubscribe();
   }, []);
 
   const [isBapOpen, setIsBapOpen] = useState(false);
@@ -214,8 +224,8 @@ function Page() {
         primaryVenue: newTourney.venuePrimary,
         secondaryVenue: newTourney.venueSecondary,
       });
-      toast.success("Turnamen berhasil dipublikasikan", {
-        description: result.id ? `${result.name} terbuka untuk pendaftaran SSB.` : "Kompetisi tersimpan.",
+      toast.success("Draf kompetisi tersimpan", {
+        description: `${result.name} menunggu review PSSI sebelum dibuka untuk pendaftaran.`,
       });
       setIsWizardOpen(false);
     } catch (error) {
@@ -237,18 +247,13 @@ function Page() {
     setInspectingPlayer(null);
   };
 
-  const handleAddIncident = () => {
+  const handleAddIncident = async () => {
     if (!opPlayer.trim()) {
       toast.error("Nama pemain wajib diisi");
       return;
     }
 
     const incidentType: IncidentType = operatorModal === "goal" ? "goal" : operatorModal === "card" ? opCardType : "sub";
-    if (incidentType === "goal") {
-      if (opTeam === "home") setHomeScore((value) => value + 1);
-      else setAwayScore((value) => value + 1);
-    }
-
     const incident: MatchIncident = {
       id: `inc-${Date.now()}`,
       minute: opMinute,
@@ -257,30 +262,33 @@ function Page() {
       playerName: opPlayer,
       detail: opDetail || (incidentType === "goal" ? "Gol dicetak melalui permainan terbuka" : incidentType === "sub" ? "Pergantian pemain taktis" : "Pelanggaran taktis"),
     };
-    setIncidents((current) => [incident, ...current]);
+    try {
+      const saved = await saveMatchIncidentForActiveMatch({
+        team: opTeam,
+        minute: opMinute,
+        incidentType,
+        playerName: opPlayer.trim(),
+        notes: opDetail || (incidentType === "goal" ? "Gol pertandingan" : "Catatan insiden"),
+      });
+      const result = saved.result as { incident_id?: string; home_score?: number; away_score?: number } | null;
+      const persistedIncident = result?.incident_id ? { ...incident, id: result.incident_id } : incident;
+      setIncidents((current) => [persistedIncident, ...current]);
 
-    void broadcastMatchIncident(incident);
+      if (activeMatchId) {
+        await broadcastMatchIncident(activeMatchId, persistedIncident);
+        await broadcastMatchScore(activeMatchId, result?.home_score ?? homeScore, result?.away_score ?? awayScore);
+      }
+      setHomeScore(result?.home_score ?? homeScore);
+      setAwayScore(result?.away_score ?? awayScore);
 
-    void saveMatchIncidentForActiveMatch({
-      team: opTeam,
-      minute: opMinute,
-      incidentType,
-      playerName: opPlayer.trim(),
-      notes: opDetail || (incidentType === "goal" ? "Gol pertandingan" : "Catatan insiden"),
-    }).catch((error) => {
+      if (incidentType === "goal") toast.success(`Gol tersimpan untuk ${opTeam === "home" ? "Garuda Muda" : "Saint Prima"} pada menit ${opMinute}'`);
+      if (incidentType === "yellow" || incidentType === "red") toast.success(`Kartu ${incidentType === "yellow" ? "kuning" : "merah"} tersimpan untuk ${opPlayer}`);
+      if (incidentType === "sub") toast.success(`Pergantian pemain tersimpan: ${opPlayer} pada menit ${opMinute}'`);
+    } catch (error) {
       console.warn("[Matchday] Gagal menyimpan insiden ke cloud:", error);
       toast.error("Insiden belum tersimpan ke cloud", { description: error instanceof Error ? error.message : "Coba kembali." });
-    });
-
-    if (incidentType === "goal") {
-      const nextHome = opTeam === "home" ? homeScore + 1 : homeScore;
-      const nextAway = opTeam === "away" ? awayScore + 1 : awayScore;
-      void broadcastMatchScore(nextHome, nextAway);
+      return;
     }
-
-    if (incidentType === "goal") toast.success(`Gol dicatat untuk ${opTeam === "home" ? "Garuda Muda" : "Saint Prima"} pada menit ${opMinute}'`);
-    if (incidentType === "yellow" || incidentType === "red") toast.warning(`Kartu ${incidentType === "yellow" ? "kuning" : "merah"} diberikan kepada ${opPlayer}`);
-    if (incidentType === "sub") toast.info(`Pergantian pemain: ${opPlayer} pada menit ${opMinute}'`);
 
     setOperatorModal(null);
     setOpPlayer("");

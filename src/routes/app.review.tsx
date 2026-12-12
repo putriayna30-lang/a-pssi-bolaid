@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RoleKey, Status } from "@/lib/boladid-data";
-import { fetchPendingAuditReviewRequests, getVerificationDocumentPreview, submitReviewDecision, type AuditReviewRequest } from "@/lib/data-adapter";
+import { fetchPendingAuditReviewRequests, fetchPendingCompetitionReviews, getVerificationDocumentPreview, reviewCompetition, submitReviewDecision, type AuditReviewRequest, type CompetitionReviewItem } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/review")({
@@ -18,9 +18,11 @@ export const Route = createFileRoute("/app/review")({
 function Page() {
   const { role } = useRole();
   const [items, setItems] = useState<AuditReviewRequest[]>([]);
+  const [competitionItems, setCompetitionItems] = useState<CompetitionReviewItem[]>([]);
   const [selId, setSelId] = useState("");
   const [category, setCategory] = useState<"ssb_legal" | "player" | "other">("ssb_legal");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isReviewingCompetition, setIsReviewingCompetition] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [reviewNotes, setReviewNotes] = useState("");
   const [previewDocument, setPreviewDocument] = useState<{ name: string; url: string; contentType: string } | null>(null);
@@ -38,18 +40,39 @@ function Page() {
     }
     let active = true;
     setIsLoading(true);
-    void fetchPendingAuditReviewRequests(reviewerRole)
-      .then((requests) => {
+    void Promise.all([
+      fetchPendingAuditReviewRequests(reviewerRole),
+      reviewerRole === "pssi" || reviewerRole === "admin" ? fetchPendingCompetitionReviews() : Promise.resolve([]),
+    ])
+      .then(([requests, competitions]) => {
         if (!active) return;
         setItems(requests);
         setSelId(requests[0]?.id ?? "");
         setCategory(requests[0]?.category ?? "ssb_legal");
+        setCompetitionItems(competitions);
       })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
   }, [reviewerRole]);
+
+  const decideCompetition = async (item: CompetitionReviewItem, decision: "approved" | "revision" | "rejected") => {
+    setIsReviewingCompetition(true);
+    try {
+      await reviewCompetition({ competitionId: item.id, decision, notes: "" });
+      setCompetitionItems((current) => current.filter((competition) => competition.id !== item.id));
+      toast.success(decision === "approved" ? "Kompetisi dipublikasikan" : decision === "revision" ? "Revisi kompetisi diminta" : "Kompetisi ditolak", {
+        description: "Keputusan tersimpan di database dan audit_logs.",
+      });
+    } catch (error) {
+      toast.error("Keputusan kompetisi belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    } finally {
+      setIsReviewingCompetition(false);
+    }
+  };
 
   const decide = async (status: Status, msg: string) => {
     if (!sel || !reviewerRole || !sel.organizationId || (status !== "verified" && status !== "revision" && status !== "rejected")) return;
@@ -125,6 +148,18 @@ function Page() {
   return (
     <>
       <PageHeader title={role === "apssi" ? "Review Permohonan ASPROV" : "Verifikasi Permohonan PSSI"} subtitle="Berkas hanya tampil sesuai wilayah assignment dan hak akses reviewer." />
+      {(role === "pssi" || role === "admin") && <Panel title="Review Draf Kompetisi" subtitle="Kompetisi baru hanya dibuka setelah keputusan reviewer tersimpan.">
+        {isLoading ? <p className="py-3 text-sm text-muted-foreground">Memuat draf kompetisi…</p> : competitionItems.length === 0 ? <p className="py-3 text-sm text-muted-foreground">Tidak ada draf kompetisi yang menunggu review.</p> : <ul className="divide-y">
+          {competitionItems.map((competition) => <li key={competition.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div><div className="font-semibold">{competition.name}</div><div className="text-xs text-muted-foreground">{competition.organizerName} · {competition.ageCategory} · {competition.startDate} – {competition.endDate}</div></div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={isReviewingCompetition} onClick={() => void decideCompetition(competition, "approved")}>Setujui & Publikasikan</Button>
+              <Button size="sm" variant="outline" disabled={isReviewingCompetition} onClick={() => void decideCompetition(competition, "revision")}>Minta Revisi</Button>
+              <Button size="sm" variant="destructive" disabled={isReviewingCompetition} onClick={() => void decideCompetition(competition, "rejected")}>Tolak</Button>
+            </div>
+          </li>)}
+        </ul>}
+      </Panel>}
       <Tabs value={category} onValueChange={(value) => { setCategory(value as typeof category); setReviewNotes(""); }}>
         <TabsList className="grid h-auto w-full max-w-3xl grid-cols-1 sm:grid-cols-3">
           <TabsTrigger value="ssb_legal">Keabsahan SSB ({categoryCount("ssb_legal")})</TabsTrigger>
