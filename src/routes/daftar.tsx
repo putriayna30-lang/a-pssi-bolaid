@@ -1,57 +1,359 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Award, Building2, Scale, Trophy, User, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
 import { Button } from "@/components/ui/button";
 import { useRole } from "@/components/boladid/role-context";
-import { registerPlayer } from "@/lib/data-adapter";
+import {
+  academyRegistrationInput,
+  coachRegistrationInput,
+  competitionRegistrationInput,
+  parentRegistrationInput,
+  refereeRegistrationInput,
+  registrationInput,
+  type RegistrableRole,
+} from "@/lib/player-input";
+import { registerAccount } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/daftar")({
-  head: () => ({ meta: [
-    { title: "Daftar Pemain — A-PSSI BoladID" },
-    { name: "description", content: "Daftarkan akun pemain dan Football ID pribadi di A-PSSI BoladID." },
-    { property: "og:title", content: "Daftar Pemain — A-PSSI BoladID" },
-    { property: "og:description", content: "Pendaftaran pemain dengan identitas pribadi dan pemeriksaan dokumen." },
-    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
-  ] }), component: Page,
+  head: () => ({
+    meta: [
+      { title: "Daftar — A-PSSI BoladID" },
+      { name: "description", content: "Buat akun A-PSSI BoladID untuk pemain, orang tua, pelatih, akademi, wasit, atau panitia kompetisi." },
+      { property: "og:title", content: "Daftar — A-PSSI BoladID" },
+      { property: "og:description", content: "Pilih peran dan buat akun A-PSSI BoladID." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Page,
 });
+
+const REGISTRATION_ROLES = [
+  { role: "player", title: "Pemain Sepak Bola", subtitle: "Football ID, paspor digital, & jejak karir", icon: User },
+  { role: "parent", title: "Orang Tua / Wali", subtitle: "Safeguarding, izin medis & pantau anak", icon: Users },
+  { role: "coach", title: "Pelatih Berlisensi", subtitle: "KTA APSSI, jam CPD & ruang taktis tim", icon: Award },
+  { role: "academy", title: "Akademi / SSB", subtitle: "Legalitas, kelompok usia & akreditasi", icon: Building2 },
+  { role: "referee", title: "Wasit Pertandingan", subtitle: "Surat tugas laga, BAP online & honor", icon: Scale },
+  { role: "competition", title: "Panitia Kompetisi", subtitle: "Turnamen, screening tim & disiplin", icon: Trophy },
+] satisfies Array<{
+  role: RegistrableRole;
+  title: string;
+  subtitle: string;
+  icon: typeof User;
+}>;
+
+const registrationSchemas = {
+  player: registrationInput,
+  parent: parentRegistrationInput,
+  coach: coachRegistrationInput,
+  academy: academyRegistrationInput,
+  referee: refereeRegistrationInput,
+  competition: competitionRegistrationInput,
+};
+
+const ACCOUNT_FIELDS = registrationInput.pick({
+  fullName: true,
+  email: true,
+  password: true,
+  phone: true,
+});
+
+type RegistrationValues = {
+  fullName: string;
+  email: string;
+  password: string;
+  phone: string;
+  nik: string;
+  nisn: string;
+  birthDate: string;
+  birthPlace: string;
+  gender: string;
+  relationship: string;
+  licenseLevel: string;
+  ktaNumber: string;
+  dpdRegion: string;
+  orgName: string;
+  city: string;
+  province: string;
+  asprovOrigin: string;
+  organizerName: string;
+};
+
+const INITIAL_VALUES: RegistrationValues = {
+  fullName: "",
+  email: "",
+  password: "",
+  phone: "",
+  nik: "",
+  nisn: "",
+  birthDate: "",
+  birthPlace: "",
+  gender: "L",
+  relationship: "",
+  licenseLevel: "",
+  ktaNumber: "",
+  dpdRegion: "",
+  orgName: "",
+  city: "",
+  province: "",
+  asprovOrigin: "",
+  organizerName: "",
+};
 
 function Page() {
   const navigate = useNavigate();
   const { refreshRoles } = useRole();
+  const [selectedRole, setSelectedRole] = useState<RegistrableRole | null>(null);
+  const [values, setValues] = useState<RegistrationValues>(INITIAL_VALUES);
+  const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [step, setStep] = useState(0);
-  const [values, setValues] = useState({ fullName: "", email: "", password: "", phone: "", nik: "", nisn: "", birthDate: "", birthPlace: "", gender: "L" });
-  const field = (key: keyof typeof values, label: string, type = "text", required = true) => <label className="block text-sm font-medium">{label}<input className={inputCls + " mt-1.5"} type={type} required={required} value={values[key]} onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} {...(key === "password" ? { minLength: 8, autoComplete: "new-password" } : {})} {...(key === "nik" ? { pattern: "[0-9]{16}", maxLength: 16, inputMode: "numeric" as const } : {})} {...(key === "nisn" ? { pattern: "[0-9]{10}", maxLength: 10, inputMode: "numeric" as const } : {})} /></label>;
-  const submit = async (event: FormEvent) => {
+
+  const updateValue = (key: keyof RegistrationValues, value: string) => {
+    setValues((current) => ({ ...current, [key]: value }));
+  };
+
+  const showValidationError = (issues: Array<{ message: string }>) => {
+    setError(issues[0]?.message ?? "Periksa kembali data yang dimasukkan.");
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (step === 0) { setStep(1); return; }
-    setBusy(true); setError("");
+    setError("");
+
+    if (step === 0) {
+      if (!selectedRole) {
+        setError("Pilih peran untuk melanjutkan.");
+        return;
+      }
+      setStep(1);
+      return;
+    }
+
+    if (step === 1) {
+      const accountResult = ACCOUNT_FIELDS.safeParse(values);
+      if (!accountResult.success) {
+        showValidationError(accountResult.error.issues);
+        return;
+      }
+      setStep(2);
+      return;
+    }
+
+    if (!selectedRole) {
+      setStep(0);
+      setError("Pilih peran pendaftaran terlebih dahulu.");
+      return;
+    }
+
+    const registrationResult = registrationSchemas[selectedRole].safeParse(values);
+    if (!registrationResult.success) {
+      showValidationError(registrationResult.error.issues);
+      return;
+    }
+
+    setBusy(true);
     try {
-      const result = await registerPlayer(values);
+      const result = await registerAccount(selectedRole, values);
       if (result.session) {
-        await refreshRoles("player");
-        toast.success("Akun pemain berhasil dibuat. Identitas menunggu pemeriksaan.");
+        await refreshRoles(selectedRole);
+        const roleTitle = REGISTRATION_ROLES.find((item) => item.role === selectedRole)?.title;
+        toast.success(selectedRole === "player"
+          ? "Akun pemain berhasil dibuat. Identitas menunggu pemeriksaan."
+          : `Akun ${roleTitle ?? "BoladID"} berhasil dibuat.`);
         await navigate({ to: "/app" });
       } else {
-        toast.success("Periksa email untuk mengonfirmasi akun sebelum masuk.");
+        toast.info("Periksa email untuk mengonfirmasi akun sebelum masuk.");
         await navigate({ to: "/masuk" });
       }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pendaftaran belum berhasil. Coba kembali."); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Pendaftaran belum berhasil. Coba kembali.");
+    } finally {
+      setBusy(false);
+    }
   };
-  return <AuthLayout title="Daftar Pemain" subtitle="Satu akun, satu Football ID pribadi.">
-    <ol className="mb-6 flex gap-4 text-sm"><li className={step === 0 ? "font-semibold text-primary" : "text-muted-foreground"}>1. Akun</li><li className={step === 1 ? "font-semibold text-primary" : "text-muted-foreground"}>2. Identitas pemain</li></ol>
-    <form onSubmit={submit} className="space-y-4">
-      {step === 0 ? <>{field("fullName", "Nama lengkap sesuai dokumen")}{field("email", "Email", "email")}{field("password", "Kata sandi", "password")}{field("phone", "Nomor telepon", "tel")}</> : <>
-        {field("nik", "NIK (16 digit)")}{field("nisn", "NISN (opsional)", "text", false)}
-        <div className="grid gap-4 sm:grid-cols-2">{field("birthDate", "Tanggal lahir", "date")}{field("birthPlace", "Tempat lahir")}</div>
-        <label className="block text-sm font-medium">Jenis kelamin<select className={inputCls + " mt-1.5"} value={values.gender} onChange={(event) => setValues((current) => ({ ...current, gender: event.target.value }))}><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></label>
-        <p className="text-xs text-muted-foreground">Identitas menunggu pemeriksaan dokumen. Klaim identitas lama dan akses staf harus melalui pengelola.</p>
-      </>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex gap-3">{step === 1 && <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(0)}>Kembali</Button>}<Button type="submit" className="min-h-11 flex-1" disabled={busy}>{busy ? "Mendaftarkan…" : step === 0 ? "Lanjut" : "Daftar Akun Pemain"}</Button></div>
-    </form><p className="mt-6 text-center text-sm text-muted-foreground">Sudah punya akun? <Link to="/masuk" className="font-semibold text-primary">Masuk</Link></p>
-  </AuthLayout>;
+
+  const textField = (
+    key: keyof RegistrationValues,
+    label: string,
+    type = "text",
+    options: { required?: boolean; inputMode?: "numeric" | "text"; maxLength?: number; pattern?: string } = {},
+  ) => (
+    <label className="block text-sm font-medium" htmlFor={`registration-${key}`}>
+      {label}
+      <input
+        id={`registration-${key}`}
+        name={key}
+        className={`${inputCls} mt-1.5 min-h-[48px]`}
+        type={type}
+        required={options.required ?? true}
+        value={values[key]}
+        onChange={(event) => updateValue(key, event.target.value)}
+        inputMode={options.inputMode}
+        maxLength={options.maxLength}
+        pattern={options.pattern}
+        autoComplete={key === "password" ? "new-password" : undefined}
+        minLength={key === "password" ? 8 : undefined}
+      />
+    </label>
+  );
+
+  const selectField = (
+    key: keyof RegistrationValues,
+    label: string,
+    options: Array<{ value: string; label: string }>,
+  ) => (
+    <label className="block text-sm font-medium" htmlFor={`registration-${key}`}>
+      {label}
+      <select
+        id={`registration-${key}`}
+        name={key}
+        className={`${inputCls} mt-1.5 min-h-[48px]`}
+        required
+        value={values[key]}
+        onChange={(event) => updateValue(key, event.target.value)}
+      >
+        <option value="" disabled>Pilih {label.toLowerCase()}</option>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+  );
+
+  return (
+    <AuthLayout title="Buat akun BoladID" subtitle="Satu identitas, peran yang sesuai perjalanan Anda.">
+      <ol aria-label="Langkah pendaftaran" className="mb-6 grid grid-cols-3 gap-2 text-xs sm:text-sm">
+        {["Pilih peran", "Data akun", "Profil peran"].map((label, index) => (
+          <li key={label} aria-current={step === index ? "step" : undefined} className={`border-b-2 pb-2 ${step === index ? "border-primary font-semibold text-primary" : step > index ? "border-accent text-accent" : "border-border text-muted-foreground"}`}>
+            <span className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary">{index + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
+
+      <form onSubmit={submit} className="space-y-4">
+        {step === 0 && (
+          <>
+            <fieldset>
+              <legend className="mb-3 text-sm font-semibold">Saya mendaftar sebagai</legend>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                {REGISTRATION_ROLES.map(({ role, title, subtitle, icon: Icon }) => {
+                  const selected = selectedRole === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => { setSelectedRole(role); setError(""); }}
+                      className={`flex min-h-32 flex-col items-start justify-between rounded-lg border-2 p-3 text-left transition-colors sm:p-4 ${selected ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/60 hover:bg-primary/5"}`}
+                    >
+                      <Icon aria-hidden="true" className="mb-3 size-5 text-primary" />
+                      <span className="text-sm font-semibold leading-tight">{title}</span>
+                      <span className="mt-1 text-xs leading-snug text-muted-foreground">{subtitle}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {selectedRole && <p className="text-sm text-muted-foreground">Pilihan: <span className="font-semibold text-primary">{REGISTRATION_ROLES.find((item) => item.role === selectedRole)?.title}</span></p>}
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            {textField("fullName", "Nama Lengkap")}
+            {textField("email", "Email", "email")}
+            {textField("password", "Kata Sandi", "password")}
+            {textField("phone", "Nomor HP / WhatsApp", "tel", { inputMode: "numeric" })}
+          </>
+        )}
+
+        {step === 2 && selectedRole === "player" && (
+          <>
+            {textField("nik", "NIK (16 digit)", "text", { inputMode: "numeric", maxLength: 16, pattern: "[0-9]{16}" })}
+            {textField("nisn", "NISN (opsional)", "text", { required: false, inputMode: "numeric", maxLength: 10, pattern: "[0-9]{10}" })}
+            <div className="grid gap-4 sm:grid-cols-2">
+              {textField("birthDate", "Tanggal Lahir", "date")}
+              {textField("birthPlace", "Tempat Lahir")}
+            </div>
+            {selectField("gender", "Jenis Kelamin", [
+              { value: "L", label: "Laki-laki" },
+              { value: "P", label: "Perempuan" },
+            ])}
+            <p className="text-xs text-muted-foreground">Identitas pemain menunggu pemeriksaan dokumen.</p>
+          </>
+        )}
+
+        {step === 2 && selectedRole === "parent" && (
+          <>
+            {textField("nik", "NIK Wali (16 digit)", "text", { inputMode: "numeric", maxLength: 16, pattern: "[0-9]{16}" })}
+            {selectField("relationship", "Hubungan dengan anak", [
+              { value: "Ayah", label: "Ayah" },
+              { value: "Ibu", label: "Ibu" },
+              { value: "Wali Sah", label: "Wali Sah" },
+            ])}
+          </>
+        )}
+
+        {step === 2 && selectedRole === "coach" && (
+          <>
+            {selectField("licenseLevel", "Tingkat Lisensi", [
+              { value: "Lisensi D Nasional", label: "Lisensi D Nasional" },
+              { value: "Lisensi C PSSI/AFC", label: "Lisensi C PSSI/AFC" },
+              { value: "Lisensi B PSSI/AFC", label: "Lisensi B PSSI/AFC" },
+              { value: "Lisensi A PSSI/AFC", label: "Lisensi A PSSI/AFC" },
+              { value: "AFC Pro", label: "AFC Pro" },
+            ])}
+            {textField("ktaNumber", "No. KTA APSSI (opsional)", "text", { required: false })}
+            {textField("dpdRegion", "Wilayah DPD")}
+          </>
+        )}
+
+        {step === 2 && selectedRole === "academy" && (
+          <>
+            {textField("orgName", "Nama Resmi SSB / Akademi")}
+            {textField("city", "Kota Domisili")}
+            {textField("province", "Provinsi")}
+          </>
+        )}
+
+        {step === 2 && selectedRole === "referee" && (
+          <>
+            {selectField("licenseLevel", "Tingkat Lisensi Wasit", [
+              { value: "C3 Kab/Kota", label: "C3 Kab/Kota" },
+              { value: "C2 Provinsi", label: "C2 Provinsi" },
+              { value: "C1 Nasional", label: "C1 Nasional" },
+              { value: "FIFA", label: "FIFA" },
+            ])}
+            {textField("asprovOrigin", "Asal Pengcab / Asprov PSSI")}
+          </>
+        )}
+
+        {step === 2 && selectedRole === "competition" && (
+          <>
+            {textField("organizerName", "Nama Badan / Panitia Penyelenggara")}
+            {textField("city", "Kota Operasional")}
+          </>
+        )}
+
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+        <div className="flex gap-3">
+          {step > 0 && (
+            <Button type="button" variant="outline" className="min-h-[48px] flex-1" disabled={busy} onClick={() => { setError(""); setStep((current) => current - 1); }}>
+              Kembali
+            </Button>
+          )}
+          <Button type="submit" className="min-h-[48px] flex-1" disabled={busy || (step === 0 && !selectedRole)}>
+            {busy ? "Mendaftarkan…" : step === 0 ? "Lanjutkan ke Data Akun" : step === 1 ? "Lanjut ke Profil Peran" : "Buat Akun"}
+          </Button>
+        </div>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Sudah punya akun? <Link to="/masuk" className="font-semibold text-primary">Masuk</Link>
+      </p>
+    </AuthLayout>
+  );
 }

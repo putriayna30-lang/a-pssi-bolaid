@@ -1,5 +1,15 @@
 import { readPlayerWorkspace, savePlayerAttendance } from "@/lib/player.functions";
-import { hashIdentity, registrationInput, type PlayerAttendanceInput } from "@/lib/player-input";
+import {
+  academyRegistrationInput,
+  coachRegistrationInput,
+  competitionRegistrationInput,
+  hashIdentity,
+  parentRegistrationInput,
+  refereeRegistrationInput,
+  registrationInput,
+  type PlayerAttendanceInput,
+  type RegistrableRole,
+} from "@/lib/player-input";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -128,20 +138,100 @@ export async function fetchPlayerProfile(): Promise<PlayerProfile | null> {
   return mapPlayerProfile(await fetchPlayerDashboardData());
 }
 
-export async function registerPlayer(input: unknown) {
-  const data = registrationInput.parse(input);
-  const nikHash = await hashIdentity(data.nik);
+export async function registerAccount(role: RegistrableRole, input: Record<string, unknown>) {
+  const credentials = registrationInput.pick({ email: true, password: true }).parse(input);
+  let metadata: Record<string, unknown>;
+
+  switch (role) {
+    case "player": {
+      const data = registrationInput.parse(input);
+      metadata = {
+        full_name: data.fullName,
+        phone: data.phone,
+        registration_role: role,
+        nik_hash: await hashIdentity(data.nik),
+        nisn: data.nisn,
+        birth_date: data.birthDate,
+        birth_place: data.birthPlace,
+        gender: data.gender,
+      };
+      break;
+    }
+    case "parent": {
+      const data = parentRegistrationInput.parse(input);
+      metadata = {
+        full_name: data.fullName,
+        phone: data.phone,
+        registration_role: role,
+        guardian_nik: data.nik,
+        relationship: data.relationship,
+      };
+      break;
+    }
+    case "coach": {
+      const data = coachRegistrationInput.parse(input);
+      metadata = {
+        full_name: data.fullName,
+        phone: data.phone,
+        registration_role: role,
+        license_level: data.licenseLevel,
+        kta_number: data.ktaNumber,
+        dpd_region: data.dpdRegion,
+      };
+      break;
+    }
+    case "academy": {
+      const data = academyRegistrationInput.parse(input);
+      metadata = {
+        full_name: data.fullName,
+        phone: data.phone,
+        registration_role: role,
+        org_name: data.orgName,
+        city: data.city,
+        province: data.province,
+      };
+      break;
+    }
+    case "referee": {
+      const data = refereeRegistrationInput.parse(input);
+      metadata = {
+        full_name: data.fullName,
+        phone: data.phone,
+        registration_role: role,
+        license_level: data.licenseLevel,
+        asprov_origin: data.asprovOrigin,
+      };
+      break;
+    }
+    case "competition": {
+      const data = competitionRegistrationInput.parse(input);
+      metadata = {
+        full_name: data.fullName,
+        phone: data.phone,
+        registration_role: role,
+        organizer_name: data.organizerName,
+        city: data.city,
+      };
+      break;
+    }
+    default:
+      throw new Error("Peran pendaftaran tidak didukung.");
+  }
+
   const result = await supabase.auth.signUp({
-    email: data.email, password: data.password,
+    email: credentials.email,
+    password: credentials.password,
     options: {
       emailRedirectTo: `${window.location.origin}/masuk`,
-      data: { full_name: data.fullName, phone: data.phone, registration_role: "player",
-        nik_hash: nikHash, nisn: data.nisn, birth_date: data.birthDate,
-        birth_place: data.birthPlace, gender: data.gender },
+      data: metadata,
     },
   });
   if (result.error) throw new Error(result.error.message);
   return result.data;
+}
+
+export async function registerPlayer(input: unknown) {
+  return registerAccount("player", input as Record<string, unknown>);
 }
 
 export async function submitPlayerAttendance(input: PlayerAttendanceInput) {

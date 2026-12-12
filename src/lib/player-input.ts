@@ -23,6 +23,55 @@ export const registrationInput = z.object({
   gender: z.enum(["L", "P"]),
 });
 
+export const parentRegistrationInput = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: z.string().email(),
+  password: z.string().min(8),
+  phone: z.string().trim().max(30),
+  nik: z.string().regex(/^\d{16}$/, "NIK wali wajib 16 digit angka"),
+  relationship: z.enum(["Ayah", "Ibu", "Wali Sah"]),
+});
+
+export const coachRegistrationInput = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: z.string().email(),
+  password: z.string().min(8),
+  phone: z.string().trim().max(30),
+  licenseLevel: z.string().min(1, "Pilih lisensi kepelatihan"),
+  ktaNumber: z.string().trim().optional(),
+  dpdRegion: z.string().trim().min(2, "Provinsi/wilayah DPD wajib diisi"),
+});
+
+export const academyRegistrationInput = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: z.string().email(),
+  password: z.string().min(8),
+  phone: z.string().trim().max(30),
+  orgName: z.string().trim().min(3, "Nama SSB/Akademi minimal 3 karakter"),
+  city: z.string().trim().min(2, "Kota domisili wajib diisi"),
+  province: z.string().trim().min(2, "Provinsi wajib diisi"),
+});
+
+export const refereeRegistrationInput = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: z.string().email(),
+  password: z.string().min(8),
+  phone: z.string().trim().max(30),
+  licenseLevel: z.string().min(1, "Pilih lisensi wasit"),
+  asprovOrigin: z.string().trim().min(2, "Asal Pengcab/Asprov PSSI wajib diisi"),
+});
+
+export const competitionRegistrationInput = z.object({
+  fullName: z.string().trim().min(2).max(200),
+  email: z.string().email(),
+  password: z.string().min(8),
+  phone: z.string().trim().max(30),
+  organizerName: z.string().trim().min(3, "Nama badan/asosiasi penyelenggara minimal 3 karakter"),
+  city: z.string().trim().min(2, "Kota operasional wajib diisi"),
+});
+
+export type RegistrableRole = "player" | "parent" | "coach" | "academy" | "referee" | "competition";
+
 export async function hashIdentity(nik: string) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nik));
   return Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, "0")).join("");
