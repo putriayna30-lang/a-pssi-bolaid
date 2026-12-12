@@ -29,6 +29,7 @@ import {
   type SSBAgeGroup,
   type SSBCurriculumItem,
   type ClubPlayer,
+  type EPACategory,
   type RoleKey,
 } from "@/lib/boladid-data";
 
@@ -445,6 +446,7 @@ export interface TeamRosterPlayer {
 export async function fetchTeamWorkspaceData() {
   const emptyWorkspace = {
     hasCloudData: false,
+    teamId: "",
     teamName: "Tim belum terhubung",
     ageCategory: "",
     rosterCount: null as number | null,
@@ -505,6 +507,7 @@ export async function fetchTeamWorkspaceData() {
 
     return {
       hasCloudData: true,
+      teamId: team.id,
       teamName: team.name,
       ageCategory: team.age_category,
       rosterCount: rosterResult.error ? null : roster.length,
@@ -1044,11 +1047,57 @@ export async function submitSSBLegalVerification(input: SSBDetailProfileInput): 
   }
 }
 
+export interface CreateTeamInput {
+  ageCategory: string;
+  name?: string;
+}
+
+export async function createOrganizationAgeGroupTeam(input: CreateTeamInput): Promise<{ id: string; name: string }> {
+  const { data, error } = await supabase.rpc("create_organization_team", {
+    _age_category: input.ageCategory,
+    _team_name: input.name ?? `Tim ${input.ageCategory}`,
+  });
+  if (error) throw new Error(error.message);
+  const result = toJsonObject(data);
+  return {
+    id: typeof result["id"] === "string" ? result["id"] : "",
+    name: typeof result["name"] === "string" ? result["name"] : input.ageCategory,
+  };
+}
+
+export interface AssignPlayerRosterInput {
+  teamId: string;
+  bidNumber: string;
+  jerseyNumber: number;
+  position: string;
+}
+
+export async function assignPlayerToTeamRoster(input: AssignPlayerRosterInput): Promise<{
+  rosterId: string;
+  bidNumber: string;
+}> {
+  const { data, error } = await supabase.rpc("assign_player_to_team_roster", {
+    _team_id: input.teamId,
+    _bid_number: input.bidNumber.trim(),
+    _jersey_number: input.jerseyNumber,
+    _position: input.position,
+  });
+  if (error) throw new Error(error.message);
+  const result = toJsonObject(data);
+  return {
+    rosterId: typeof result["roster_id"] === "string" ? result["roster_id"] : "",
+    bidNumber: typeof result["bid_number"] === "string" ? result["bid_number"] : input.bidNumber,
+  };
+}
+
 export async function submitSSBPlayerRegistration(input: SSBPlayerRegistrationInput): Promise<{
   requestId: string;
   footballId: string;
   bidNumber: string;
 }> {
+  if (input.documents.length < 4) {
+    throw new Error("Lengkapi 4 dokumen verifikasi: Akta/KIA, Kartu Keluarga, Rapor/NISN, dan Pas Foto.");
+  }
   const workspace = await fetchOrganizationWorkspace("academy");
   if (!workspace) throw new Error("Organisasi akademi belum ditautkan ke akun ini.");
   if (!/^\d{16}$/.test(input.nik) || !/^\d{10}$/.test(input.nisn)) {
@@ -1320,12 +1369,18 @@ export interface ClubWorkspaceProfile {
   isVerified: boolean;
 }
 
+export interface ClubTeamOption {
+  id: string;
+  category: EPACategory;
+}
+
 export async function fetchClubWorkspaceData(): Promise<{
   profile: ClubWorkspaceProfile | null;
   squad: ClubPlayer[];
+  teams: ClubTeamOption[];
   hasCloudData: boolean;
 }> {
-  const emptyWorkspace = { profile: null, squad: [], hasCloudData: false };
+  const emptyWorkspace = { profile: null, squad: [], teams: [] as ClubTeamOption[], hasCloudData: false };
 
   try {
     const workspace = await fetchOrganizationWorkspace("club");
@@ -1342,7 +1397,7 @@ export async function fetchClubWorkspaceData(): Promise<{
       .from("teams")
       .select("id, age_category, rosters(id, jersey_number, position, is_active, football_ids(bid_number, user_id))")
       .eq("organization_id", organization.id);
-    if (teamsError || !teamsData) return { profile, squad: [], hasCloudData: true };
+    if (teamsError || !teamsData) return { profile, squad: [], teams: [], hasCloudData: true };
 
     const rosterRows = teamsData.flatMap((team) =>
       (team.rosters ?? []).flatMap((roster) => {
@@ -1375,7 +1430,13 @@ export async function fetchClubWorkspaceData(): Promise<{
       status: roster.is_active ? "active" : "inactive",
     }));
 
-    return { profile, squad, hasCloudData: true };
+    const teams = teamsData.flatMap((team) => {
+      const category = team.age_category.toUpperCase();
+      return category === "U-16" || category === "U-18" || category === "U-20"
+        ? [{ id: team.id, category: category as EPACategory }]
+        : [];
+    });
+    return { profile, squad, teams, hasCloudData: true };
   } catch {
     return emptyWorkspace;
   }

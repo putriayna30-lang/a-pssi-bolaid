@@ -55,6 +55,7 @@ import {
   registerAcademyOrganization,
   submitSSBLegalVerification,
   submitSSBPlayerRegistration,
+  createOrganizationAgeGroupTeam,
   submitAcademyUpgradeRequest,
   submitStudentTransfer,
   updateAcademyOrganizationProfile,
@@ -318,6 +319,10 @@ function AcademyWorkspacePage() {
   const [legalFiles, setLegalFiles] = useState<Partial<Record<SSBLegalDocumentType, File>>>({});
   const [isSubmittingLegal, setIsSubmittingLegal] = useState(false);
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [isAddTeamOpen, setIsAddTeamOpen] = useState(false);
+  const [teamAgeCategory, setTeamAgeCategory] = useState("KU-10");
+  const [teamName, setTeamName] = useState("");
+  const [isCreatingTeam, setIsCreatingTeam] = useState(false);
   const [playerRegistrationStep, setPlayerRegistrationStep] = useState(1);
   const [isSubmittingPlayer, setIsSubmittingPlayer] = useState(false);
   const [playerForm, setPlayerForm] = useState<Omit<SSBPlayerRegistrationInput, "documents">>({
@@ -422,6 +427,30 @@ function AcademyWorkspacePage() {
     setCurriculums(res.curriculums);
     setAgeGroups(res.ageGroups);
     setHasCloudData(res.hasCloudData);
+  };
+
+  const handleCreateTeam = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsCreatingTeam(true);
+    try {
+      const name = teamName.trim();
+      if (name) {
+        await createOrganizationAgeGroupTeam({ ageCategory: teamAgeCategory, name });
+      } else {
+        await createOrganizationAgeGroupTeam({ ageCategory: teamAgeCategory });
+      }
+      await refreshAcademyWorkspace();
+      setIsAddTeamOpen(false);
+      setTeamName("");
+      setTeamAgeCategory("KU-10");
+      toast.success("Kelompok usia berhasil ditambahkan.");
+    } catch (error) {
+      toast.error("Kelompok usia belum tersimpan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    } finally {
+      setIsCreatingTeam(false);
+    }
   };
 
   const handleLegalVerificationSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -778,7 +807,7 @@ function AcademyWorkspacePage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={openAddStudentDialog} disabled={ageGroups.length === 0}><Plus />Tambah Pemain</Button>
-              <Button variant="outline" size="sm" onClick={() => toast.info("Penambahan kelompok usia memerlukan persetujuan Admin Akademi.")}><Plus />Tambah Kelompok Usia</Button>
+              <Button variant="outline" size="sm" onClick={() => setIsAddTeamOpen(true)}><Plus />Tambah Kelompok Usia</Button>
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -1010,6 +1039,39 @@ function AcademyWorkspacePage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={isAddTeamOpen} onOpenChange={setIsAddTeamOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tambah Kelompok Usia</DialogTitle>
+            <DialogDescription>Buat tim pembinaan baru untuk organisasi akademi.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreateTeam} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Kategori Usia
+              <Select value={teamAgeCategory} onValueChange={setTeamAgeCategory}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"].map((category) => (
+                    <SelectItem key={category} value={category}>{category}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Nama Tim
+              <Input value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Contoh: U-12 Garuda Sakti" />
+            </label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAddTeamOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isCreatingTeam}>
+                {isCreatingTeam ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}
+                Tambahkan Tim
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
@@ -1036,11 +1098,15 @@ function AcademyWorkspacePage() {
             </div>}
             {playerRegistrationStep === 3 && <div className="grid gap-4 sm:grid-cols-2">
               {playerDocumentTypes.map(({ type, label }) => <DocumentUploadField key={type} label={label} file={playerFiles[type] ?? null} disabled={isSubmittingPlayer} onChange={(file) => setPlayerFiles((current) => ({ ...current, [type]: file ?? undefined }))} />)}
+              <Badge variant={playerDocumentTypes.filter(({ type }) => Boolean(playerFiles[type])).length === 4 ? "secondary" : "outline"} className="w-fit sm:col-span-2">
+                {playerDocumentTypes.filter(({ type }) => Boolean(playerFiles[type])).length}/4 Dokumen Terpilih
+              </Badge>
+              {playerDocumentTypes.filter(({ type }) => Boolean(playerFiles[type])).length < 4 && <p className="text-xs text-destructive sm:col-span-2">Lengkapi Akta/KIA, Kartu Keluarga, Rapor/NISN, dan Pas Foto sebelum mengirim.</p>}
               <p className="text-xs text-muted-foreground sm:col-span-2">NIK diproses menjadi hash untuk pencocokan identitas. Berkas hanya dapat dibuka oleh akademi dan reviewer berwenang.</p>
             </div>}
             <DialogFooter className="gap-2 sm:justify-between">
               <Button type="button" variant="outline" onClick={() => playerRegistrationStep === 1 ? setIsAddStudentOpen(false) : setPlayerRegistrationStep((step) => step - 1)}>{playerRegistrationStep === 1 ? "Batal" : "Kembali"}</Button>
-              <Button type="submit" disabled={isSubmittingPlayer || (playerRegistrationStep === 2 && ageGroups.length === 0)}>{isSubmittingPlayer ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}{playerRegistrationStep < 3 ? "Berikutnya" : isSubmittingPlayer ? "Mengirim…" : "Kirim Pendaftaran"}</Button>
+              <Button type="submit" disabled={isSubmittingPlayer || (playerRegistrationStep === 2 && ageGroups.length === 0) || (playerRegistrationStep === 3 && playerDocumentTypes.filter(({ type }) => Boolean(playerFiles[type])).length < 4)}>{isSubmittingPlayer ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}{playerRegistrationStep < 3 ? "Berikutnya" : isSubmittingPlayer ? "Mengirim…" : "Kirim Pendaftaran"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1288,3 +1354,4 @@ function AcademyWorkspacePage() {
     </div>
   );
 }
+

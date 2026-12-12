@@ -8,6 +8,7 @@ import {
   Clock,
   FileCheck2,
   Medal,
+  Plus,
   PlusCircle,
   Search,
   ShieldCheck,
@@ -41,7 +42,7 @@ import {
   type ClubPlayer,
   type EPACategory,
 } from "@/lib/boladid-data";
-import { fetchClubWorkspaceData, submitClubTransfer, type ClubWorkspaceProfile } from "@/lib/data-adapter";
+import { assignPlayerToTeamRoster, fetchClubWorkspaceData, submitClubTransfer, type ClubTeamOption, type ClubWorkspaceProfile } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta = "Manajemen skuad Elite Pro Academy, kepatuhan homegrown, dan mutasi pemain dari SSB.";
@@ -87,6 +88,16 @@ function ClubWorkspacePage() {
   const [transfers, setTransfers] = useState<ClubTransferRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isTransferDialogOpen, setIsTransferDialogOpen] = useState(false);
+  const [isAddEpaPlayerOpen, setIsAddEpaPlayerOpen] = useState(false);
+  const [clubTeams, setClubTeams] = useState<ClubTeamOption[]>([]);
+  const [epaPlayerForm, setEpaPlayerForm] = useState({
+    category: "U-16" as EPACategory,
+    bidNumber: "",
+    jerseyNumber: 1,
+    position: "Gelandang",
+    contractNote: "Youth Trainee",
+  });
+  const [isAddingEpaPlayer, setIsAddingEpaPlayer] = useState(false);
   const [formData, setFormData] = useState({
     footballId: "",
     playerName: "",
@@ -103,6 +114,7 @@ function ClubWorkspacePage() {
         if (!active) return;
         setProfile(res.profile);
         setSquad(res.squad);
+        setClubTeams(res.teams);
         setHasCloudData(res.hasCloudData);
       })
       .finally(() => {
@@ -110,6 +122,46 @@ function ClubWorkspacePage() {
       });
     return () => { active = false; };
   }, []);
+
+  const refreshClubWorkspace = async () => {
+    const res = await fetchClubWorkspaceData();
+    setProfile(res.profile);
+    setSquad(res.squad);
+    setClubTeams(res.teams);
+    setHasCloudData(res.hasCloudData);
+  };
+
+  const handleAddEpaPlayer = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const team = clubTeams.find((item) => item.category === epaPlayerForm.category);
+    if (!team) {
+      toast.error("Tim EPA kategori tersebut belum tersedia.");
+      return;
+    }
+    if (!epaPlayerForm.bidNumber.trim() || epaPlayerForm.jerseyNumber < 1 || epaPlayerForm.jerseyNumber > 99) {
+      toast.error("Lengkapi Football ID dan nomor punggung 1–99.");
+      return;
+    }
+    setIsAddingEpaPlayer(true);
+    try {
+      await assignPlayerToTeamRoster({
+        teamId: team.id,
+        bidNumber: epaPlayerForm.bidNumber,
+        jerseyNumber: epaPlayerForm.jerseyNumber,
+        position: epaPlayerForm.position,
+      });
+      await refreshClubWorkspace();
+      setIsAddEpaPlayerOpen(false);
+      setEpaPlayerForm((current) => ({ ...current, bidNumber: "", jerseyNumber: 1, position: "Gelandang" }));
+      toast.success("Pemain berhasil didaftarkan ke skuad EPA");
+    } catch (error) {
+      toast.error("Pemain belum dapat didaftarkan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    } finally {
+      setIsAddingEpaPlayer(false);
+    }
+  };
 
   const filteredSquad = squad.filter((player) => {
     const matchesCategory = selectedCategory === "ALL" || player.category === selectedCategory;
@@ -410,6 +462,10 @@ function ClubWorkspacePage() {
                     className="h-9 pl-8 text-xs"
                   />
                 </div>
+                <Button size="sm" onClick={() => setIsAddEpaPlayerOpen(true)}>
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Tambah Pemain Skuad EPA
+                </Button>
                 <div
                   className="flex items-center gap-1 rounded-lg border bg-muted/30 p-1"
                   role="group"
@@ -636,6 +692,65 @@ function ClubWorkspacePage() {
           </Panel>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isAddEpaPlayerOpen} onOpenChange={setIsAddEpaPlayerOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tambah Pemain Skuad EPA</DialogTitle>
+            <DialogDescription>Daftarkan pemain ber-Football ID ke tim kelompok usia EPA.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddEpaPlayer} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Kategori Tim
+              <Select value={epaPlayerForm.category} onValueChange={(value) => setEpaPlayerForm((current) => ({ ...current, category: value as EPACategory }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="U-16">Tim EPA U-16</SelectItem>
+                  <SelectItem value="U-18">Tim EPA U-18</SelectItem>
+                  <SelectItem value="U-20">Tim EPA U-20</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Football ID (BID)
+              <Input value={epaPlayerForm.bidNumber} onChange={(event) => setEpaPlayerForm((current) => ({ ...current, bidNumber: event.target.value }))} placeholder="BID-3273-0081-2009" />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Nomor Punggung
+                <Input type="number" min={1} max={99} value={epaPlayerForm.jerseyNumber} onChange={(event) => setEpaPlayerForm((current) => ({ ...current, jerseyNumber: Number(event.target.value) }))} />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium">
+                Posisi
+                <Select value={epaPlayerForm.position} onValueChange={(value) => setEpaPlayerForm((current) => ({ ...current, position: value }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Kiper">Kiper</SelectItem>
+                    <SelectItem value="Bek">Bek</SelectItem>
+                    <SelectItem value="Gelandang">Gelandang</SelectItem>
+                    <SelectItem value="Penyerang">Penyerang</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+            </div>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Catatan Kontrak
+              <Select value={epaPlayerForm.contractNote} onValueChange={(value) => setEpaPlayerForm((current) => ({ ...current, contractNote: value }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Homegrown SSB">Homegrown SSB</SelectItem>
+                  <SelectItem value="EPA Scholarship">EPA Scholarship</SelectItem>
+                  <SelectItem value="Youth Trainee">Youth Trainee</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAddEpaPlayerOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isAddingEpaPlayer}>{isAddingEpaPlayer ? "Mendaftarkan…" : "Daftarkan ke Skuad"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Award, Barcode, ClipboardCheck, Clock, Flame, Plus, Save, Share2, Sparkles, Users, Zap } from "lucide-react";
+import { Award, Barcode, ClipboardCheck, Clock, Flame, Plus, Save, Share2, Sparkles, UserPlus, Users, Zap } from "lucide-react";
 
 import { FieldAttendanceScannerModal } from "@/components/boladid/field-attendance-scanner";
 import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { fetchTeamWorkspaceData, type TeamRosterPlayer } from "@/lib/data-adapter";
+import { assignPlayerToTeamRoster, fetchTeamWorkspaceData, type TeamRosterPlayer } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/team")({
@@ -206,6 +206,11 @@ function Page() {
   const [activeTab, setActiveTab] = useState("tactics");
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
+  const [isAddRosterOpen, setIsAddRosterOpen] = useState(false);
+  const [rosterBidNumber, setRosterBidNumber] = useState("");
+  const [rosterJerseyNumber, setRosterJerseyNumber] = useState(1);
+  const [rosterPosition, setRosterPosition] = useState("Gelandang");
+  const [isAddingRoster, setIsAddingRoster] = useState(false);
   const [evaluatingPlayer, setEvaluatingPlayer] = useState<TeamRosterPlayer | null>(null);
   const [filanesia, setFilanesia] = useState<FilanesiaReport>(initialReport);
   const [phases, setPhases] = useState<TrainingPhase[]>(initialPhases);
@@ -223,6 +228,11 @@ function Page() {
   const [attackingNote, setAttackingNote] = useState(currentFormation.attackingFocus);
   const [defendingNote, setDefendingNote] = useState(currentFormation.defendingFocus);
 
+  const refreshTeamWorkspace = async () => {
+    const data = await fetchTeamWorkspaceData();
+    setWorkspaceData(data);
+  };
+
   useEffect(() => {
     let isMounted = true;
     void fetchTeamWorkspaceData().then((data) => {
@@ -233,6 +243,38 @@ function Page() {
     };
   }, []);
 
+  const handleAddRosterPlayer = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!workspaceData?.teamId) {
+      toast.error("Tim pelatih belum terhubung.");
+      return;
+    }
+    if (!rosterBidNumber.trim() || rosterJerseyNumber < 1 || rosterJerseyNumber > 99) {
+      toast.error("Lengkapi Football ID dan nomor punggung 1–99.");
+      return;
+    }
+    setIsAddingRoster(true);
+    try {
+      await assignPlayerToTeamRoster({
+        teamId: workspaceData.teamId,
+        bidNumber: rosterBidNumber,
+        jerseyNumber: rosterJerseyNumber,
+        position: rosterPosition,
+      });
+      await refreshTeamWorkspace();
+      setIsAddRosterOpen(false);
+      setRosterBidNumber("");
+      setRosterJerseyNumber(1);
+      setRosterPosition("Gelandang");
+      toast.success("Pemain berhasil ditambahkan ke skuad tim");
+    } catch (error) {
+      toast.error("Pemain belum dapat ditambahkan", {
+        description: error instanceof Error ? error.message : "Database tidak tersedia.",
+      });
+    } finally {
+      setIsAddingRoster(false);
+    }
+  };
   const countHadir = Object.values(marks).filter((mark) => mark === "hadir").length;
   const totalDuration = phases.reduce((total, phase) => total + phase.durationMinutes, 0);
 
@@ -342,7 +384,7 @@ function Page() {
         </TabsContent>
 
         <TabsContent value="roster">
-          <Panel title={`Absensi Sesi Latihan · ${countHadir}/${playerRoster.length} Hadir`} actions={<Button size="sm" onClick={() => setIsBarcodeScannerOpen(true)}><Barcode className="mr-1 h-3.5 w-3.5" />Catat ke Database</Button>}>
+          <Panel title={`Absensi Sesi Latihan · ${countHadir}/${playerRoster.length} Hadir`} actions={<div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => setIsAddRosterOpen(true)}><UserPlus className="mr-1 h-3.5 w-3.5" />Tambah ke Skuad</Button><Button size="sm" onClick={() => setIsBarcodeScannerOpen(true)}><Barcode className="mr-1 h-3.5 w-3.5" />Catat ke Database</Button></div>}>
             {workspaceData?.rosterError ? <p role="alert" className="text-sm text-destructive">Gagal memuat roster: {workspaceData.rosterError}</p> : !workspaceData ? <p className="text-sm text-muted-foreground">Memuat roster...</p> : !workspaceData.hasCloudData ? <p className="text-sm text-muted-foreground">Belum ada tim yang ditugaskan ke akun pelatih ini.</p> : playerRoster.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada pemain aktif terdaftar pada tim ini.</p> : <ul className="divide-y">{playerRoster.map((player) => <li key={player.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div><div className="font-semibold">{player.name}</div><div className="text-xs text-muted-foreground">No. punggung: {player.jerseyNumber ?? "—"} · Posisi: {player.position ?? "Belum tercatat"}</div></div><div className="flex flex-wrap gap-1.5">{(["hadir", "izin", "absen"] as Mark[]).map((mark) => <button key={mark} type="button" onClick={() => setMarks((current) => ({ ...current, [player.id]: mark }))} className={cn("min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize", marks[player.id] === mark && (mark === "hadir" ? "border-success bg-success text-primary-foreground" : mark === "izin" ? "border-warning bg-warning text-gold-foreground" : "border-destructive bg-destructive text-destructive-foreground"))}>{mark}</button>)}<Button variant="outline" size="sm" onClick={() => { setEvaluatingPlayer(player); setFilanesia(initialReport); }}><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Beri Rapor</Button></div></li>)}</ul>}
           </Panel>
         </TabsContent>
@@ -351,6 +393,40 @@ function Page() {
       <Dialog open={Boolean(evaluatingPlayer)} onOpenChange={(open) => { if (!open) setEvaluatingPlayer(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle className="flex items-center gap-2"><Award className="h-5 w-5 text-accent" />Evaluasi Filanesia — {evaluatingPlayer?.name}</DialogTitle><DialogDescription>Penilaian lima pilar Filanesia pada skala 1–100.</DialogDescription></DialogHeader><div className="space-y-5">{dimensions.map(({ key, label, details }) => <label key={key} className="block space-y-2"><span className="flex items-center justify-between text-sm font-semibold"><span>{label}<span className="mt-0.5 block text-xs font-normal text-muted-foreground">{details}</span></span><span className="text-accent">{filanesia[key]}/100</span></span><input type="range" min="1" max="100" value={filanesia[key]} onChange={(event) => setFilanesia((current) => ({ ...current, [key]: Number(event.target.value) }))} aria-label={`Nilai ${label}`} className="w-full accent-primary" /></label>)}<label className="grid gap-2 text-sm font-medium">Catatan Kualitatif Pelatih<Textarea value={filanesia.note} onChange={(event) => setFilanesia((current) => ({ ...current, note: event.target.value }))} rows={3} /></label><label className="grid gap-2 text-sm font-medium">Target Perkembangan Mingguan<Input value={filanesia.target} onChange={(event) => setFilanesia((current) => ({ ...current, target: event.target.value }))} placeholder="Contoh: Pemindaian 3x sebelum menerima bola" /></label></div><DialogFooter><Button variant="outline" onClick={() => setEvaluatingPlayer(null)}>Batal</Button><Button onClick={() => { toast.success("Rapor Filanesia Berhasil Disimpan", { description: `Penilaian untuk ${evaluatingPlayer?.name} tersinkronisasi ke Paspor Digital Pemain.` }); setEvaluatingPlayer(null); }}>Simpan ke Paspor Digital Pemain</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={isAddPhaseOpen} onOpenChange={setIsAddPhaseOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md"><DialogHeader><DialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-accent" />Tambah Drill Latihan</DialogTitle><DialogDescription>Tambahkan latihan ke rencana sesi 90 menit.</DialogDescription></DialogHeader><form onSubmit={submitPhase} className="space-y-4"><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Kategori<select value={newPhase.category} onChange={(event) => setNewPhase((current) => ({ ...current, category: event.target.value as PhaseCategory }))} className="min-h-11 rounded-md border bg-background px-3 py-2 text-sm normal-case text-foreground"><option value="Pemanasan">Pemanasan</option><option value="Inti 1">Latihan Inti 1</option><option value="Inti 2 (Game)">Game Aplikasi</option><option value="Refleksi">Refleksi</option></select></label><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Nama Drill<Input value={newPhase.drillName ?? ""} onChange={(event) => setNewPhase((current) => ({ ...current, drillName: event.target.value }))} /></label><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Tujuan Taktis<Input value={newPhase.objective ?? ""} onChange={(event) => setNewPhase((current) => ({ ...current, objective: event.target.value }))} /></label><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Deskripsi<Textarea value={newPhase.description ?? ""} onChange={(event) => setNewPhase((current) => ({ ...current, description: event.target.value }))} rows={3} /></label><DialogFooter><Button type="button" variant="outline" onClick={() => setIsAddPhaseOpen(false)}>Batal</Button><Button type="submit">Tambahkan ke Rencana</Button></DialogFooter></form></DialogContent></Dialog>
+
+      <Dialog open={isAddRosterOpen} onOpenChange={setIsAddRosterOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tambah Pemain ke Skuad</DialogTitle>
+            <DialogDescription>Daftarkan Football ID ke tim pelatih aktif.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddRosterPlayer} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Football ID (BID)
+              <Input value={rosterBidNumber} onChange={(event) => setRosterBidNumber(event.target.value)} placeholder="BID-3273-0081-2009" />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Nomor Punggung
+                <Input type="number" min={1} max={99} value={rosterJerseyNumber} onChange={(event) => setRosterJerseyNumber(Number(event.target.value))} />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium">
+                Posisi
+                <select value={rosterPosition} onChange={(event) => setRosterPosition(event.target.value)} className="min-h-11 rounded-md border bg-background px-3 text-sm">
+                  <option>Kiper</option>
+                  <option>Bek</option>
+                  <option>Gelandang</option>
+                  <option>Penyerang</option>
+                </select>
+              </label>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAddRosterOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isAddingRoster}>{isAddingRoster ? "Menambahkan…" : "Tambahkan ke Skuad"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <FieldAttendanceScannerModal
         open={isBarcodeScannerOpen}
