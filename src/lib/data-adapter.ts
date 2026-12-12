@@ -783,22 +783,42 @@ export async function deleteAdminOrganizationMembership(input: {
   return { success: true };
 }
 
+export interface AcademyRegistrationDraft {
+  legalName: string;
+  city: string;
+  province: string;
+}
+
 export async function fetchAcademyWorkspaceData(): Promise<{
   profile: SSBLegalProfile | null;
   ageGroups: SSBAgeGroup[];
   curriculums: SSBCurriculumItem[];
   hasCloudData: boolean;
+  draft: AcademyRegistrationDraft | null;
 }> {
   const emptyWorkspace: {
     profile: SSBLegalProfile | null;
     ageGroups: SSBAgeGroup[];
     curriculums: SSBCurriculumItem[];
     hasCloudData: boolean;
-  } = { profile: null, ageGroups: [], curriculums: [], hasCloudData: false };
+    draft: AcademyRegistrationDraft | null;
+  } = { profile: null, ageGroups: [], curriculums: [], hasCloudData: false, draft: null };
 
   try {
     const workspace = await fetchOrganizationWorkspace("academy");
-    if (!workspace) return emptyWorkspace;
+    if (!workspace) {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) return emptyWorkspace;
+      const metadata = authData.user.user_metadata ?? {};
+      return {
+        ...emptyWorkspace,
+        draft: {
+          legalName: typeof metadata.org_name === "string" ? metadata.org_name : "",
+          city: typeof metadata.city === "string" ? metadata.city : "",
+          province: typeof metadata.province === "string" ? metadata.province : "",
+        },
+      };
+    }
     const { organization } = workspace;
     const [{ data: teamsData, error: teamsError }, { data: currData, error: curriculumError }] = await Promise.all([
       supabase
@@ -850,12 +870,16 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       ? `Bintang ${starCount}`
       : "Belum tercatat";
     const mappedProfile: SSBLegalProfile = {
+      id: organization.id,
+      organizationId: organization.id,
       name: organization.legal_name,
       legalName: organization.legal_name,
+      city: organization.city,
+      province: organization.province,
       affiliationNumber: organization.slug,
       accreditationLevel: badgeLevel,
       accreditationScore: null,
-      address: organization.address || [organization.city, organization.province].filter(Boolean).join(", "),
+      address: organization.address ?? "",
       status: organization.is_verified ? "verified" : "pending",
       badgeLevel,
       score: null,
@@ -866,10 +890,45 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       documents: [],
     };
 
-    return { profile: mappedProfile, ageGroups, curriculums, hasCloudData: true };
+    return { profile: mappedProfile, ageGroups, curriculums, hasCloudData: true, draft: null };
   } catch {
     return emptyWorkspace;
   }
+}
+
+export async function updateAcademyOrganizationProfile(input: {
+  organizationId: string;
+  legalName: string;
+  city: string;
+  province: string;
+  address: string;
+}): Promise<{ success: boolean }> {
+  if (!input.organizationId) {
+    throw new Error("ID Organisasi tidak valid.");
+  }
+
+  const legalName = input.legalName.trim();
+  const city = input.city.trim();
+  const province = input.province.trim();
+  if (!legalName || !city || !province) {
+    throw new Error("Nama resmi, kota, dan provinsi wajib diisi.");
+  }
+
+  const { data, error } = await supabase
+    .from("organizations")
+    .update({
+      legal_name: legalName,
+      city,
+      province,
+      address: input.address.trim() || null,
+    })
+    .eq("id", input.organizationId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Organisasi tidak ditemukan atau akses ditolak.");
+  return { success: true };
 }
 
 export interface ClubWorkspaceProfile {

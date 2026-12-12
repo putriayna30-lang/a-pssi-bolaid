@@ -12,6 +12,7 @@ import {
   FileText,
   LoaderCircle,
   Package,
+  Pencil,
   Plus,
   Search,
   ShieldAlert,
@@ -54,6 +55,8 @@ import {
   registerAcademyOrganization,
   submitAcademyUpgradeRequest,
   submitStudentTransfer,
+  updateAcademyOrganizationProfile,
+  type AcademyRegistrationDraft,
   type RegisterAcademyInput,
 } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
@@ -89,13 +92,15 @@ const onboardingAgeCategories = ["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"];
 function AcademyOnboardingForm({
   isSubmitting,
   onSubmit,
+  draft,
 }: {
   isSubmitting: boolean;
   onSubmit: (formData: RegisterAcademyInput) => Promise<void>;
+  draft: AcademyRegistrationDraft | null;
 }) {
-  const [legalName, setLegalName] = useState("");
-  const [city, setCity] = useState("");
-  const [province, setProvince] = useState("");
+  const [legalName, setLegalName] = useState(draft?.legalName ?? "");
+  const [city, setCity] = useState(draft?.city ?? "");
+  const [province, setProvince] = useState(draft?.province ?? "");
   const [address, setAddress] = useState("");
   const [ageCategories, setAgeCategories] = useState<string[]>([]);
   const [safeguardingPact, setSafeguardingPact] = useState(false);
@@ -126,6 +131,12 @@ function AcademyOnboardingForm({
           </p>
         </div>
       </section>
+
+      {draft?.legalName && (
+        <div className="rounded-lg border border-accent/30 bg-accent/5 p-4 text-xs leading-relaxed text-muted-foreground">
+          <span className="font-semibold text-primary">Informasi:</span> Data nama, kota, dan provinsi di bawah ini telah ditarik otomatis dari akun pendaftaran Anda. Anda dapat mengoreksinya sebelum menyimpan.
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6 rounded-lg border bg-card p-5 sm:p-7">
         <div className="space-y-4">
@@ -199,6 +210,7 @@ function AcademyOnboardingForm({
 function AcademyWorkspacePage() {
   const [activeTab, setActiveTab] = useState("legalitas");
   const [profile, setProfile] = useState<SSBLegalProfile | null>(null);
+  const [draft, setDraft] = useState<AcademyRegistrationDraft | null>(null);
   const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>([]);
   const [hasCloudData, setHasCloudData] = useState(false);
   const [ageGroups, setAgeGroups] = useState<SSBAgeGroup[]>([]);
@@ -206,6 +218,12 @@ function AcademyWorkspacePage() {
   const [transfers, setTransfers] = useState<SSBStudentTransfer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isEditOrgModalOpen, setIsEditOrgModalOpen] = useState(false);
+  const [isUpdatingOrg, setIsUpdatingOrg] = useState(false);
+  const [editLegalName, setEditLegalName] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editProvince, setEditProvince] = useState("");
+  const [editAddress, setEditAddress] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
@@ -233,6 +251,7 @@ function AcademyWorkspacePage() {
       .then((res) => {
         if (!active) return;
         setProfile(res.profile);
+        setDraft(res.draft);
         setCurriculums(res.curriculums);
         setAgeGroups(res.ageGroups);
         setHasCloudData(res.hasCloudData);
@@ -253,6 +272,7 @@ function AcademyWorkspacePage() {
       setIsLoading(true);
       const res = await fetchAcademyWorkspaceData();
       setProfile(res.profile);
+      setDraft(res.draft);
       setCurriculums(res.curriculums);
       setAgeGroups(res.ageGroups);
       setHasCloudData(res.hasCloudData);
@@ -261,6 +281,40 @@ function AcademyWorkspacePage() {
     } finally {
       setIsSubmitting(false);
       setIsLoading(false);
+    }
+  };
+
+  const handleUpdateOrganization = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const organizationId = profile?.organizationId ?? profile?.id;
+    if (!organizationId) {
+      toast.error("ID Organisasi tidak ditemukan.");
+      return;
+    }
+
+    setIsUpdatingOrg(true);
+    try {
+      await updateAcademyOrganizationProfile({
+        organizationId,
+        legalName: editLegalName,
+        city: editCity,
+        province: editProvince,
+        address: editAddress,
+      });
+      setProfile((current) => current ? {
+        ...current,
+        name: editLegalName.trim(),
+        legalName: editLegalName.trim(),
+        city: editCity.trim(),
+        province: editProvince.trim(),
+        address: editAddress.trim(),
+      } : null);
+      setIsEditOrgModalOpen(false);
+      toast.success("Identitas SSB berhasil diperbarui.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal memperbarui profil SSB.");
+    } finally {
+      setIsUpdatingOrg(false);
     }
   };
 
@@ -348,7 +402,7 @@ function AcademyWorkspacePage() {
   };
 
   if (isLoading) return <PageHeader title="Memuat ruang kerja akademi…" />;
-  if (!profile) return <AcademyOnboardingForm isSubmitting={isSubmitting} onSubmit={handleRegisterAcademy} />;
+  if (!profile) return <AcademyOnboardingForm isSubmitting={isSubmitting} onSubmit={handleRegisterAcademy} draft={draft} />;
 
   const openAddItemDialog = () => {
     toast.info("Pencatatan inventaris belum tersedia untuk organisasi ini.");
@@ -358,9 +412,24 @@ function AcademyWorkspacePage() {
     <div className="space-y-6">
       <PageHeader
         title={profile.name}
-        subtitle={`${profile.address || "Lokasi belum tercatat"} · ${profile.status === "verified" ? "Organisasi terverifikasi" : "Menunggu verifikasi"}`}
+        subtitle={`${profile.address || [profile.city, profile.province].filter(Boolean).join(", ") || "Lokasi belum tercatat"} · ${profile.status === "verified" ? "Organisasi terverifikasi" : "Menunggu verifikasi"}`}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditLegalName(profile.name ?? profile.legalName ?? "");
+                setEditCity(profile.city ?? "");
+                setEditProvince(profile.province ?? "");
+                setEditAddress(profile.address ?? "");
+                setIsEditOrgModalOpen(true);
+              }}
+              className="min-h-10 gap-1.5"
+            >
+              <Pencil className="h-4 w-4" />
+              Koreksi Identitas SSB
+            </Button>
             <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
               {hasCloudData ? "Organisasi tertaut" : "Data cloud belum tersedia"}
             </Badge>
@@ -918,6 +987,51 @@ function AcademyWorkspacePage() {
               <Button type="submit">
                 <Plus />
                 Simpan Inventaris
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditOrgModalOpen} onOpenChange={setIsEditOrgModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Koreksi Identitas SSB / Akademi</DialogTitle>
+            <DialogDescription>
+              Perbaiki nama resmi, domisili wilayah, atau alamat home base SSB Anda.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateOrganization} className="space-y-4 pt-2">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Nama Resmi SSB / Akademi
+              <Input required maxLength={200} value={editLegalName} onChange={(event) => setEditLegalName(event.target.value)} />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Kota / Kabupaten
+                <Input required value={editCity} onChange={(event) => setEditCity(event.target.value)} />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium">
+                Provinsi
+                <Input required value={editProvince} onChange={(event) => setEditProvince(event.target.value)} />
+              </label>
+            </div>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Alamat Home Base / Lapangan Latihan
+              <textarea
+                rows={3}
+                value={editAddress}
+                onChange={(event) => setEditAddress(event.target.value)}
+                className="rounded-md border bg-background px-3 py-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                placeholder="Alamat lengkap lapangan latihan"
+              />
+            </label>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" onClick={() => setIsEditOrgModalOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={isUpdatingOrg} className="min-h-11">
+                {isUpdatingOrg ? "Menyimpan Perubahan…" : "Simpan Koreksi"}
               </Button>
             </DialogFooter>
           </form>

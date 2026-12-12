@@ -705,8 +705,12 @@ export const initialClubTransfers: ClubTransferRecord[] = [
 ];
 
 export interface SSBLegalProfile {
+  id?: string;
+  organizationId?: string;
   name: string;
   legalName?: string;
+  city?: string;
+  province?: string;
   affiliationNumber?: string;
   accreditationLevel?: "Bintang 1" | "Bintang 2" | "Bintang 3" | "Belum tercatat";
   accreditationScore?: number | null;
