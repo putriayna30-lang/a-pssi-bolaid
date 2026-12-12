@@ -443,6 +443,115 @@ export interface TeamRosterPlayer {
   position: string | null;
 }
 
+export interface DirectoryPlayerItem {
+  id: string;
+  bidNumber: string;
+  fullName: string;
+  birthDate: string;
+  birthPlace: string;
+  age: number;
+  ku: string;
+  position: string;
+  dominantFoot: string;
+  status: "verified" | "pending" | "unverified" | "rejected";
+  isIndependent: boolean;
+  teamId?: string | null;
+  teamName?: string | null;
+  organizationName?: string | null;
+  jerseyNumber?: number | null;
+  avatarUrl?: string | null;
+  pendingDocumentsCount: number;
+}
+
+export interface GlobalPlayersDirectoryFilter {
+  search?: string;
+  status?: string;
+  ageGroup?: string;
+  affiliation?: "all" | "affiliated" | "independent";
+  limit?: number;
+  offset?: number;
+}
+
+export async function fetchGlobalPlayersDirectory(
+  filter: GlobalPlayersDirectoryFilter = {},
+): Promise<{ players: DirectoryPlayerItem[]; total: number }> {
+  const { data, error } = await supabase.rpc("get_global_players_directory", {
+    _search: filter.search || null,
+    _status_filter: filter.status || "all",
+    _age_group_filter: filter.ageGroup || "all",
+    _affiliation_filter: filter.affiliation || "all",
+    _limit: filter.limit ?? 50,
+    _offset: filter.offset ?? 0,
+  });
+
+  if (error || !Array.isArray(data) || data.length === 0) {
+    return { players: [], total: 0 };
+  }
+
+  const players: DirectoryPlayerItem[] = data.flatMap((rowValue) => {
+    const row = toJsonObject(rowValue as Json);
+    const statusValue = typeof row["verification_status"] === "string" ? row["verification_status"] : "pending";
+    const status: DirectoryPlayerItem["status"] =
+      statusValue === "verified" || statusValue === "pending" || statusValue === "unverified" || statusValue === "rejected"
+        ? statusValue
+        : "pending";
+
+    return [{
+      id: typeof row["football_id_id"] === "string" ? row["football_id_id"] : "",
+      bidNumber: typeof row["bid_number"] === "string" ? row["bid_number"] : "",
+      fullName: typeof row["full_name"] === "string" ? row["full_name"] : "Pemain Belum Dinamai",
+      birthDate: typeof row["birth_date"] === "string" ? row["birth_date"] : "",
+      birthPlace: typeof row["birth_place"] === "string" && row["birth_place"] ? row["birth_place"] : "-",
+      age: typeof row["calculated_age"] === "number" ? row["calculated_age"] : Number(row["calculated_age"] || 0),
+      ku: typeof row["calculated_ku"] === "string" ? row["calculated_ku"] : "KU-12",
+      position: typeof row["player_position"] === "string"
+        ? row["player_position"]
+        : typeof row["position"] === "string" ? row["position"] : "Pemain",
+      dominantFoot: typeof row["dominant_foot"] === "string" ? row["dominant_foot"] : "Kanan",
+      status,
+      isIndependent: Boolean(row["is_independent"]),
+      teamId: typeof row["current_team_id"] === "string" ? row["current_team_id"] : null,
+      teamName: typeof row["current_team_name"] === "string" ? row["current_team_name"] : null,
+      organizationName: typeof row["current_organization_name"] === "string" ? row["current_organization_name"] : null,
+      jerseyNumber: typeof row["jersey_number"] === "number" ? row["jersey_number"] : Number(row["jersey_number"] || 0) || null,
+      avatarUrl: typeof row["avatar_url"] === "string" ? row["avatar_url"] : null,
+      pendingDocumentsCount: typeof row["pending_documents_count"] === "number"
+        ? row["pending_documents_count"]
+        : Number(row["pending_documents_count"] || 0),
+    }];
+  });
+
+  const firstRow = toJsonObject(data[0] as Json);
+  const total = typeof firstRow["total_count"] === "number"
+    ? firstRow["total_count"]
+    : Number(firstRow["total_count"] || players.length);
+  return { players, total };
+}
+
+export async function linkIndependentPlayerToSSB(input: {
+  bidNumber: string;
+  teamId: string;
+  jerseyNumber: number;
+  position?: string;
+}): Promise<{ success: boolean; message: string }> {
+  const { data, error } = await supabase.rpc("link_independent_player_to_ssb", {
+    _bid_number: input.bidNumber.trim().toUpperCase(),
+    _team_id: input.teamId,
+    _jersey_number: input.jerseyNumber,
+    _position: input.position || "Pemain",
+  });
+
+  if (error) {
+    throw new Error(error.message || "Gagal menghubungkan pemain mandiri ke tim.");
+  }
+
+  const result = data ? toJsonObject(data as Json) : {};
+  return {
+    success: true,
+    message: typeof result["message"] === "string" ? result["message"] : "Pemain berhasil dihubungkan.",
+  };
+}
+
 export async function fetchTeamWorkspaceData() {
   const emptyWorkspace = {
     hasCloudData: false,

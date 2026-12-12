@@ -56,6 +56,7 @@ import {
   submitSSBLegalVerification,
   submitSSBPlayerRegistration,
   createOrganizationAgeGroupTeam,
+  linkIndependentPlayerToSSB,
   submitAcademyUpgradeRequest,
   submitStudentTransfer,
   updateAcademyOrganizationProfile,
@@ -324,6 +325,12 @@ function AcademyWorkspacePage() {
   const [teamAgeCategory, setTeamAgeCategory] = useState("KU-10");
   const [teamName, setTeamName] = useState("");
   const [isCreatingTeam, setIsCreatingTeam] = useState(false);
+  const [isLinkPlayerOpen, setIsLinkPlayerOpen] = useState(false);
+  const [linkBid, setLinkBid] = useState("");
+  const [linkTeamId, setLinkTeamId] = useState("");
+  const [linkJersey, setLinkJersey] = useState<number>(10);
+  const [linkPosition, setLinkPosition] = useState("Gelandang");
+  const [isLinking, setIsLinking] = useState(false);
   const [playerRegistrationStep, setPlayerRegistrationStep] = useState(1);
   const [isSubmittingPlayer, setIsSubmittingPlayer] = useState(false);
   const [playerForm, setPlayerForm] = useState<Omit<SSBPlayerRegistrationInput, "documents">>({
@@ -435,6 +442,38 @@ function AcademyWorkspacePage() {
     setCurriculums(res.curriculums);
     setAgeGroups(res.ageGroups);
     setHasCloudData(res.hasCloudData);
+  };
+
+  const handleLinkIndependentPlayer = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!linkBid.trim() || !linkTeamId) {
+      toast.error("Nomor BID dan Kelompok Usia wajib diisi.");
+      return;
+    }
+    if (linkJersey < 1 || linkJersey > 99) {
+      toast.error("Nomor punggung harus di antara 1 dan 99.");
+      return;
+    }
+    setIsLinking(true);
+    try {
+      const result = await linkIndependentPlayerToSSB({
+        bidNumber: linkBid,
+        teamId: linkTeamId,
+        jerseyNumber: linkJersey,
+        position: linkPosition,
+      });
+      toast.success(result.message);
+      setIsLinkPlayerOpen(false);
+      setLinkBid("");
+      setLinkTeamId("");
+      setLinkJersey(10);
+      setLinkPosition("Gelandang");
+      await refreshAcademyWorkspace();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menautkan pemain.");
+    } finally {
+      setIsLinking(false);
+    }
   };
 
   const handleCreateCalculatedTeam = async () => {
@@ -846,6 +885,7 @@ function AcademyWorkspacePage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={openAddStudentDialog} disabled={ageGroups.length === 0}><Plus />Tambah Pemain</Button>
+              <Button variant="outline" size="sm" onClick={() => setIsLinkPlayerOpen(true)} disabled={ageGroups.length === 0}><Plus />Tautkan Pemain Mandiri (BID)</Button>
               <Button variant="outline" size="sm" onClick={() => setIsAddTeamOpen(true)}><Plus />Tambah Kelompok Usia</Button>
             </div>
           </div>
@@ -1106,6 +1146,50 @@ function AcademyWorkspacePage() {
                 {isCreatingTeam ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}
                 Tambahkan Tim
               </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isLinkPlayerOpen} onOpenChange={setIsLinkPlayerOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tautkan Pemain Mandiri (BID)</DialogTitle>
+            <DialogDescription>Hubungkan pemain mandiri ber-Football ID ke kelompok usia SSB/Akademi.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleLinkIndependentPlayer} className="space-y-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Nomor BID
+              <Input required value={linkBid} onChange={(event) => setLinkBid(event.target.value)} placeholder="BID-3273-0081-2009" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Kelompok Usia Tujuan
+              <Select value={linkTeamId} onValueChange={setLinkTeamId}>
+                <SelectTrigger><SelectValue placeholder="Pilih kelompok usia" /></SelectTrigger>
+                <SelectContent>{ageGroups.map((group) => <SelectItem key={group.id} value={group.id}>{group.ku} · {group.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Nomor Punggung
+                <Input required type="number" min={1} max={99} value={linkJersey} onChange={(event) => setLinkJersey(Number(event.target.value))} />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium">
+                Posisi
+                <Select value={linkPosition} onValueChange={setLinkPosition}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Kiper">Kiper</SelectItem>
+                    <SelectItem value="Bek">Bek</SelectItem>
+                    <SelectItem value="Gelandang">Gelandang</SelectItem>
+                    <SelectItem value="Penyerang">Penyerang</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsLinkPlayerOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={isLinking}>{isLinking ? "Menautkan…" : "Tautkan Pemain"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { fetchAdminAuditLogs, fetchAdminOrganizationMemberships, saveAdminOrganizationMembership, deleteAdminOrganizationMembership, type AdminOrganizationMembershipData } from "@/lib/data-adapter";
+import { fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchGlobalPlayersDirectory, saveAdminOrganizationMembership, deleteAdminOrganizationMembership, type AdminOrganizationMembershipData, type DirectoryPlayerItem } from "@/lib/data-adapter";
 
 const meta = "Pengawasan tata usaha admin, jejak audit kriptografis lintas organisasi, dan manajemen hak akses granular A-PSSI BoladID.";
 
@@ -170,6 +170,55 @@ function AdminAuditWorkspace({ logs, onManageMembership }: { logs: AuditLogEvent
   );
 }
 
+function AdminPlayerDirectory({ onBack }: { onBack: () => void }) {
+  const [players, setPlayers] = useState<DirectoryPlayerItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [ageGroup, setAgeGroup] = useState("all");
+  const [affiliation, setAffiliation] = useState<"all" | "affiliated" | "independent">("all");
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedPlayer, setSelectedPlayer] = useState<DirectoryPlayerItem | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    void fetchGlobalPlayersDirectory({ search, status, ageGroup, affiliation, limit: 50, offset: 0 })
+      .then((result) => {
+        if (!active) return;
+        setPlayers(result.players);
+        setTotal(result.total);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, [search, status, ageGroup, affiliation]);
+
+  const statusBadge = (playerStatus: DirectoryPlayerItem["status"]) => {
+    if (playerStatus === "verified") return <Badge variant="secondary">Terverifikasi</Badge>;
+    if (playerStatus === "pending") return <Badge variant="outline" className="border-warning/30 bg-warning/15">Menunggu Verifikasi</Badge>;
+    if (playerStatus === "rejected") return <Badge variant="destructive">Ditolak</Badge>;
+    return <Badge variant="outline">Belum Verifikasi</Badge>;
+  };
+
+  return (
+    <>
+      <PageHeader title="Direktori Pemain Nasional" subtitle="Data identitas dan afiliasi pemain dari registri Football ID." actions={<Button variant="outline" onClick={onBack}>Kembali ke audit</Button>} />
+      <div className="mb-4 grid gap-3 md:grid-cols-4">
+        <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label="Cari pemain" placeholder="Nama, BID, atau NISN" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" /></div>
+        <Select value={status} onValueChange={setStatus}><SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger><SelectContent><SelectItem value="all">Semua Status</SelectItem><SelectItem value="verified">Terverifikasi</SelectItem><SelectItem value="pending">Menunggu Verifikasi</SelectItem><SelectItem value="unverified">Belum Verifikasi</SelectItem></SelectContent></Select>
+        <Select value={ageGroup} onValueChange={setAgeGroup}><SelectTrigger><SelectValue placeholder="Kelompok usia" /></SelectTrigger><SelectContent><SelectItem value="all">Semua KU</SelectItem><SelectItem value="KU-10">KU-10</SelectItem><SelectItem value="KU-12">KU-12</SelectItem><SelectItem value="KU-14">KU-14</SelectItem><SelectItem value="KU-16">KU-16</SelectItem><SelectItem value="KU-18">KU-18</SelectItem><SelectItem value="Senior">Senior</SelectItem></SelectContent></Select>
+        <Select value={affiliation} onValueChange={(value) => setAffiliation(value as "all" | "affiliated" | "independent")}><SelectTrigger><SelectValue placeholder="Afiliasi" /></SelectTrigger><SelectContent><SelectItem value="all">Semua Afiliasi</SelectItem><SelectItem value="affiliated">Terafiliasi SSB</SelectItem><SelectItem value="independent">Akun Mandiri</SelectItem></SelectContent></Select>
+      </div>
+      <Panel title={`Direktori Pemain (${total})`}>
+        {isLoading ? <p className="py-6 text-sm text-muted-foreground">Memuat direktori pemain…</p> : players.length === 0 ? <p className="py-6 text-sm text-muted-foreground">Tidak ada pemain yang sesuai filter.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-xs"><thead><tr className="border-b bg-muted/40 text-muted-foreground"><th className="px-3 py-2.5">Pemain</th><th className="px-3 py-2.5">Usia & KU</th><th className="px-3 py-2.5">Posisi & Kaki</th><th className="px-3 py-2.5">Afiliasi</th><th className="px-3 py-2.5">Status Verifikasi</th><th className="px-3 py-2.5 text-right">Aksi</th></tr></thead><tbody className="divide-y">{players.map((player) => <tr key={player.id} className="hover:bg-muted/20"><td className="px-3 py-3"><div className="flex items-center gap-2.5"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{player.fullName.split(" ").slice(0, 2).map((part) => part[0]).join("")}</span><div><div className="font-semibold text-foreground">{player.fullName}</div><div className="mt-1 flex items-center gap-1.5"><span className="font-mono text-[10px] text-muted-foreground">{player.bidNumber}</span>{player.isIndependent && <Badge variant="outline">Mandiri</Badge>}</div></div></div></td><td className="px-3 py-3"><div className="font-semibold">{player.age} tahun</div><Badge variant="outline">{player.ku}</Badge></td><td className="px-3 py-3"><div>{player.position}</div><div className="text-muted-foreground">Kaki {player.dominantFoot}</div></td><td className="px-3 py-3">{player.organizationName ? <><div className="font-medium">{player.organizationName}</div><div className="text-muted-foreground">{player.teamName || "Tim belum tercatat"}{player.jerseyNumber ? ` · #${player.jerseyNumber}` : ""}</div></> : <Badge variant="outline">Pemain Bebas / Mandiri</Badge>}</td><td className="px-3 py-3">{statusBadge(player.status)}</td><td className="px-3 py-3 text-right"><Button size="sm" variant="outline" onClick={() => setSelectedPlayer(player)}><Eye className="mr-1.5 h-3.5 w-3.5" />Lihat Profil</Button></td></tr>)}</tbody></table></div>}
+      </Panel>
+      <Dialog open={selectedPlayer !== null} onOpenChange={(open) => { if (!open) setSelectedPlayer(null); }}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Ringkasan Profil Atlet</DialogTitle><DialogDescription>Identitas dan afiliasi dari registri nasional.</DialogDescription></DialogHeader>{selectedPlayer && <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-muted-foreground">Nama</dt><dd className="font-semibold">{selectedPlayer.fullName}</dd></div><div><dt className="text-muted-foreground">Football ID</dt><dd className="font-mono">{selectedPlayer.bidNumber}</dd></div><div><dt className="text-muted-foreground">Tanggal lahir</dt><dd>{selectedPlayer.birthDate || "-"}</dd></div><div><dt className="text-muted-foreground">Tempat lahir</dt><dd>{selectedPlayer.birthPlace}</dd></div><div><dt className="text-muted-foreground">Usia / KU</dt><dd>{selectedPlayer.age} tahun / {selectedPlayer.ku}</dd></div><div><dt className="text-muted-foreground">Posisi</dt><dd>{selectedPlayer.position} · Kaki {selectedPlayer.dominantFoot}</dd></div><div className="sm:col-span-2"><dt className="text-muted-foreground">Afiliasi</dt><dd>{selectedPlayer.organizationName ? `${selectedPlayer.organizationName} · ${selectedPlayer.teamName || "Tim belum tercatat"}` : "Pemain bebas / mandiri"}</dd></div><div><dt className="text-muted-foreground">Dokumen menunggu</dt><dd>{selectedPlayer.pendingDocumentsCount}</dd></div><div><dt className="text-muted-foreground">Status</dt><dd>{statusBadge(selectedPlayer.status)}</dd></div></dl>}<DialogFooter><Button variant="outline" onClick={() => setSelectedPlayer(null)}>Tutup</Button></DialogFooter></DialogContent></Dialog>
+    </>
+  );
+}
+
 function AdminUnavailableWorkspace({ title, message, onBack }: { title: string; message: string; onBack: () => void }) {
   return <><PageHeader title={title} actions={<Button variant="outline" onClick={onBack}>Kembali ke audit</Button>} /><Panel><p className="text-sm text-muted-foreground">{message}</p></Panel></>;
 }
@@ -231,6 +280,7 @@ export function AdminPage() {
   };
 
   if (activeTab === "audit") return <AdminAuditWorkspace logs={logs} onManageMembership={() => setActiveTab("rbac")} />;
+  if (activeTab === "directory") return <AdminPlayerDirectory onBack={() => setActiveTab("audit")} />;
   if (activeTab === "rbac") return <OrganizationMembershipPanel onBack={() => setActiveTab("audit")} />;
   if (activeTab === "resolution") return <AdminUnavailableWorkspace title="Resolusi identitas" message="Antrean rekonsiliasi identitas belum memiliki sumber data operasional yang dapat ditampilkan." onBack={() => setActiveTab("audit")} />;
   if (activeTab === "integration") return <AdminUnavailableWorkspace title="Telemetri integrasi" message="Status konektivitas dan latensi belum tersedia dari sumber monitoring." onBack={() => setActiveTab("audit")} />;
@@ -246,8 +296,9 @@ export function AdminPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid h-auto w-full grid-cols-2 p-1 sm:inline-flex sm:w-auto sm:grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 p-1 sm:inline-flex sm:w-auto sm:grid-cols-5">
           <TabsTrigger value="audit" className="py-2.5 text-xs sm:text-sm"><ShieldCheck className="mr-2 h-4 w-4" />Jejak Audit (Log)</TabsTrigger>
+          <TabsTrigger value="directory" className="py-2.5 text-xs sm:text-sm"><Users className="mr-2 h-4 w-4" />Direktori Pemain</TabsTrigger>
           <TabsTrigger value="rbac" className="py-2.5 text-xs sm:text-sm"><KeyRound className="mr-2 h-4 w-4" />Hak Akses & RBAC</TabsTrigger>
           <TabsTrigger value="resolution" className="py-2.5 text-xs sm:text-sm"><Fingerprint className="mr-2 h-4 w-4" />Resolusi Identitas</TabsTrigger>
           <TabsTrigger value="integration" className="py-2.5 text-xs sm:text-sm"><Activity className="mr-2 h-4 w-4" />Integrasi & Server</TabsTrigger>

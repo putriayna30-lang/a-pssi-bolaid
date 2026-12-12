@@ -14,7 +14,7 @@ import { PageHeader, Panel, Stat, StatusBadge } from "@/components/boladid/ui-bi
 import { useRole } from "@/components/boladid/role-context";
 import { useFieldResilience } from "@/components/boladid/field-resilience";
 import { initialConsentAudits, parentKidsList, person, roles, roster, schedule, skills, type ChildRecord, type ConsentAuditItem, type RefereeAppointmentItem } from "@/lib/boladid-data";
-import { fetchAcademyWorkspaceData, fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchClubWorkspaceData, fetchCompetitionWorkspaceData, fetchPendingAuditReviewRequests, fetchPlayerDashboardData, fetchRefereeAppointmentsData, fetchScoutWorkspaceData, fetchTeamWorkspaceData, mapPlayerProfile, submitPlayerAttendance, type PlayerWorkspaceData } from "@/lib/data-adapter";
+import { fetchAcademyWorkspaceData, fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchClubWorkspaceData, fetchCompetitionWorkspaceData, fetchPendingAuditReviewRequests, fetchPlayerDashboardData, fetchRefereeAppointmentsData, fetchScoutWorkspaceData, fetchTeamWorkspaceData, getVerificationDocumentPreview, mapPlayerProfile, submitPlayerAttendance, submitReviewDecision, type AuditReviewRequest, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 export const Route = createFileRoute("/app/")({
   head: () => ({ meta: [{ title: "Beranda — A-PSSI BoladID" }, { name: "description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:title", content: "Beranda — A-PSSI BoladID" }, { property: "og:description", content: "Dasbor workspace A-PSSI BoladID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -310,8 +310,66 @@ function AcademyHome() {
 }
 
 function GovHome({ kind }: { kind: "apssi" | "pssi" }) {
-  const [requests, setRequests] = useState<Array<Awaited<ReturnType<typeof fetchPendingAuditReviewRequests>>[number]>>([]);
+  const [requests, setRequests] = useState<AuditReviewRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedRequest, setSelectedRequest] = useState<AuditReviewRequest | null>(null);
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [isDeciding, setIsDeciding] = useState(false);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+
+  const refreshRequests = async () => {
+    const items = await fetchPendingAuditReviewRequests(kind);
+    setRequests(items);
+  };
+
+  const openDocument = async (storagePath: string) => {
+    setIsPreviewLoading(true);
+    try {
+      const url = await getVerificationDocumentPreview(storagePath);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      toast.error("Pratinjau dokumen tidak tersedia", { description: error instanceof Error ? error.message : "Akses berkas ditolak." });
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  };
+
+  const decideRequest = async (decision: "verified" | "revision" | "rejected") => {
+    if (!selectedRequest) return;
+    setIsDeciding(true);
+    try {
+      if (selectedRequest.requestType) {
+        await submitReviewDecision({
+          applicationId: selectedRequest.id,
+          organizationId: selectedRequest.organizationId,
+          reviewerRole: kind,
+          applicantType: "organization",
+          decision,
+          notes: reviewNotes.trim(),
+          updateOrganization: false,
+          verificationRequestId: selectedRequest.id,
+        });
+      } else {
+        await submitReviewDecision({
+          applicationId: selectedRequest.id,
+          organizationId: selectedRequest.organizationId,
+          reviewerRole: kind,
+          applicantType: "organization",
+          decision,
+          notes: reviewNotes.trim(),
+          updateOrganization: false,
+        });
+      }
+      toast.success(decision === "verified" ? "Verifikasi disetujui" : decision === "revision" ? "Permintaan perbaikan dikirim" : "Permohonan ditolak");
+      setSelectedRequest(null);
+      setReviewNotes("");
+      await refreshRequests();
+    } catch (error) {
+      toast.error("Keputusan belum tersimpan", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    } finally {
+      setIsDeciding(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -327,9 +385,36 @@ function GovHome({ kind }: { kind: "apssi" | "pssi" }) {
     <>
       <PageHeader title={kind === "apssi" ? "Dasbor APSSI" : "Dasbor PSSI / Asprov"} subtitle="Data mengikuti organisasi yang ditugaskan ke akun aktif." actions={<Link to="/app/review" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Antrian review</Link>} />
       <div className="grid gap-4 sm:grid-cols-2"><Stat label="Permohonan menunggu" value={isLoading ? "…" : requests.length} /><Stat label="Cakupan" value="Assignment organisasi" /></div>
-      <Panel title="Permohonan organisasi tertaut" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
-        {requests.length ? <ul className="divide-y">{requests.slice(0, 5).map((request) => (<li key={request.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"><div className="min-w-0"><div className="truncate font-semibold">{request.name}</div><div className="text-xs text-muted-foreground">{request.type} · {request.region} · {request.submitted}</div></div><StatusBadge status={request.status} /></li>))}</ul> : <p className="py-3 text-sm text-muted-foreground">{isLoading ? "Memuat permohonan…" : "Belum ada permohonan untuk assignment organisasi akun ini."}</p>}
+      <Panel title="Antrean Verifikasi Keabsahan & Pemain" className="mt-6" action={<ClipboardCheck className="h-4 w-4 text-muted-foreground" />}>
+        {requests.length ? <ul className="divide-y">{requests.slice(0, 5).map((request) => (<li key={request.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><div className="truncate font-semibold">{request.name}</div><div className="text-xs text-muted-foreground">{request.type} · {request.region} · {request.submitted}</div></div><div className="flex items-center justify-end gap-2"><StatusBadge status={request.status} />{request.documents?.length ? <Button size="sm" variant="outline" disabled={isPreviewLoading} onClick={() => setSelectedRequest(request)}>Periksa Dokumen</Button> : null}</div></li>))}</ul> : <p className="py-3 text-sm text-muted-foreground">{isLoading ? "Memuat permohonan…" : "Belum ada permohonan untuk assignment organisasi akun ini."}</p>}
       </Panel>
+
+      <Dialog open={selectedRequest !== null} onOpenChange={(open) => { if (!open) setSelectedRequest(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Pratinjau Dokumen Verifikasi</DialogTitle>
+            <DialogDescription>{selectedRequest?.name} · {selectedRequest?.type}</DialogDescription>
+          </DialogHeader>
+          {selectedRequest && <div className="space-y-4">
+            <div className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-2">
+              <div><span className="text-muted-foreground">Pemohon:</span> <span className="font-semibold">{selectedRequest.name}</span></div>
+              <div><span className="text-muted-foreground">Wilayah:</span> {selectedRequest.region}</div>
+              <div><span className="text-muted-foreground">Jenis:</span> {selectedRequest.type}</div>
+              <div><span className="text-muted-foreground">Diajukan:</span> {selectedRequest.submitted}</div>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold">Dokumen keabsahan</h3>
+              {selectedRequest.documents?.length ? <ul className="divide-y rounded-md border">{selectedRequest.documents.map((document) => <li key={document.storagePath} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><div className="min-w-0"><div className="truncate font-medium">{document.name}</div><div className="text-xs text-muted-foreground">{document.status === "pending" ? "Menunggu verifikasi" : document.status}</div></div><Button type="button" size="sm" variant="outline" disabled={isPreviewLoading} onClick={() => void openDocument(document.storagePath)}>Buka Dokumen</Button></li>)}</ul> : <p className="text-sm text-muted-foreground">Tidak ada dokumen pendukung pada permohonan ini.</p>}
+            </div>
+            <label className="grid gap-1.5 text-sm font-medium">Catatan verifikator<textarea value={reviewNotes} onChange={(event) => setReviewNotes(event.target.value)} rows={3} maxLength={2000} className="rounded-md border bg-background px-3 py-2 text-sm font-normal" placeholder="Catatan untuk pemohon" /></label>
+            <DialogFooter className="grid gap-2 sm:grid-cols-3">
+              <Button type="button" disabled={isDeciding} onClick={() => void decideRequest("verified")}>Setujui Verifikasi</Button>
+              <Button type="button" variant="outline" disabled={isDeciding} onClick={() => void decideRequest("revision")}>Minta Perbaikan</Button>
+              <Button type="button" variant="destructive" disabled={isDeciding} onClick={() => void decideRequest("rejected")}>Tolak</Button>
+            </DialogFooter>
+          </div>}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
