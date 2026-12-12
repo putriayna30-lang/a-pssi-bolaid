@@ -69,9 +69,9 @@ export async function registerAcademyOrganization(input: RegisterAcademyInput): 
     throw new Error("Respons pendaftaran organisasi SSB tidak valid.");
   }
 
-  const organizationId = data.organization_id;
-  const slug = data.slug;
-  const legalName = data.legal_name;
+  const organizationId = data["organization_id"];
+  const slug = data["slug"];
+  const legalName = data["legal_name"];
   if (typeof organizationId !== "string" || typeof slug !== "string" || typeof legalName !== "string") {
     throw new Error("Respons pendaftaran organisasi SSB tidak lengkap.");
   }
@@ -1127,9 +1127,9 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       return {
         ...emptyWorkspace,
         draft: {
-          legalName: typeof metadata.org_name === "string" ? metadata.org_name : "",
-          city: typeof metadata.city === "string" ? metadata.city : "",
-          province: typeof metadata.province === "string" ? metadata.province : "",
+          legalName: typeof metadata["org_name"] === "string" ? metadata["org_name"] : "",
+          city: typeof metadata["city"] === "string" ? metadata["city"] : "",
+          province: typeof metadata["province"] === "string" ? metadata["province"] : "",
         },
       };
     }

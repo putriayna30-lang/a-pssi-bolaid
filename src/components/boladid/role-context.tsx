@@ -25,8 +25,8 @@ export function extractInitials(name: string | null | undefined): string {
 
 function nameFromSession(session: Session): string | null {
   const metadata = session.user.user_metadata ?? {};
-  const metadataName = typeof metadata.full_name === "string" ? metadata.full_name.trim() : "";
-  const organizationName = typeof metadata.org_name === "string" ? metadata.org_name.trim() : "";
+  const metadataName = typeof metadata["full_name"] === "string" ? metadata["full_name"].trim() : "";
+  const organizationName = typeof metadata["org_name"] === "string" ? metadata["org_name"].trim() : "";
   return metadataName || organizationName || session.user.email?.split("@")[0] || null;
 }
 
