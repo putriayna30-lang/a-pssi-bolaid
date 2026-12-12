@@ -11,8 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { roster } from "@/lib/boladid-data";
-import { fetchTeamWorkspaceData } from "@/lib/data-adapter";
+import { fetchTeamWorkspaceData, type TeamRosterPlayer } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/team")({
@@ -53,7 +52,7 @@ interface TacticalSlot {
   positionLabel: string;
   topPercent: number;
   leftPercent: number;
-  playerName: string;
+  playerId: string | null;
   playerRoleDesc: string;
 }
 
@@ -92,112 +91,112 @@ const formationsCatalog: FormationProfile[] = [
     id: "5-diamond", name: "1-2-1 Diamond", format: "5v5", ageCategory: "KU-8 & KU-9",
     philosophy: "Sentuhan bola, duel 1v1, dan keberanian menembak.", attackingFocus: "Poros tengah, sayap melebar, dan transisi dua sentuhan.", defendingFocus: "Tutup jalur tembak dan turun kompak ke belakang garis bola.",
     slots: [
-      { id: "5-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Kiper Aktif" },
-      { id: "5-2", positionCode: "CB", positionLabel: "Bek Sentral", topPercent: 66, leftPercent: 50, playerName: "Fajar Nugraha", playerRoleDesc: "Penyapu & Umpan Pertama" },
-      { id: "5-3", positionCode: "LMF", positionLabel: "Sayap Kiri", topPercent: 44, leftPercent: 22, playerName: "Rizky Pratama", playerRoleDesc: "Dribbler & Umpan Silang" },
-      { id: "5-4", positionCode: "RMF", positionLabel: "Sayap Kanan", topPercent: 44, leftPercent: 78, playerName: "Arya Saputra", playerRoleDesc: "Dribbler & Umpan Silang" },
-      { id: "5-5", positionCode: "CF", positionLabel: "Penyerang", topPercent: 20, leftPercent: 50, playerName: "Muhammad Ilham", playerRoleDesc: "Finisher & Target" },
+      { id: "5-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Kiper Aktif" },
+      { id: "5-2", positionCode: "CB", positionLabel: "Bek Sentral", topPercent: 66, leftPercent: 50, playerId: null, playerRoleDesc: "Penyapu & Umpan Pertama" },
+      { id: "5-3", positionCode: "LMF", positionLabel: "Sayap Kiri", topPercent: 44, leftPercent: 22, playerId: null, playerRoleDesc: "Dribbler & Umpan Silang" },
+      { id: "5-4", positionCode: "RMF", positionLabel: "Sayap Kanan", topPercent: 44, leftPercent: 78, playerId: null, playerRoleDesc: "Dribbler & Umpan Silang" },
+      { id: "5-5", positionCode: "CF", positionLabel: "Penyerang", topPercent: 20, leftPercent: 50, playerId: null, playerRoleDesc: "Finisher & Target" },
     ],
   },
   {
     id: "5-box", name: "2-2 Kotak", format: "5v5", ageCategory: "KU-8 & KU-9",
     philosophy: "Keseimbangan dua bek dan dua penyerang untuk rotasi posisi dasar.", attackingFocus: "Penyerang bertukar posisi dan membuka kanal samping.", defendingFocus: "Bek saling meng-cover dan menjaga dua garis horizontal.",
     slots: [
-      { id: "5b-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Kiper" },
-      { id: "5b-2", positionCode: "LCB", positionLabel: "Bek Kiri", topPercent: 64, leftPercent: 32, playerName: "Aldi Setiawan", playerRoleDesc: "Bek" },
-      { id: "5b-3", positionCode: "RCB", positionLabel: "Bek Kanan", topPercent: 64, leftPercent: 68, playerName: "Bagas Wicaksono", playerRoleDesc: "Bek" },
-      { id: "5b-4", positionCode: "LF", positionLabel: "Depan Kiri", topPercent: 24, leftPercent: 32, playerName: "Rizky Pratama", playerRoleDesc: "Penyerang" },
-      { id: "5b-5", positionCode: "RF", positionLabel: "Depan Kanan", topPercent: 24, leftPercent: 68, playerName: "Muhammad Ilham", playerRoleDesc: "Penyerang" },
+      { id: "5b-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Kiper" },
+      { id: "5b-2", positionCode: "LCB", positionLabel: "Bek Kiri", topPercent: 64, leftPercent: 32, playerId: null, playerRoleDesc: "Bek" },
+      { id: "5b-3", positionCode: "RCB", positionLabel: "Bek Kanan", topPercent: 64, leftPercent: 68, playerId: null, playerRoleDesc: "Bek" },
+      { id: "5b-4", positionCode: "LF", positionLabel: "Depan Kiri", topPercent: 24, leftPercent: 32, playerId: null, playerRoleDesc: "Penyerang" },
+      { id: "5b-5", positionCode: "RF", positionLabel: "Depan Kanan", topPercent: 24, leftPercent: 68, playerId: null, playerRoleDesc: "Penyerang" },
     ],
   },
   {
     id: "7-pyramid", name: "2-3-1 Standar Filanesia", format: "7v7", ageCategory: "KU-10 & KU-11",
     philosophy: "Segitiga konstan antara bek, poros tengah, dan sayap.", attackingFocus: "Gelandang tengah menjadi dirigen, sayap bergerak vertikal.", defendingFocus: "Poros melindungi bek dan semua lini turun kompak saat ditekan.",
     slots: [
-      { id: "7-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Sweeper Keeper" },
-      { id: "7-2", positionCode: "LCB", positionLabel: "Bek Tengah L", topPercent: 68, leftPercent: 34, playerName: "Aldi Setiawan", playerRoleDesc: "Bek Sirkulasi" },
-      { id: "7-3", positionCode: "RCB", positionLabel: "Bek Tengah R", topPercent: 68, leftPercent: 66, playerName: "Bagas Wicaksono", playerRoleDesc: "Bek Sirkulasi" },
-      { id: "7-4", positionCode: "LM", positionLabel: "Sayap Kiri", topPercent: 44, leftPercent: 18, playerName: "Rian Hidayat", playerRoleDesc: "Flank Runner" },
-      { id: "7-5", positionCode: "CMF", positionLabel: "Poros Tengah", topPercent: 46, leftPercent: 50, playerName: "Rizky Pratama", playerRoleDesc: "Playmaker Sentral" },
-      { id: "7-6", positionCode: "RM", positionLabel: "Sayap Kanan", topPercent: 44, leftPercent: 82, playerName: "Arya Saputra", playerRoleDesc: "Flank Runner" },
-      { id: "7-7", positionCode: "CF", positionLabel: "Ujung Tombak", topPercent: 18, leftPercent: 50, playerName: "Muhammad Ilham", playerRoleDesc: "Finisher" },
+      { id: "7-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Sweeper Keeper" },
+      { id: "7-2", positionCode: "LCB", positionLabel: "Bek Tengah L", topPercent: 68, leftPercent: 34, playerId: null, playerRoleDesc: "Bek Sirkulasi" },
+      { id: "7-3", positionCode: "RCB", positionLabel: "Bek Tengah R", topPercent: 68, leftPercent: 66, playerId: null, playerRoleDesc: "Bek Sirkulasi" },
+      { id: "7-4", positionCode: "LM", positionLabel: "Sayap Kiri", topPercent: 44, leftPercent: 18, playerId: null, playerRoleDesc: "Flank Runner" },
+      { id: "7-5", positionCode: "CMF", positionLabel: "Poros Tengah", topPercent: 46, leftPercent: 50, playerId: null, playerRoleDesc: "Playmaker Sentral" },
+      { id: "7-6", positionCode: "RM", positionLabel: "Sayap Kanan", topPercent: 44, leftPercent: 82, playerId: null, playerRoleDesc: "Flank Runner" },
+      { id: "7-7", positionCode: "CF", positionLabel: "Ujung Tombak", topPercent: 18, leftPercent: 50, playerId: null, playerRoleDesc: "Finisher" },
     ],
   },
   {
     id: "7-pyramid-alt", name: "3-2-1 Piramida", format: "7v7", ageCategory: "KU-10 & KU-11",
     philosophy: "Stabilitas tiga bek dan counter-attack cepat.", attackingFocus: "Bek sayap overlap bergantian dan gelandang menahan tempo.", defendingFocus: "Tiga bek menjaga zona kotak penalti secara rapat.",
     slots: [
-      { id: "7p-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Kiper" },
-      { id: "7p-2", positionCode: "LB", positionLabel: "Bek Kiri", topPercent: 68, leftPercent: 22, playerName: "Rian Hidayat", playerRoleDesc: "Bek Sayap" },
-      { id: "7p-3", positionCode: "CB", positionLabel: "Bek Sentral", topPercent: 72, leftPercent: 50, playerName: "Fajar Nugraha", playerRoleDesc: "Palang Pintu" },
-      { id: "7p-4", positionCode: "RB", positionLabel: "Bek Kanan", topPercent: 68, leftPercent: 78, playerName: "Bagas Wicaksono", playerRoleDesc: "Bek Sayap" },
-      { id: "7p-5", positionCode: "LCM", positionLabel: "Gelandang L", topPercent: 46, leftPercent: 36, playerName: "Rizky Pratama", playerRoleDesc: "Box-to-box" },
-      { id: "7p-6", positionCode: "RCM", positionLabel: "Gelandang R", topPercent: 46, leftPercent: 64, playerName: "Gilang Permana", playerRoleDesc: "Penyeimbang" },
-      { id: "7p-7", positionCode: "CF", positionLabel: "Penyerang", topPercent: 18, leftPercent: 50, playerName: "Muhammad Ilham", playerRoleDesc: "Target Man" },
+      { id: "7p-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Kiper" },
+      { id: "7p-2", positionCode: "LB", positionLabel: "Bek Kiri", topPercent: 68, leftPercent: 22, playerId: null, playerRoleDesc: "Bek Sayap" },
+      { id: "7p-3", positionCode: "CB", positionLabel: "Bek Sentral", topPercent: 72, leftPercent: 50, playerId: null, playerRoleDesc: "Palang Pintu" },
+      { id: "7p-4", positionCode: "RB", positionLabel: "Bek Kanan", topPercent: 68, leftPercent: 78, playerId: null, playerRoleDesc: "Bek Sayap" },
+      { id: "7p-5", positionCode: "LCM", positionLabel: "Gelandang L", topPercent: 46, leftPercent: 36, playerId: null, playerRoleDesc: "Box-to-box" },
+      { id: "7p-6", positionCode: "RCM", positionLabel: "Gelandang R", topPercent: 46, leftPercent: 64, playerId: null, playerRoleDesc: "Penyeimbang" },
+      { id: "7p-7", positionCode: "CF", positionLabel: "Penyerang", topPercent: 18, leftPercent: 50, playerId: null, playerRoleDesc: "Target Man" },
     ],
   },
   {
     id: "9-323", name: "3-2-3 Transisi", format: "9v9", ageCategory: "KU-12 & KU-13",
     philosophy: "Jembatan menuju lapangan penuh dengan pressing garis tinggi.", attackingFocus: "Trisula penyerang membentangkan pertahanan lawan.", defendingFocus: "Blok tengah mengunci poros lawan dan menutup jalur umpan.",
     slots: [
-      { id: "9-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Sweeper Keeper" },
-      { id: "9-2", positionCode: "LCB", positionLabel: "Bek Kiri", topPercent: 72, leftPercent: 24, playerName: "Aldi Setiawan", playerRoleDesc: "Wide Stopper" },
-      { id: "9-3", positionCode: "CB", positionLabel: "Bek Sentral", topPercent: 74, leftPercent: 50, playerName: "Fajar Nugraha", playerRoleDesc: "Komando" },
-      { id: "9-4", positionCode: "RCB", positionLabel: "Bek Kanan", topPercent: 72, leftPercent: 76, playerName: "Bagas Wicaksono", playerRoleDesc: "Wide Stopper" },
-      { id: "9-5", positionCode: "DM", positionLabel: "Gelandang Bertahan", topPercent: 52, leftPercent: 38, playerName: "Gilang Permana", playerRoleDesc: "Anchor" },
-      { id: "9-6", positionCode: "AM", positionLabel: "Gelandang Serang", topPercent: 44, leftPercent: 62, playerName: "Rizky Pratama", playerRoleDesc: "Playmaker" },
-      { id: "9-7", positionCode: "LW", positionLabel: "Sayap Kiri", topPercent: 22, leftPercent: 20, playerName: "Reno Sanjaya", playerRoleDesc: "Winger" },
-      { id: "9-8", positionCode: "CF", positionLabel: "Penyerang Tengah", topPercent: 16, leftPercent: 50, playerName: "Muhammad Ilham", playerRoleDesc: "Finisher" },
-      { id: "9-9", positionCode: "RW", positionLabel: "Sayap Kanan", topPercent: 22, leftPercent: 80, playerName: "Arya Saputra", playerRoleDesc: "Inside Forward" },
+      { id: "9-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Sweeper Keeper" },
+      { id: "9-2", positionCode: "LCB", positionLabel: "Bek Kiri", topPercent: 72, leftPercent: 24, playerId: null, playerRoleDesc: "Wide Stopper" },
+      { id: "9-3", positionCode: "CB", positionLabel: "Bek Sentral", topPercent: 74, leftPercent: 50, playerId: null, playerRoleDesc: "Komando" },
+      { id: "9-4", positionCode: "RCB", positionLabel: "Bek Kanan", topPercent: 72, leftPercent: 76, playerId: null, playerRoleDesc: "Wide Stopper" },
+      { id: "9-5", positionCode: "DM", positionLabel: "Gelandang Bertahan", topPercent: 52, leftPercent: 38, playerId: null, playerRoleDesc: "Anchor" },
+      { id: "9-6", positionCode: "AM", positionLabel: "Gelandang Serang", topPercent: 44, leftPercent: 62, playerId: null, playerRoleDesc: "Playmaker" },
+      { id: "9-7", positionCode: "LW", positionLabel: "Sayap Kiri", topPercent: 22, leftPercent: 20, playerId: null, playerRoleDesc: "Winger" },
+      { id: "9-8", positionCode: "CF", positionLabel: "Penyerang Tengah", topPercent: 16, leftPercent: 50, playerId: null, playerRoleDesc: "Finisher" },
+      { id: "9-9", positionCode: "RW", positionLabel: "Sayap Kanan", topPercent: 22, leftPercent: 80, playerId: null, playerRoleDesc: "Inside Forward" },
     ],
   },
   {
     id: "9-332", name: "3-3-2 Penguasaan", format: "9v9", ageCategory: "KU-12 & KU-13",
     philosophy: "Dominasi sentral melalui trio gelandang dan duet penyerang.", attackingFocus: "Sirkulasi horizontal lalu umpan terobosan ke duet striker.", defendingFocus: "Trio gelandang memotong jalur umpan langsung lawan.",
     slots: [
-      { id: "9c-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Kiper" },
-      { id: "9c-2", positionCode: "LCB", positionLabel: "Bek Kiri", topPercent: 72, leftPercent: 24, playerName: "Aldi Setiawan", playerRoleDesc: "Bek" },
-      { id: "9c-3", positionCode: "CB", positionLabel: "Bek Tengah", topPercent: 74, leftPercent: 50, playerName: "Fajar Nugraha", playerRoleDesc: "Bek" },
-      { id: "9c-4", positionCode: "RCB", positionLabel: "Bek Kanan", topPercent: 72, leftPercent: 76, playerName: "Bagas Wicaksono", playerRoleDesc: "Bek" },
-      { id: "9c-5", positionCode: "LM", positionLabel: "Gelandang Kiri", topPercent: 48, leftPercent: 20, playerName: "Rian Hidayat", playerRoleDesc: "Gelandang Sisi" },
-      { id: "9c-6", positionCode: "CM", positionLabel: "Gelandang Tengah", topPercent: 50, leftPercent: 50, playerName: "Rizky Pratama", playerRoleDesc: "Dirigen" },
-      { id: "9c-7", positionCode: "RM", positionLabel: "Gelandang Kanan", topPercent: 48, leftPercent: 80, playerName: "Dimas Anggara", playerRoleDesc: "Gelandang Sisi" },
-      { id: "9c-8", positionCode: "CF1", positionLabel: "Striker 1", topPercent: 18, leftPercent: 38, playerName: "Muhammad Ilham", playerRoleDesc: "Target Man" },
-      { id: "9c-9", positionCode: "CF2", positionLabel: "Striker 2", topPercent: 18, leftPercent: 62, playerName: "Arya Saputra", playerRoleDesc: "Second Striker" },
+      { id: "9c-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Kiper" },
+      { id: "9c-2", positionCode: "LCB", positionLabel: "Bek Kiri", topPercent: 72, leftPercent: 24, playerId: null, playerRoleDesc: "Bek" },
+      { id: "9c-3", positionCode: "CB", positionLabel: "Bek Tengah", topPercent: 74, leftPercent: 50, playerId: null, playerRoleDesc: "Bek" },
+      { id: "9c-4", positionCode: "RCB", positionLabel: "Bek Kanan", topPercent: 72, leftPercent: 76, playerId: null, playerRoleDesc: "Bek" },
+      { id: "9c-5", positionCode: "LM", positionLabel: "Gelandang Kiri", topPercent: 48, leftPercent: 20, playerId: null, playerRoleDesc: "Gelandang Sisi" },
+      { id: "9c-6", positionCode: "CM", positionLabel: "Gelandang Tengah", topPercent: 50, leftPercent: 50, playerId: null, playerRoleDesc: "Dirigen" },
+      { id: "9c-7", positionCode: "RM", positionLabel: "Gelandang Kanan", topPercent: 48, leftPercent: 80, playerId: null, playerRoleDesc: "Gelandang Sisi" },
+      { id: "9c-8", positionCode: "CF1", positionLabel: "Striker 1", topPercent: 18, leftPercent: 38, playerId: null, playerRoleDesc: "Target Man" },
+      { id: "9c-9", positionCode: "CF2", positionLabel: "Striker 2", topPercent: 18, leftPercent: 62, playerId: null, playerRoleDesc: "Second Striker" },
     ],
   },
   {
     id: "11-433", name: "4-3-3 Filanesia", format: "11v11", ageCategory: "KU-14+",
     philosophy: "Penguasaan bola progresif, rotasi gelandang, dan tusukan sayap.", attackingFocus: "Fullback overlap saat winger memotong ke kotak penalti.", defendingFocus: "Blok dua dan pressing lima detik pertama setelah kehilangan bola.",
     slots: [
-      { id: "11-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Sweeper Keeper" },
-      { id: "11-2", positionCode: "RB", positionLabel: "Bek Kanan", topPercent: 68, leftPercent: 85, playerName: "Bagas Wicaksono", playerRoleDesc: "Attacking Fullback" },
-      { id: "11-3", positionCode: "CB", positionLabel: "Bek Tengah R", topPercent: 72, leftPercent: 62, playerName: "Fajar Nugraha", playerRoleDesc: "Ball-Playing Defender" },
-      { id: "11-4", positionCode: "CB", positionLabel: "Bek Tengah L", topPercent: 72, leftPercent: 38, playerName: "Aldi Setiawan", playerRoleDesc: "Stopper Fisik" },
-      { id: "11-5", positionCode: "LB", positionLabel: "Bek Kiri", topPercent: 68, leftPercent: 15, playerName: "Rian Hidayat", playerRoleDesc: "Inverted Fullback" },
-      { id: "11-6", positionCode: "DMF", positionLabel: "Gelandang Bertahan", topPercent: 52, leftPercent: 50, playerName: "Gilang Permana", playerRoleDesc: "Anchor / Holding" },
-      { id: "11-7", positionCode: "CMF", positionLabel: "Gelandang Tengah R", topPercent: 40, leftPercent: 68, playerName: "Dimas Anggara", playerRoleDesc: "Box-to-Box" },
-      { id: "11-8", positionCode: "AMF", positionLabel: "Gelandang Serang L", topPercent: 38, leftPercent: 32, playerName: "Rizky Pratama", playerRoleDesc: "Advanced Playmaker" },
-      { id: "11-9", positionCode: "RWF", positionLabel: "Sayap Kanan", topPercent: 18, leftPercent: 82, playerName: "Arya Saputra", playerRoleDesc: "Inside Forward" },
-      { id: "11-10", positionCode: "CF", positionLabel: "Penyerang Tengah", topPercent: 14, leftPercent: 50, playerName: "Muhammad Ilham", playerRoleDesc: "Poacher / Target" },
-      { id: "11-11", positionCode: "LWF", positionLabel: "Sayap Kiri", topPercent: 18, leftPercent: 18, playerName: "Reno Sanjaya", playerRoleDesc: "Winger" },
+      { id: "11-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Sweeper Keeper" },
+      { id: "11-2", positionCode: "RB", positionLabel: "Bek Kanan", topPercent: 68, leftPercent: 85, playerId: null, playerRoleDesc: "Attacking Fullback" },
+      { id: "11-3", positionCode: "CB", positionLabel: "Bek Tengah R", topPercent: 72, leftPercent: 62, playerId: null, playerRoleDesc: "Ball-Playing Defender" },
+      { id: "11-4", positionCode: "CB", positionLabel: "Bek Tengah L", topPercent: 72, leftPercent: 38, playerId: null, playerRoleDesc: "Stopper Fisik" },
+      { id: "11-5", positionCode: "LB", positionLabel: "Bek Kiri", topPercent: 68, leftPercent: 15, playerId: null, playerRoleDesc: "Inverted Fullback" },
+      { id: "11-6", positionCode: "DMF", positionLabel: "Gelandang Bertahan", topPercent: 52, leftPercent: 50, playerId: null, playerRoleDesc: "Anchor / Holding" },
+      { id: "11-7", positionCode: "CMF", positionLabel: "Gelandang Tengah R", topPercent: 40, leftPercent: 68, playerId: null, playerRoleDesc: "Box-to-Box" },
+      { id: "11-8", positionCode: "AMF", positionLabel: "Gelandang Serang L", topPercent: 38, leftPercent: 32, playerId: null, playerRoleDesc: "Advanced Playmaker" },
+      { id: "11-9", positionCode: "RWF", positionLabel: "Sayap Kanan", topPercent: 18, leftPercent: 82, playerId: null, playerRoleDesc: "Inside Forward" },
+      { id: "11-10", positionCode: "CF", positionLabel: "Penyerang Tengah", topPercent: 14, leftPercent: 50, playerId: null, playerRoleDesc: "Poacher / Target" },
+      { id: "11-11", positionCode: "LWF", positionLabel: "Sayap Kiri", topPercent: 18, leftPercent: 18, playerId: null, playerRoleDesc: "Winger" },
     ],
   },
   {
     id: "11-4231", name: "4-2-3-1 Keseimbangan", format: "11v11", ageCategory: "KU-14+",
     philosophy: "Double pivot untuk stabilitas dan nomor 10 sebagai pengatur serangan.", attackingFocus: "Nomor 10 mengeksploitasi ruang di belakang gelandang lawan.", defendingFocus: "Dua poros menutup koridor sentral dan umpan vertikal.",
     slots: [
-      { id: "11b-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerName: "Daffa Ramadhan", playerRoleDesc: "Kiper" },
-      { id: "11b-2", positionCode: "RB", positionLabel: "Bek Kanan", topPercent: 68, leftPercent: 85, playerName: "Bagas Wicaksono", playerRoleDesc: "Wingback" },
-      { id: "11b-3", positionCode: "CB", positionLabel: "Bek Tengah R", topPercent: 72, leftPercent: 62, playerName: "Fajar Nugraha", playerRoleDesc: "Cover" },
-      { id: "11b-4", positionCode: "CB", positionLabel: "Bek Tengah L", topPercent: 72, leftPercent: 38, playerName: "Aldi Setiawan", playerRoleDesc: "Stopper" },
-      { id: "11b-5", positionCode: "LB", positionLabel: "Bek Kiri", topPercent: 68, leftPercent: 15, playerName: "Rian Hidayat", playerRoleDesc: "Wingback" },
-      { id: "11b-6", positionCode: "DMF", positionLabel: "Poros 1", topPercent: 54, leftPercent: 62, playerName: "Gilang Permana", playerRoleDesc: "Ball Winner" },
-      { id: "11b-7", positionCode: "DMF", positionLabel: "Poros 2", topPercent: 54, leftPercent: 38, playerName: "Dimas Anggara", playerRoleDesc: "Deep Playmaker" },
-      { id: "11b-8", positionCode: "RAM", positionLabel: "Gelandang Kanan", topPercent: 34, leftPercent: 78, playerName: "Arya Saputra", playerRoleDesc: "Wide Attacker" },
-      { id: "11b-9", positionCode: "CAM", positionLabel: "Playmaker", topPercent: 30, leftPercent: 50, playerName: "Rizky Pratama", playerRoleDesc: "Nomor 10" },
-      { id: "11b-10", positionCode: "LAM", positionLabel: "Gelandang Kiri", topPercent: 34, leftPercent: 22, playerName: "Reno Sanjaya", playerRoleDesc: "Wide Attacker" },
-      { id: "11b-11", positionCode: "CF", positionLabel: "Ujung Tombak", topPercent: 14, leftPercent: 50, playerName: "Muhammad Ilham", playerRoleDesc: "Target Man" },
+      { id: "11b-1", positionCode: "GK", positionLabel: "Kiper", topPercent: 86, leftPercent: 50, playerId: null, playerRoleDesc: "Kiper" },
+      { id: "11b-2", positionCode: "RB", positionLabel: "Bek Kanan", topPercent: 68, leftPercent: 85, playerId: null, playerRoleDesc: "Wingback" },
+      { id: "11b-3", positionCode: "CB", positionLabel: "Bek Tengah R", topPercent: 72, leftPercent: 62, playerId: null, playerRoleDesc: "Cover" },
+      { id: "11b-4", positionCode: "CB", positionLabel: "Bek Tengah L", topPercent: 72, leftPercent: 38, playerId: null, playerRoleDesc: "Stopper" },
+      { id: "11b-5", positionCode: "LB", positionLabel: "Bek Kiri", topPercent: 68, leftPercent: 15, playerId: null, playerRoleDesc: "Wingback" },
+      { id: "11b-6", positionCode: "DMF", positionLabel: "Poros 1", topPercent: 54, leftPercent: 62, playerId: null, playerRoleDesc: "Ball Winner" },
+      { id: "11b-7", positionCode: "DMF", positionLabel: "Poros 2", topPercent: 54, leftPercent: 38, playerId: null, playerRoleDesc: "Deep Playmaker" },
+      { id: "11b-8", positionCode: "RAM", positionLabel: "Gelandang Kanan", topPercent: 34, leftPercent: 78, playerId: null, playerRoleDesc: "Wide Attacker" },
+      { id: "11b-9", positionCode: "CAM", positionLabel: "Playmaker", topPercent: 30, leftPercent: 50, playerId: null, playerRoleDesc: "Nomor 10" },
+      { id: "11b-10", positionCode: "LAM", positionLabel: "Gelandang Kiri", topPercent: 34, leftPercent: 22, playerId: null, playerRoleDesc: "Wide Attacker" },
+      { id: "11b-11", positionCode: "CF", positionLabel: "Ujung Tombak", topPercent: 14, leftPercent: 50, playerId: null, playerRoleDesc: "Target Man" },
     ],
   },
 ];
@@ -207,7 +206,7 @@ function Page() {
   const [activeTab, setActiveTab] = useState("tactics");
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
-  const [evaluatingPlayer, setEvaluatingPlayer] = useState<(typeof roster)[number] | null>(null);
+  const [evaluatingPlayer, setEvaluatingPlayer] = useState<TeamRosterPlayer | null>(null);
   const [filanesia, setFilanesia] = useState<FilanesiaReport>(initialReport);
   const [phases, setPhases] = useState<TrainingPhase[]>(initialPhases);
   const [isAddPhaseOpen, setIsAddPhaseOpen] = useState(false);
@@ -216,6 +215,9 @@ function Page() {
   const [selectedFormationId, setSelectedFormationId] = useState("11-433");
   const availableFormations = formationsCatalog.filter((formation) => formation.format === selectedFormat);
   const currentFormation = formationsCatalog.find((formation) => formation.id === selectedFormationId) ?? formationsCatalog[0]!;
+  const playerRoster = workspaceData?.roster ?? [];
+  const getAssignedPlayerName = (playerId: string | null) =>
+    playerRoster.find((player) => player.id === playerId)?.name ?? (playerId ? "Pemain tidak lagi aktif" : "Belum dipilih");
   const [activeSlot, setActiveSlot] = useState<TacticalSlot | null>(null);
   const [tacticalSlots, setTacticalSlots] = useState<TacticalSlot[]>(currentFormation.slots);
   const [attackingNote, setAttackingNote] = useState(currentFormation.attackingFocus);
@@ -257,11 +259,13 @@ function Page() {
     toast.info(`Formasi diubah ke ${formation.name}`);
   };
 
-  const handleAssignPlayer = (playerName: string) => {
+  const handleAssignPlayer = (playerId: string) => {
     if (!activeSlot) return;
-    setTacticalSlots((current) => current.map((slot) => slot.id === activeSlot.id ? { ...slot, playerName } : slot));
-    setActiveSlot((current) => current ? { ...current, playerName } : null);
-    toast.success(`${playerName} ditempatkan pada posisi ${activeSlot.positionCode}`);
+    const assignedPlayerId = playerId || null;
+    const assignedPlayer = playerRoster.find((player) => player.id === assignedPlayerId);
+    setTacticalSlots((current) => current.map((slot) => slot.id === activeSlot.id ? { ...slot, playerId: assignedPlayerId } : slot));
+    setActiveSlot((current) => current ? { ...current, playerId: assignedPlayerId } : null);
+    if (assignedPlayer) toast.success(`${assignedPlayer.name} ditempatkan pada posisi ${activeSlot.positionCode}`);
   };
 
   const handleSavePlanner = () => toast.success("Rencana Sesi Filanesia Berhasil Diterbitkan!", { description: "Jadwal dan drill tersinkronisasi ke Paspor Digital Pemain dan Wali." });
@@ -289,10 +293,10 @@ function Page() {
 
   return (
     <>
-      <PageHeader title="Ruang Kerja Pelatih & Filanesia" subtitle={`${workspaceData?.ageCategory ?? "KU-15"} ${workspaceData?.teamName ?? "SSB Garuda Muda U-15 Elite"} · Lisensi B PSSI / Diploma APSSI`} actions={<div className="flex flex-wrap items-center gap-2">{workspaceData ? <Badge variant={workspaceData.hasCloudData ? "default" : "outline"}>{workspaceData.hasCloudData ? "Tersinkron Cloud" : "Data Lokal"}</Badge> : <Badge variant="outline">Memuat status...</Badge>}<Button onClick={() => setIsBarcodeScannerOpen(true)} className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"><Barcode className="h-4 w-4" /> Presensi Barcode Lapangan</Button><Button variant="outline" size="sm" onClick={() => toast.info("Lembar Taktik & Jadwal diekspor")}><Share2 className="mr-1.5 h-4 w-4" />Ekspor Lembar Sesi</Button><Button size="sm" onClick={handleSavePlanner}><Save className="mr-1.5 h-4 w-4" />Simpan & Sinkronisasi</Button></div>} />
+      <PageHeader title="Ruang Kerja Pelatih & Filanesia" subtitle={`${workspaceData?.ageCategory ? `${workspaceData.ageCategory} · ` : ""}${workspaceData?.teamName ?? "Memuat tim..."}`} actions={<div className="flex flex-wrap items-center gap-2">{workspaceData ? <Badge variant={workspaceData.hasCloudData ? "default" : "outline"}>{workspaceData.hasCloudData ? "Tersinkron Cloud" : "Tim belum terhubung"}</Badge> : <Badge variant="outline">Memuat status...</Badge>}<Button onClick={() => setIsBarcodeScannerOpen(true)} className="gap-2 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"><Barcode className="h-4 w-4" /> Presensi Barcode Lapangan</Button><Button variant="outline" size="sm" onClick={() => toast.info("Lembar Taktik & Jadwal diekspor")}><Share2 className="mr-1.5 h-4 w-4" />Ekspor Lembar Sesi</Button><Button size="sm" onClick={handleSavePlanner}><Save className="mr-1.5 h-4 w-4" />Simpan & Sinkronisasi</Button></div>} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Total Skuad U-15" value={`${roster.length} Pemain`} hint="Kategori Kompetitif" />
+        <Stat label="Pemain Aktif" value={workspaceData?.rosterCount ?? "—"} hint={workspaceData?.ageCategory || "Roster tim"} />
         <Stat label="Durasi Sesi Hari Ini" value={`${totalDuration} Menit`} hint="Fase Standar PSSI" />
         <Stat label="Beban Sesi (RPE)" value="7.5 / 10" hint="Intensitas Transisi" />
         <Stat label="Format Pertandingan" value={selectedFormat} hint={`${currentFormation.name} · ${tacticalSlots.length} pemain`} />
@@ -331,15 +335,15 @@ function Page() {
               </div>
             </div>
           </div>
-          <div className="grid gap-6 lg:grid-cols-12"><div className="lg:col-span-8"><Panel title={`${currentFormation.name} · ${selectedFormat}`} subtitle={`${currentFormation.ageCategory} — ${currentFormation.philosophy}`}><div className="relative mx-auto aspect-[3/4] max-w-lg overflow-hidden rounded-xl border-4 border-primary-foreground/20 bg-success shadow-lg"><svg className="absolute inset-0 h-full w-full fill-none stroke-primary-foreground/50" viewBox="0 0 400 520" aria-label="Lapangan taktik"><rect x="20" y="20" width="360" height="480" strokeWidth="2.5" /><line x1="20" y1="260" x2="380" y2="260" strokeWidth="2" /><circle cx="200" cy="260" r="50" strokeWidth="2" /><circle cx="200" cy="260" r="2.5" fill="currentColor" /><rect x="90" y="20" width="220" height="85" strokeWidth="2" /><rect x="90" y="415" width="220" height="85" strokeWidth="2" /></svg>{tacticalSlots.map((slot) => { const isSelected = activeSlot?.id === slot.id; return <button key={slot.id} type="button" onClick={() => setActiveSlot(slot)} style={{ top: `${slot.topPercent}%`, left: `${slot.leftPercent}%` }} className={cn("absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center transition-transform", isSelected && "z-20 scale-110")}><span className={cn("grid h-10 w-10 place-items-center rounded-full border-2 border-primary-foreground text-xs font-bold shadow", isSelected ? "bg-accent text-accent-foreground" : slot.positionCode === "GK" ? "bg-gold text-gold-foreground" : "bg-primary text-primary-foreground")}>{slot.positionCode}</span><span className="mt-1 rounded bg-foreground px-1.5 py-0.5 text-[10px] font-semibold text-background">{slot.playerName.split(" ")[0]}</span></button>; })}</div></Panel></div>
-            <div className="space-y-4 lg:col-span-4"><Panel title="Detail Penempatan Slot">{activeSlot ? <div className="space-y-4"><div className="rounded-lg border bg-accent/10 p-3"><Badge className="bg-accent text-accent-foreground">{activeSlot.positionCode}</Badge><h4 className="mt-2 font-bold">{activeSlot.playerName}</h4><p className="text-xs text-muted-foreground">{activeSlot.positionLabel} · {activeSlot.playerRoleDesc}</p></div><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Ganti Pemain dari Skuad<select className="min-h-11 w-full rounded-md border bg-background px-3 py-2 text-sm normal-case text-foreground" value={activeSlot.playerName} onChange={(event) => handleAssignPlayer(event.target.value)}>{roster.map((player) => <option key={player.name} value={player.name}>{player.name} ({player.pos}) · Rating {player.rating}</option>)}</select></label></div> : <p className="p-6 text-center text-xs text-muted-foreground">Klik posisi di lapangan untuk melihat atau mengganti pemain.</p>}</Panel>
+          <div className="grid gap-6 lg:grid-cols-12"><div className="lg:col-span-8"><Panel title={`${currentFormation.name} · ${selectedFormat}`} subtitle={`${currentFormation.ageCategory} — ${currentFormation.philosophy}`}><div className="relative mx-auto aspect-[3/4] max-w-lg overflow-hidden rounded-xl border-4 border-primary-foreground/20 bg-success shadow-lg"><svg className="absolute inset-0 h-full w-full fill-none stroke-primary-foreground/50" viewBox="0 0 400 520" aria-label="Lapangan taktik"><rect x="20" y="20" width="360" height="480" strokeWidth="2.5" /><line x1="20" y1="260" x2="380" y2="260" strokeWidth="2" /><circle cx="200" cy="260" r="50" strokeWidth="2" /><circle cx="200" cy="260" r="2.5" fill="currentColor" /><rect x="90" y="20" width="220" height="85" strokeWidth="2" /><rect x="90" y="415" width="220" height="85" strokeWidth="2" /></svg>{tacticalSlots.map((slot) => { const isSelected = activeSlot?.id === slot.id; return <button key={slot.id} type="button" onClick={() => setActiveSlot(slot)} style={{ top: `${slot.topPercent}%`, left: `${slot.leftPercent}%` }} className={cn("absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center transition-transform", isSelected && "z-20 scale-110")}><span className={cn("grid h-10 w-10 place-items-center rounded-full border-2 border-primary-foreground text-xs font-bold shadow", isSelected ? "bg-accent text-accent-foreground" : slot.positionCode === "GK" ? "bg-gold text-gold-foreground" : "bg-primary text-primary-foreground")}>{slot.positionCode}</span><span className="mt-1 rounded bg-foreground px-1.5 py-0.5 text-[10px] font-semibold text-background">{getAssignedPlayerName(slot.playerId).split(" ")[0]}</span></button>; })}</div></Panel></div>
+            <div className="space-y-4 lg:col-span-4"><Panel title="Detail Penempatan Slot">{activeSlot ? <div className="space-y-4"><div className="rounded-lg border bg-accent/10 p-3"><Badge className="bg-accent text-accent-foreground">{activeSlot.positionCode}</Badge><h4 className="mt-2 font-bold">{getAssignedPlayerName(activeSlot.playerId)}</h4><p className="text-xs text-muted-foreground">{activeSlot.positionLabel} · {activeSlot.playerRoleDesc}</p></div><label className="grid gap-2 text-xs font-bold uppercase text-muted-foreground">Ganti Pemain dari Skuad<select className="min-h-11 w-full rounded-md border bg-background px-3 py-2 text-sm normal-case text-foreground" value={activeSlot.playerId ?? ""} onChange={(event) => handleAssignPlayer(event.target.value)}><option value="">Belum dipilih</option>{playerRoster.map((player) => <option key={player.id} value={player.id}>{player.name} ({player.position ?? "Posisi belum tercatat"})</option>)}</select></label></div> : <p className="p-6 text-center text-xs text-muted-foreground">Klik posisi di lapangan untuk melihat atau mengganti pemain.</p>}</Panel>
               <Panel title="Prinsip 3 Momen Filanesia"><div className="space-y-3 text-xs"><div><span className="font-bold text-primary">Saat Menguasai Bola</span><Textarea value={attackingNote} onChange={(event) => setAttackingNote(event.target.value)} rows={2} className="mt-1" /></div><div><span className="font-bold text-destructive">Saat Kehilangan Bola</span><Textarea value={defendingNote} onChange={(event) => setDefendingNote(event.target.value)} rows={2} className="mt-1" /></div><div><span className="font-bold text-accent">Transisi Cepat</span><p className="mt-1 text-muted-foreground">Eksploitasi ruang belakang dalam lima sampai tujuh detik setelah merebut bola.</p></div></div></Panel></div>
           </div>
         </TabsContent>
 
         <TabsContent value="roster">
-          <Panel title={`Absensi Sesi Latihan · ${countHadir}/${roster.length} Hadir`} actions={<Button size="sm" onClick={() => toast.success("Absensi disimpan", { description: `${countHadir} pemain tercatat hadir.` })}>Simpan Absensi Hari Ini</Button>}>
-            <ul className="divide-y">{roster.map((player) => <li key={player.name} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div><div className="font-semibold">{player.name}</div><div className="text-xs text-muted-foreground">Posisi: {player.pos} · Kehadiran {player.att}% · Rating {player.rating}/10</div></div><div className="flex flex-wrap gap-1.5">{(["hadir", "izin", "absen"] as Mark[]).map((mark) => <button key={mark} type="button" onClick={() => setMarks((current) => ({ ...current, [player.name]: mark }))} className={cn("min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize", marks[player.name] === mark && (mark === "hadir" ? "border-success bg-success text-primary-foreground" : mark === "izin" ? "border-warning bg-warning text-gold-foreground" : "border-destructive bg-destructive text-destructive-foreground"))}>{mark}</button>)}<Button variant="outline" size="sm" onClick={() => { setEvaluatingPlayer(player); setFilanesia({ ...initialReport, teknik: Math.round(player.rating * 10) }); }}><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Beri Rapor</Button></div></li>)}</ul>
+          <Panel title={`Absensi Sesi Latihan · ${countHadir}/${playerRoster.length} Hadir`} actions={<Button size="sm" onClick={() => setIsBarcodeScannerOpen(true)}><Barcode className="mr-1 h-3.5 w-3.5" />Catat ke Database</Button>}>
+            {workspaceData?.rosterError ? <p role="alert" className="text-sm text-destructive">Gagal memuat roster: {workspaceData.rosterError}</p> : !workspaceData ? <p className="text-sm text-muted-foreground">Memuat roster...</p> : !workspaceData.hasCloudData ? <p className="text-sm text-muted-foreground">Belum ada tim yang ditugaskan ke akun pelatih ini.</p> : playerRoster.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada pemain aktif terdaftar pada tim ini.</p> : <ul className="divide-y">{playerRoster.map((player) => <li key={player.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div><div className="font-semibold">{player.name}</div><div className="text-xs text-muted-foreground">No. punggung: {player.jerseyNumber ?? "—"} · Posisi: {player.position ?? "Belum tercatat"}</div></div><div className="flex flex-wrap gap-1.5">{(["hadir", "izin", "absen"] as Mark[]).map((mark) => <button key={mark} type="button" onClick={() => setMarks((current) => ({ ...current, [player.id]: mark }))} className={cn("min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold capitalize", marks[player.id] === mark && (mark === "hadir" ? "border-success bg-success text-primary-foreground" : mark === "izin" ? "border-warning bg-warning text-gold-foreground" : "border-destructive bg-destructive text-destructive-foreground"))}>{mark}</button>)}<Button variant="outline" size="sm" onClick={() => { setEvaluatingPlayer(player); setFilanesia(initialReport); }}><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Beri Rapor</Button></div></li>)}</ul>}
           </Panel>
         </TabsContent>
       </Tabs>

@@ -434,18 +434,29 @@ export async function fetchCompetitionDetail(compName?: string): Promise<Competi
   return null;
 }
 
+export interface TeamRosterPlayer {
+  id: string;
+  footballId: string;
+  name: string;
+  jerseyNumber: number | null;
+  position: string | null;
+}
+
 export async function fetchTeamWorkspaceData() {
   const emptyWorkspace = {
     hasCloudData: false,
     teamName: "Tim belum terhubung",
     ageCategory: "",
     rosterCount: null as number | null,
+    roster: [] as TeamRosterPlayer[],
+    rosterError: null as string | null,
     upcomingSessionCount: null as number | null,
   };
 
   try {
     const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user) return emptyWorkspace;
+    if (authError) return { ...emptyWorkspace, rosterError: authError.message };
+    if (!authData.user) return emptyWorkspace;
 
     const { data: team, error: teamError } = await supabase
       .from("teams")
@@ -455,10 +466,16 @@ export async function fetchTeamWorkspaceData() {
       .limit(1)
       .maybeSingle();
 
-    if (teamError || !team) return emptyWorkspace;
+    if (teamError) return { ...emptyWorkspace, rosterError: teamError.message };
+    if (!team) return emptyWorkspace;
 
     const [rosterResult, sessionResult] = await Promise.all([
-      supabase.from("rosters").select("id").eq("team_id", team.id).eq("is_active", true),
+      supabase
+        .from("rosters")
+        .select("id, football_id, jersey_number, position, football_ids(bid_number, user_id)")
+        .eq("team_id", team.id)
+        .eq("is_active", true)
+        .order("jersey_number", { ascending: true, nullsFirst: false }),
       supabase
         .from("training_sessions")
         .select("id")
@@ -467,16 +484,40 @@ export async function fetchTeamWorkspaceData() {
         .gte("session_date", new Date().toISOString().slice(0, 10)),
     ]);
 
+    const rosterRows = rosterResult.data ?? [];
+    const footballIds = rosterRows.map((row) => row.football_ids as unknown as { bid_number?: string; user_id?: string | null } | null);
+    const profileUserIds = [...new Set(footballIds.map((footballId) => footballId?.user_id).filter((id): id is string => Boolean(id)))];
+    const { data: profiles } = profileUserIds.length
+      ? await supabase.from("profiles").select("user_id, full_name").in("user_id", profileUserIds)
+      : { data: [] };
+    const profileNames = new Map((profiles ?? []).map((profile) => [profile.user_id, profile.full_name]));
+    const roster: TeamRosterPlayer[] = rosterRows.map((row, index) => {
+      const footballId = footballIds[index];
+      return {
+        id: row.id,
+        footballId: footballId?.bid_number ?? "",
+        name: (footballId?.user_id && profileNames.get(footballId.user_id))
+          || (footballId?.bid_number ? `Football ID ${footballId.bid_number}` : "Pemain terdaftar"),
+        jerseyNumber: row.jersey_number,
+        position: row.position,
+      };
+    });
+
     return {
       hasCloudData: true,
       teamName: team.name,
       ageCategory: team.age_category,
-      rosterCount: rosterResult.error ? null : rosterResult.data?.length ?? 0,
+      rosterCount: rosterResult.error ? null : roster.length,
+      roster: rosterResult.error ? [] : roster,
+      rosterError: rosterResult.error?.message ?? null,
       upcomingSessionCount: sessionResult.error ? null : sessionResult.data?.length ?? 0,
     };
   } catch (err) {
     console.warn("[Data Adapter] Gagal memuat coach workspace:", err);
-    return emptyWorkspace;
+    return {
+      ...emptyWorkspace,
+      rosterError: err instanceof Error ? err.message : "Gagal memuat roster tim.",
+    };
   }
 }
 
