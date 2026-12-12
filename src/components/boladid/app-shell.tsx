@@ -303,7 +303,7 @@ function ContextSwitcher({ dark = false }: { dark?: boolean }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { role, assignedRoles, setRole } = useRole();
+  const { role, assignedRoles, setRole, userName, userInitials } = useRole();
   const nav = roles[role].inactive ? [] : navByRole[role];
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -344,7 +344,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b bg-background/85 px-4 py-3 backdrop-blur md:px-8">
           <div className="md:hidden"><BrandMark /></div>
           <div className="hidden text-sm text-muted-foreground md:block">
-            Selamat datang kembali, <span className="font-semibold text-foreground">Rizky Pratama</span>
+            Selamat datang kembali,{" "}
+            <span className="font-semibold text-foreground">{userName || roles[role].label}</span>
           </div>
           <div className="flex items-center gap-2">
             <GlobalSearchTrigger />
@@ -353,8 +354,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Bell className="h-4 w-4" />
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent animate-pulse" />
             </Link>
-            <div className="hidden h-9 w-9 place-items-center rounded-full bg-primary font-display text-sm font-bold text-primary-foreground md:grid">
-              RP
+            <div
+              title={userName || roles[role].label}
+              className="hidden h-9 w-9 select-none place-items-center rounded-full bg-primary font-display text-sm font-bold text-primary-foreground md:grid"
+            >
+              {userInitials || "ID"}
             </div>
           </div>
         </header>
