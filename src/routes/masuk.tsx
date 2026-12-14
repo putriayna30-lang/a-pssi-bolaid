@@ -74,16 +74,18 @@ function Page() {
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!identifier.trim() || !password) {
-      toast.error("Harap isi email atau nomor ponsel dan kata sandi.");
+      toast.error("Harap isi email dan kata sandi.");
+      return;
+    }
+    if (!identifier.includes("@")) {
+      toast.error("Gunakan alamat email untuk masuk.");
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const credentials = identifier.includes("@")
-        ? { email: identifier.trim(), password }
-        : { phone: identifier.trim(), password };
+      const credentials = { email: identifier.trim(), password };
       const { data, error } = await supabase.auth.signInWithPassword(credentials);
 
       if (error) {
@@ -267,17 +269,17 @@ function Page() {
   };
 
   return (
-    <AuthLayout title="Masuk" subtitle="Gunakan nomor ponsel atau email terdaftar.">
+    <AuthLayout title="Masuk" subtitle="Gunakan email dan kata sandi terdaftar.">
       <form className="space-y-4" onSubmit={handleLogin}>
         <label className="block text-sm font-medium">
-          Email atau nomor ponsel
+          Email
           <input
             required
             autoComplete="username"
             className={inputCls + " mt-1.5"}
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
-            placeholder="nama@email.com atau 08123456789"
+            placeholder="nama@email.com"
           />
         </label>
         <div>

@@ -4,10 +4,7 @@ import { toast } from "sonner";
 import {
   CheckCircle2,
   KeyRound,
-  Laptop,
-  LogOut,
   PhoneCall,
-  QrCode,
   Send,
   ShieldAlert,
   Smartphone,
@@ -19,15 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { submitSafeguardingReport } from "@/lib/data-adapter";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/app/settings")({
   head: () => ({
@@ -43,32 +32,48 @@ export const Route = createFileRoute("/app/settings")({
 });
 
 function SettingsPage() {
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-  const [twoFactorModalOpen, setTwoFactorModalOpen] = useState(false);
-  const [totpCode, setTotpCode] = useState("");
-  const [sessions, setSessions] = useState([
-    { id: "s-1", device: "MacBook Pro 14 (macOS Sequoia)", ip: "182.253.14.88", location: "Bandung, Jawa Barat", current: true, time: "Aktif saat ini" },
-    { id: "s-2", device: "iPhone 15 Pro (iOS 18.2)", ip: "114.122.90.14", location: "Bandung, Jawa Barat", current: false, time: "2 jam yang lalu" },
-  ]);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [incidentCategory, setIncidentCategory] = useState("Kekerasan Verbal / Intimidasi");
   const [incidentDescription, setIncidentDescription] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [reportSubmitted, setReportSubmitted] = useState(false);
 
-  const handleRevokeSession = (id: string) => {
-    setSessions((current) => current.filter((session) => session.id !== id));
-    toast.success("Sesi perangkat telah diakhiri secara aman");
-  };
-
-  const handleVerifyTotp = () => {
-    if (totpCode.length !== 6) {
-      toast.error("Kode TOTP harus terdiri dari 6 digit angka");
+  const handleUpdatePassword = async () => {
+    if (currentPassword.length < 8 || newPassword.length < 8) {
+      toast.error("Kata sandi minimal 8 karakter.");
       return;
     }
-    setTwoFactorEnabled(true);
-    setTwoFactorModalOpen(false);
-    setTotpCode("");
-    toast.success("Autentikasi Dua Faktor (2FA) berhasil diaktifkan");
+    if (currentPassword === newPassword) {
+      toast.error("Kata sandi baru harus berbeda dari kata sandi saat ini.");
+      return;
+    }
+
+    const { data: userData } = await supabase.auth.getUser();
+    const email = userData.user?.email;
+    if (!email) {
+      toast.error("Sesi pengguna tidak tersedia.");
+      return;
+    }
+
+    const { error: reauthError } = await supabase.auth.signInWithPassword({
+      email,
+      password: currentPassword,
+    });
+    if (reauthError) {
+      toast.error("Kata sandi saat ini tidak sesuai.");
+      return;
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      toast.error("Gagal memperbarui kata sandi", { description: error.message });
+      return;
+    }
+
+    setCurrentPassword("");
+    setNewPassword("");
+    toast.success("Kata sandi berhasil diperbarui");
   };
 
   const handleSubmitSafeguarding = async (event: FormEvent) => {
@@ -99,58 +104,52 @@ function SettingsPage() {
 
       <Tabs defaultValue="security" className="space-y-6">
         <TabsList className="grid w-full max-w-xl grid-cols-3">
-          <TabsTrigger value="security" className="gap-2"><KeyRound className="h-4 w-4" /> Keamanan & 2FA</TabsTrigger>
+          <TabsTrigger value="security" className="gap-2"><KeyRound className="h-4 w-4" /> Keamanan Akun</TabsTrigger>
           <TabsTrigger value="safeguarding" className="gap-2 text-destructive"><ShieldAlert className="h-4 w-4" /> Safeguarding</TabsTrigger>
           <TabsTrigger value="notifications" className="gap-2"><Smartphone className="h-4 w-4" /> Notifikasi</TabsTrigger>
         </TabsList>
 
         <TabsContent value="security" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
-            <Panel title="Autentikasi Dua Faktor (2FA / TOTP)">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">Proteksi Sandi Tambahan</span>
-                    {twoFactorEnabled ? <Badge className="bg-success/15 text-success">Aktif (Aman)</Badge> : <Badge variant="outline">Non-aktif</Badge>}
-                  </div>
-                  <p className="text-xs text-muted-foreground">Wajibkan kode dari aplikasi otentikator saat masuk dari perangkat baru.</p>
-                </div>
-                <Switch checked={twoFactorEnabled} onCheckedChange={(checked) => {
-                  if (checked) setTwoFactorModalOpen(true);
-                  else {
-                    setTwoFactorEnabled(false);
-                    toast.info("Autentikasi Dua Faktor dinonaktifkan");
-                  }
-                }} />
-              </div>
-              <div className="mt-6 border-t pt-4">
-                <h4 className="text-sm font-semibold">Ubah Kata Sandi Akun</h4>
-                <div className="mt-3 space-y-3">
-                  <Input type="password" placeholder="Kata sandi saat ini" />
-                  <Input type="password" placeholder="Kata sandi baru (min. 8 karakter)" />
-                  <Button size="sm" onClick={() => toast.success("Kata sandi berhasil diperbarui")}>Simpan Kata Sandi Baru</Button>
-                </div>
+            <Panel title="Ubah Kata Sandi Akun">
+              <div className="space-y-3">
+                <Input
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  placeholder="Kata sandi saat ini"
+                />
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  placeholder="Kata sandi baru (min. 8 karakter)"
+                />
+                <Button size="sm" onClick={handleUpdatePassword}>Simpan Kata Sandi Baru</Button>
               </div>
             </Panel>
 
-            <Panel title="Sesi Login Aktif Perangkat">
-              <ul className="divide-y">
-                {sessions.map((session) => (
-                  <li key={session.id} className="flex items-center justify-between py-3">
-                    <div className="flex items-center gap-3">
-                      {session.device.includes("iPhone") ? <Smartphone className="h-5 w-5 text-muted-foreground" /> : <Laptop className="h-5 w-5 text-muted-foreground" />}
-                      <div>
-                        <div className="text-sm font-semibold">{session.device}</div>
-                        <div className="text-xs text-muted-foreground">{session.ip} · {session.location} · <span className="font-medium text-foreground">{session.time}</span></div>
-                      </div>
-                    </div>
-                    {session.current ? <Badge variant="secondary" className="text-[10px]">Sesi Ini</Badge> : (
-                      <Button variant="ghost" size="sm" onClick={() => handleRevokeSession(session.id)} className="text-xs text-destructive hover:bg-destructive/10"><LogOut className="mr-1 h-3.5 w-3.5" /> Putus</Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 border-t pt-3 text-[11px] text-muted-foreground">Jika melihat sesi yang tidak dikenal, segera putus sesi dan ganti kata sandi Anda.</p>
+            <Panel title="Sesi Login Aktif">
+              <p className="text-sm text-muted-foreground">
+                Sesi ini dikelola oleh Supabase Auth. Daftar perangkat dan alamat IP tidak tersedia melalui pengaturan ini.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={async () => {
+                  const { error } = await supabase.auth.signOut({ scope: "local" });
+                  if (error) {
+                    toast.error("Gagal mengakhiri sesi", { description: error.message });
+                    return;
+                  }
+                  window.location.assign("/masuk");
+                }}
+              >
+                Keluar dari Perangkat Ini
+              </Button>
             </Panel>
           </div>
         </TabsContent>
@@ -217,15 +216,6 @@ function SettingsPage() {
           </Panel>
         </TabsContent>
       </Tabs>
-
-      <Dialog open={twoFactorModalOpen} onOpenChange={setTwoFactorModalOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Aktivasi Autentikasi Dua Faktor (TOTP)</DialogTitle><DialogDescription>Pindai kode QR lalu masukkan 6 digit token verifikasi.</DialogDescription></DialogHeader>
-          <div className="my-4 flex flex-col items-center justify-center gap-3"><div className="rounded-xl border bg-card p-4 text-primary shadow-sm"><QrCode className="h-32 w-32" /></div><span className="font-mono text-xs text-muted-foreground">PSSI-BOLADID-SECURE-KEY-2026</span></div>
-          <div className="space-y-2"><label className="text-xs font-semibold">Kode Verifikasi 6-Digit</label><Input type="text" maxLength={6} placeholder="000000" value={totpCode} onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, ""))} className="text-center font-mono text-lg tracking-widest" /></div>
-          <DialogFooter><Button variant="outline" onClick={() => setTwoFactorModalOpen(false)}>Batal</Button><Button onClick={handleVerifyTotp} disabled={totpCode.length !== 6}>Verifikasi & Aktifkan</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

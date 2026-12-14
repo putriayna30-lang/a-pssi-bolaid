@@ -190,7 +190,7 @@ function Page() {
       const { data, error: verificationError } = await supabase.auth.verifyOtp({
         email: values.email.trim(),
         token: otpCode,
-        type: "email",
+        type: "signup",
       });
       if (verificationError) {
         setError(verificationError.message);
@@ -214,8 +214,12 @@ function Page() {
   const resendRegistrationOtp = async () => {
     setBusy(true);
     try {
-      const result = await registerAccount(selectedRole as RegistrableRole, values);
-      if (result.error) throw new Error(result.error.message);
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: values.email.trim(),
+        options: { emailRedirectTo: `${window.location.origin}/masuk` },
+      });
+      if (resendError) throw resendError;
       toast.success("Kode OTP baru telah dikirim.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "OTP tidak dapat dikirim ulang.");
