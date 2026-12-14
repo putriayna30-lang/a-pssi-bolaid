@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(11);
+SELECT plan(14);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
@@ -9,7 +9,16 @@ VALUES
 INSERT INTO public.user_roles (user_id, role, is_active)
 VALUES
   ('c1000000-0000-0000-0000-000000000001', 'pssi', true),
-  ('c1000000-0000-0000-0000-000000000002', 'academy', true);
+  ('c1000000-0000-0000-0000-000000000002', 'academy', true),
+  ('c1000000-0000-0000-0000-000000000002', 'parent', true);
+
+INSERT INTO public.guardianships (id, parent_user_id, player_id, relation_type, status)
+VALUES (
+  'c1000000-0000-0000-0000-000000000061',
+  'c1000000-0000-0000-0000-000000000002',
+  'c1000000-0000-0000-0000-000000000021',
+  'wali', 'active'
+);
 
 INSERT INTO public.organizations (id, slug, legal_name, org_type, city, province)
 VALUES
@@ -46,6 +55,22 @@ SELECT throws_ok(
   $$SELECT public.reject_player_loan('c1000000-0000-0000-0000-000000000052', 'Dokumen tidak lengkap')$$,
   '42501', NULL,
   'academy role cannot reject a loan because rejection is federation-only'
+);
+
+SELECT lives_ok(
+  $$SELECT public.submit_player_loan_guardian_consent('c1000000-0000-0000-0000-000000000052', 'Guardian consent diberikan')$$,
+  'active guardian can move a pending guardian loan to pending_asprov'
+);
+SELECT results_eq(
+  $$SELECT status FROM public.player_loans WHERE id = 'c1000000-0000-0000-0000-000000000052'$$,
+  ARRAY['pending_asprov'],
+  'guardian consent transitions the loan to pending_asprov'
+);
+
+SELECT throws_ok(
+  $$UPDATE public.player_loans SET status = 'approved' WHERE id = 'c1000000-0000-0000-0000-000000000052'$$,
+  '42501', NULL,
+  'direct status update is denied without an lifecycle RPC'
 );
 
 SELECT set_config('request.jwt.claim.sub', 'c1000000-0000-0000-0000-000000000001', true);

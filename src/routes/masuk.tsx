@@ -41,6 +41,10 @@ function Page() {
   const [forgotOtp, setForgotOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [isOtpLoginOpen, setIsOtpLoginOpen] = useState(false);
+  const [otpLoginStep, setOtpLoginStep] = useState<"request" | "otp">("request");
+  const [otpLoginEmail, setOtpLoginEmail] = useState("");
+  const [otpLoginCode, setOtpLoginCode] = useState("");
 
   const resetForgotFlow = () => {
     setIsForgotOpen(false);
@@ -149,25 +153,116 @@ function Page() {
 
     setIsLoadingForgot(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotContact.trim(), {
-        redirectTo: `${window.location.origin}/masuk`,
-      });
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotContact.trim());
 
       if (error) {
-        toast.error("Gagal Mengirim Tautan", {
+        toast.error("Gagal Mengirim OTP", {
           description: error.message || "Email tidak ditemukan atau terjadi kendala sistem.",
         });
         return;
       }
 
-      toast.success("Tautan Pemulihan Terkirim!", {
-        description: `Instruksi pembaruan kata sandi telah dikirim ke ${forgotContact.trim()}. Periksa kotak masuk atau spam Anda.`,
+      setForgotOtp("");
+      setForgotStep("otp");
+      toast.success("OTP pemulihan dikirim", {
+        description: `Kode pembaruan kata sandi dikirim ke ${forgotContact.trim()}. Periksa kotak masuk atau spam Anda.`,
       });
-      resetForgotFlow();
     } catch {
       toast.error("Terjadi kendala saat mengirim email pemulihan.");
     } finally {
       setIsLoadingForgot(false);
+    }
+  };
+
+  const verifyForgotOtp = async () => {
+    setIsLoadingForgot(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: forgotContact.trim(),
+        token: forgotOtp,
+        type: "recovery",
+      });
+      if (error) {
+        toast.error("Kode pemulihan tidak valid", { description: error.message });
+        return;
+      }
+      setForgotStep("reset");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Validasi OTP pemulihan gagal.");
+    } finally {
+      setIsLoadingForgot(false);
+    }
+  };
+
+  const resendForgotOtp = async () => {
+    setIsLoadingForgot(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotContact.trim());
+      if (error) throw error;
+      toast.success("Kode OTP pemulihan baru telah dikirim.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "OTP tidak dapat dikirim ulang.");
+    } finally {
+      setIsLoadingForgot(false);
+    }
+  };
+
+  const requestOtpLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: otpLoginEmail.trim(),
+        options: { shouldCreateUser: false },
+      });
+      if (error) {
+        toast.error("Gagal Mengirim OTP", { description: error.message });
+        return;
+      }
+      setOtpLoginCode("");
+      setOtpLoginStep("otp");
+      toast.success("Kode OTP dikirim", {
+        description: `Periksa email ${otpLoginEmail.trim()} untuk masuk.`,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resendOtpLogin = async () => {
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: otpLoginEmail.trim(),
+        options: { shouldCreateUser: false },
+      });
+      if (error) {
+        toast.error("Gagal Mengirim Ulang OTP", { description: error.message });
+        return;
+      }
+      toast.success("Kode OTP baru telah dikirim.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const verifyOtpLogin = async () => {
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: otpLoginEmail.trim(),
+        token: otpLoginCode,
+        type: "email",
+      });
+      if (error || !data.session) {
+        toast.error("Gagal Masuk", { description: error?.message ?? "Sesi tidak dapat dikonfirmasi." });
+        return;
+      }
+      setIsOtpLoginOpen(false);
+      toast.success("Berhasil masuk dengan OTP Email");
+      await navigate({ to: "/app" });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -238,6 +333,18 @@ function Page() {
           {isLoading ? "Memproses..." : "Masuk ke Ruang Kerja"}
         </button>
       </form>
+
+      <button
+        type="button"
+        onClick={() => {
+          setOtpLoginStep("request");
+          setOtpLoginCode("");
+          setIsOtpLoginOpen(true);
+        }}
+        className="mt-3 w-full rounded-lg border border-border py-3 text-sm font-semibold text-foreground hover:bg-muted"
+      >
+        Masuk dengan OTP Email
+      </button>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Belum punya akun?{" "}
         <Link to="/daftar" className="font-semibold text-accent hover:underline">
@@ -260,7 +367,7 @@ function Page() {
             </DialogTitle>
             <DialogDescription>
               {forgotStep === "request" &&
-                "Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi."}
+                "Masukkan email terdaftar untuk menerima kode OTP pemulihan kata sandi."}
               {forgotStep === "otp" &&
                 `Masukkan kode OTP 6 digit yang dikirimkan ke ${forgotContact}.`}
               {forgotStep === "reset" &&
@@ -289,7 +396,7 @@ function Page() {
                   disabled={isLoadingForgot}
                   className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isLoadingForgot ? "Mengirim tautan..." : "Kirim Tautan Pemulihan"}
+                  {isLoadingForgot ? "Mengirim OTP..." : "Kirim OTP Pemulihan"}
                 </button>
               </DialogFooter>
             </form>
@@ -315,7 +422,7 @@ function Page() {
                 <span>Tidak menerima kode?</span>
                 <button
                   type="button"
-                  onClick={() => toast.success("Kode OTP baru telah dikirimkan ulang.")}
+                  onClick={resendForgotOtp}
                   className="font-semibold text-accent hover:underline"
                 >
                   Kirim Ulang OTP
@@ -325,7 +432,7 @@ function Page() {
                 <button
                   type="button"
                   disabled={forgotOtp.length !== 6}
-                  onClick={() => setForgotStep("reset")}
+                  onClick={verifyForgotOtp}
                   className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Verifikasi OTP
@@ -371,6 +478,67 @@ function Page() {
                 </button>
               </DialogFooter>
             </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isOtpLoginOpen} onOpenChange={setIsOtpLoginOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Masuk dengan OTP Email</DialogTitle>
+            <DialogDescription>
+              {otpLoginStep === "request"
+                ? "Kode OTP hanya dikirim jika email terdaftar."
+                : `Masukkan kode 6 digit yang dikirim ke ${otpLoginEmail.trim()}.`}
+            </DialogDescription>
+          </DialogHeader>
+          {otpLoginStep === "request" ? (
+            <form onSubmit={requestOtpLogin} className="space-y-3">
+              <label htmlFor="otp-login-email" className="block text-sm font-medium">
+                Email terdaftar
+              </label>
+              <input
+                id="otp-login-email"
+                type="email"
+                required
+                autoFocus
+                autoComplete="email"
+                className={inputCls}
+                value={otpLoginEmail}
+                onChange={(event) => setOtpLoginEmail(event.target.value)}
+                placeholder="email@domain.com"
+              />
+              <DialogFooter>
+                <button type="submit" disabled={isLoading} className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                  {isLoading ? "Mengirim..." : "Kirim OTP"}
+                </button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              <input
+                autoFocus
+                inputMode="numeric"
+                maxLength={6}
+                value={otpLoginCode}
+                onChange={(event) => setOtpLoginCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                className={inputCls + " text-center font-mono text-2xl tracking-[0.5em]"}
+                placeholder="000000"
+              />
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={resendOtpLogin}
+                className="text-xs font-semibold text-accent hover:underline"
+              >
+                Kirim ulang OTP
+              </button>
+              <DialogFooter>
+                <button type="button" disabled={isLoading || otpLoginCode.length !== 6} onClick={verifyOtpLogin} className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                  {isLoading ? "Memvalidasi..." : "Masuk"}
+                </button>
+              </DialogFooter>
+            </div>
           )}
         </DialogContent>
       </Dialog>

@@ -32,12 +32,26 @@ import {
   type ClubPlayer,
   type EPACategory,
   type RoleKey,
+  type ChildRecord,
+  type ConsentAuditItem,
 } from "@/lib/boladid-data";
 
-type OrganizationWorkspaceRole = Extract<RoleKey, "academy" | "club" | "competition" | "apssi" | "pssi">;
+type OrganizationWorkspaceRole = Extract<
+  RoleKey,
+  "academy" | "club" | "competition" | "apssi" | "pssi"
+>;
 type OrganizationWorkspace = Pick<
   Database["public"]["Tables"]["organizations"]["Row"],
-  "id" | "slug" | "legal_name" | "org_type" | "accreditation_star" | "city" | "province" | "is_verified" | "address" | "safeguarding_pact"
+  | "id"
+  | "slug"
+  | "legal_name"
+  | "org_type"
+  | "accreditation_star"
+  | "city"
+  | "province"
+  | "is_verified"
+  | "address"
+  | "safeguarding_pact"
 >;
 
 export interface RegisterAcademyInput {
@@ -74,7 +88,11 @@ export async function registerAcademyOrganization(input: RegisterAcademyInput): 
   const organizationId = data["organization_id"];
   const slug = data["slug"];
   const legalName = data["legal_name"];
-  if (typeof organizationId !== "string" || typeof slug !== "string" || typeof legalName !== "string") {
+  if (
+    typeof organizationId !== "string" ||
+    typeof slug !== "string" ||
+    typeof legalName !== "string"
+  ) {
     throw new Error("Respons pendaftaran organisasi SSB tidak lengkap.");
   }
 
@@ -112,7 +130,9 @@ async function fetchOrganizationWorkspace(role: OrganizationWorkspaceRole): Prom
 
     const { data: organization, error: organizationError } = await supabase
       .from("organizations")
-      .select("id, slug, legal_name, org_type, accreditation_star, city, province, is_verified, address, safeguarding_pact")
+      .select(
+        "id, slug, legal_name, org_type, accreditation_star, city, province, is_verified, address, safeguarding_pact",
+      )
       .eq("id", membership.organization_id)
       .maybeSingle();
     if (organizationError || !organization) return null;
@@ -144,7 +164,8 @@ export function mapPlayerProfile(workspace: PlayerWorkspaceData): PlayerProfile 
   const teamCategory = roster?.teams?.name ?? "Belum terdaftar pada tim";
   const organizationName = roster?.teams?.organizations?.legal_name ?? "Belum ada afiliasi";
   return {
-    id: identity.id, status: identity.status,
+    id: identity.id,
+    status: identity.status,
     name: fullName,
     fullName,
     footballId: identity.bid_number,
@@ -155,7 +176,9 @@ export function mapPlayerProfile(workspace: PlayerWorkspaceData): PlayerProfile 
     teamCategory,
     org: organizationName,
     organizationName,
-    city: [workspace.profile?.city, workspace.profile?.province].filter(Boolean).join(", ") || "Belum diisi",
+    city:
+      [workspace.profile?.city, workspace.profile?.province].filter(Boolean).join(", ") ||
+      "Belum diisi",
   };
 }
 
@@ -341,7 +364,9 @@ function nullableRpcArgument<T>(value: T | null | undefined): T {
   return (value ?? null) as T;
 }
 
-export async function createCompetition(input: CreateCompetitionInput): Promise<{ id: string; name: string }> {
+export async function createCompetition(
+  input: CreateCompetitionInput,
+): Promise<{ id: string; name: string }> {
   const { data, error } = await supabase.rpc("create_competition", {
     _name: input.name.trim(),
     _age_category: input.ageCategory,
@@ -361,7 +386,8 @@ export async function createCompetition(input: CreateCompetitionInput): Promise<
   if (error) throw new Error(error.message);
   const result = data ? toJsonObject(data as Json) : {};
   const competitionId = result["competition_id"];
-  if (typeof competitionId !== "string") throw new Error("Database tidak mengembalikan ID draf kompetisi.");
+  if (typeof competitionId !== "string")
+    throw new Error("Database tidak mengembalikan ID draf kompetisi.");
   return {
     id: competitionId,
     name: typeof result["name"] === "string" ? result["name"] : input.name,
@@ -423,7 +449,9 @@ export async function reviewCompetition(input: {
 export async function fetchOpenCompetitions(): Promise<OpenCompetitionItem[]> {
   const { data, error } = await supabase
     .from("competitions")
-    .select("id, name, age_category, status, registration_status, start_date, end_date, registration_open_at, registration_close_at, registration_fee, format, team_capacity, primary_venue, secondary_venue, organizations(legal_name)")
+    .select(
+      "id, name, age_category, status, registration_status, start_date, end_date, registration_open_at, registration_close_at, registration_fee, format, team_capacity, primary_venue, secondary_venue, organizations(legal_name)",
+    )
     .eq("is_published", true)
     .eq("registration_status", "open")
     .order("start_date", { ascending: true });
@@ -455,7 +483,9 @@ export async function fetchAcademyCompetitionEntries(): Promise<AcademyCompetiti
   if (!workspace) return [];
   const { data, error } = await supabase
     .from("competition_team_entries")
-    .select("id, competition_id, team_id, age_category, registration_number, status, review_notes, submitted_at, teams(name)")
+    .select(
+      "id, competition_id, team_id, age_category, registration_number, status, review_notes, submitted_at, teams(name)",
+    )
     .eq("organization_id", workspace.organization.id)
     .order("submitted_at", { ascending: false, nullsFirst: false });
   if (error || !data) return [];
@@ -490,13 +520,19 @@ export async function fetchClubCompetitionWorkspace(): Promise<ClubCompetitionWo
       .order("age_category", { ascending: true }),
     supabase
       .from("competition_team_entries")
-      .select("id, competition_id, team_id, age_category, registration_number, status, review_notes, submitted_at, teams(name)")
+      .select(
+        "id, competition_id, team_id, age_category, registration_number, status, review_notes, submitted_at, teams(name)",
+      )
       .eq("organization_id", workspace.organization.id)
       .order("submitted_at", { ascending: false, nullsFirst: false }),
   ]);
 
   if (teamsResult.error || entriesResult.error) {
-    throw new Error(teamsResult.error?.message ?? entriesResult.error?.message ?? "Data pendaftaran klub belum dapat dimuat.");
+    throw new Error(
+      teamsResult.error?.message ??
+        entriesResult.error?.message ??
+        "Data pendaftaran klub belum dapat dimuat.",
+    );
   }
 
   return {
@@ -534,7 +570,8 @@ export async function submitAcademyCompetitionEntry(input: {
   const result = data ? toJsonObject(data as Json) : {};
   return {
     entryId: typeof result["entry_id"] === "string" ? result["entry_id"] : "",
-    registrationNumber: typeof result["registration_number"] === "string" ? result["registration_number"] : "",
+    registrationNumber:
+      typeof result["registration_number"] === "string" ? result["registration_number"] : "",
   };
 }
 
@@ -550,7 +587,8 @@ export async function submitClubCompetitionEntry(input: {
   const result = data ? toJsonObject(data as Json) : {};
   return {
     entryId: typeof result["entry_id"] === "string" ? result["entry_id"] : "",
-    registrationNumber: typeof result["registration_number"] === "string" ? result["registration_number"] : "",
+    registrationNumber:
+      typeof result["registration_number"] === "string" ? result["registration_number"] : "",
   };
 }
 
@@ -575,9 +613,10 @@ export async function fetchPublicCompetitions(): Promise<PublicCompetition[]> {
         org: competition.organizer_name,
         status: competition.status || "Status belum diumumkan",
         teams: Number(competition.teams),
-        date: competition.start_date && competition.end_date
-          ? `${competition.start_date} – ${competition.end_date}`
-          : competition.start_date || competition.end_date || "Jadwal belum ditetapkan",
+        date:
+          competition.start_date && competition.end_date
+            ? `${competition.start_date} – ${competition.end_date}`
+            : competition.start_date || competition.end_date || "Jadwal belum ditetapkan",
       };
     });
   } catch {
@@ -600,7 +639,14 @@ export interface CompetitionWorkspaceMatch {
 export interface CompetitionWorkspaceData {
   hasCloudData: boolean;
   organizationName: string | null;
-  competitions: Array<{ id: string; name: string; category: string; status: string; startDate: string; endDate: string }>;
+  competitions: Array<{
+    id: string;
+    name: string;
+    category: string;
+    status: string;
+    startDate: string;
+    endDate: string;
+  }>;
   matches: CompetitionWorkspaceMatch[];
 }
 
@@ -618,10 +664,17 @@ export async function fetchCompetitionWorkspaceData(): Promise<CompetitionWorksp
 
     const { data, error } = await supabase
       .from("competitions")
-      .select("id, name, age_category, status, start_date, end_date, matches(id, match_date, venue, status, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))")
+      .select(
+        "id, name, age_category, status, start_date, end_date, matches(id, match_date, venue, status, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))",
+      )
       .eq("organizer_id", workspace.organization.id)
       .order("start_date", { ascending: true });
-    if (error || !data) return { ...emptyWorkspace, hasCloudData: true, organizationName: workspace.organization.legal_name };
+    if (error || !data)
+      return {
+        ...emptyWorkspace,
+        hasCloudData: true,
+        organizationName: workspace.organization.legal_name,
+      };
 
     const competitions = data.map((competition) => ({
       id: competition.id,
@@ -645,17 +698,26 @@ export async function fetchCompetitionWorkspaceData(): Promise<CompetitionWorksp
       })),
     );
 
-    return { hasCloudData: true, organizationName: workspace.organization.legal_name, competitions, matches };
+    return {
+      hasCloudData: true,
+      organizationName: workspace.organization.legal_name,
+      competitions,
+      matches,
+    };
   } catch {
     return emptyWorkspace;
   }
 }
 
-export async function fetchCompetitionDetail(compName?: string): Promise<CompetitionDetailData | null> {
+export async function fetchCompetitionDetail(
+  compName?: string,
+): Promise<CompetitionDetailData | null> {
   try {
     let query = supabase
       .from("competitions")
-      .select("id, name, age_category, sanction_p_ssi_number, start_date, end_date, organizer_id, organizations(legal_name)");
+      .select(
+        "id, name, age_category, sanction_p_ssi_number, start_date, end_date, organizer_id, organizations(legal_name)",
+      );
 
     if (compName?.trim()) {
       query = query.ilike("name", `%${compName.trim()}%`);
@@ -666,29 +728,35 @@ export async function fetchCompetitionDetail(compName?: string): Promise<Competi
     if (!compErr && comp) {
       const startYear = comp.start_date ? new Date(comp.start_date).getFullYear() : NaN;
       const endYear = comp.end_date ? new Date(comp.end_date).getFullYear() : NaN;
-      const seasonLabel = !isNaN(startYear) && !isNaN(endYear)
-        ? `Musim ${startYear}/${endYear}`
-        : "Musim belum ditetapkan";
+      const seasonLabel =
+        !isNaN(startYear) && !isNaN(endYear)
+          ? `Musim ${startYear}/${endYear}`
+          : "Musim belum ditetapkan";
 
       const { data: matchRows, error: matchError } = await supabase
         .from("matches")
-        .select("id, match_date, venue, status, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+        .select(
+          "id, match_date, venue, status, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)",
+        )
         .eq("competition_id", comp.id)
         .order("match_date", { ascending: true });
       if (matchError) throw matchError;
 
       const matches = (matchRows ?? []).map((match) => ({
-            id: match.id,
-            stage: "Pertandingan",
-            home: match.home_team?.name ?? "Tim tuan rumah",
-            away: match.away_team?.name ?? "Tim tamu",
-            ...(match.status === "completed" && match.home_score !== null && match.away_score !== null
-              ? { score: `${match.home_score} - ${match.away_score}` }
-              : {}),
-            time: new Date(match.match_date).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-            venue: match.venue,
-            status: match.status === "completed" ? "completed" as const : "upcoming" as const,
-          }));
+        id: match.id,
+        stage: "Pertandingan",
+        home: match.home_team?.name ?? "Tim tuan rumah",
+        away: match.away_team?.name ?? "Tim tamu",
+        ...(match.status === "completed" && match.home_score !== null && match.away_score !== null
+          ? { score: `${match.home_score} - ${match.away_score}` }
+          : {}),
+        time: new Date(match.match_date).toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        venue: match.venue,
+        status: match.status === "completed" ? ("completed" as const) : ("upcoming" as const),
+      }));
 
       return {
         id: comp.id,
@@ -705,9 +773,24 @@ export async function fetchCompetitionDetail(compName?: string): Promise<Competi
         groupA: [],
         groupB: [],
         bracket: {
-          semifinal1: { home: "Belum tersedia", away: "Belum tersedia", score: "-", status: "Belum tersedia" },
-          semifinal2: { home: "Belum tersedia", away: "Belum tersedia", score: "-", status: "Belum tersedia" },
-          final: { home: "Belum tersedia", away: "Belum tersedia", score: "-", status: "Belum tersedia" },
+          semifinal1: {
+            home: "Belum tersedia",
+            away: "Belum tersedia",
+            score: "-",
+            status: "Belum tersedia",
+          },
+          semifinal2: {
+            home: "Belum tersedia",
+            away: "Belum tersedia",
+            score: "-",
+            status: "Belum tersedia",
+          },
+          final: {
+            home: "Belum tersedia",
+            away: "Belum tersedia",
+            score: "-",
+            status: "Belum tersedia",
+          },
         },
         matches,
         topScorers: [],
@@ -752,15 +835,19 @@ export interface RecallPlayerLoanInput {
   reason: string;
 }
 
-export async function submitPlayerMutation(input: PlayerMutationInput): Promise<{ success: boolean; message: string }> {
+export async function submitPlayerMutation(
+  input: PlayerMutationInput,
+): Promise<{ success: boolean; message: string }> {
   try {
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) throw new Error("Sesi pengguna tidak valid.");
 
     if (input.mutationType === "loan") {
       if (!input.targetOrganizationId) throw new Error("Organisasi peminjam wajib dipilih.");
-      if (!input.loanStartDate || !input.loanEndDate) throw new Error("Tanggal mulai dan berakhir peminjaman wajib diisi.");
-      if (input.loanEndDate < input.loanStartDate) throw new Error("Tanggal berakhir peminjaman tidak boleh mendahului tanggal mulai.");
+      if (!input.loanStartDate || !input.loanEndDate)
+        throw new Error("Tanggal mulai dan berakhir peminjaman wajib diisi.");
+      if (input.loanEndDate < input.loanStartDate)
+        throw new Error("Tanggal berakhir peminjaman tidak boleh mendahului tanggal mulai.");
 
       const payloadDiff = {
         roster_id: input.rosterId,
@@ -777,8 +864,13 @@ export async function submitPlayerMutation(input: PlayerMutationInput): Promise<
         allow_recall: input.allowRecall ?? true,
         timestamp: new Date().toISOString(),
       };
-      const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payloadDiff)));
-      const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const hashBuffer = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(JSON.stringify(payloadDiff)),
+      );
+      const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
 
       const rpcSubmitLoan = supabase.rpc as unknown as (
         fn: "submit_player_loan",
@@ -821,19 +913,28 @@ export async function submitPlayerMutation(input: PlayerMutationInput): Promise<
       notes: input.notes || "",
       timestamp,
     };
-    const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payloadDiff)));
-    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const hashBuffer = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify(payloadDiff)),
+    );
+    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
 
     const { error: auditError } = await supabase.from("audit_logs").insert({
       actor_user_id: authData.user.id,
-      event_code: input.mutationType === "transfer" ? "PLAYER_TRANSFER_INITIATED" : "PLAYER_RELEASED",
+      event_code:
+        input.mutationType === "transfer" ? "PLAYER_TRANSFER_INITIATED" : "PLAYER_RELEASED",
       domain: "mutation",
       action: input.mutationType,
       subject_id: input.rosterId,
       sha256_hash: sha256Hash,
       payload_diff: payloadDiff,
     });
-    if (auditError) throw new Error(`Status roster diperbarui, tetapi audit log gagal dicatat: ${auditError.message}`);
+    if (auditError)
+      throw new Error(
+        `Status roster diperbarui, tetapi audit log gagal dicatat: ${auditError.message}`,
+      );
 
     return {
       success: true,
@@ -842,7 +943,8 @@ export async function submitPlayerMutation(input: PlayerMutationInput): Promise<
   } catch (error) {
     return {
       success: false,
-      message: error instanceof Error ? error.message : "Terjadi kesalahan saat memproses mutasi pemain.",
+      message:
+        error instanceof Error ? error.message : "Terjadi kesalahan saat memproses mutasi pemain.",
     };
   }
 }
@@ -894,41 +996,62 @@ export async function fetchGlobalPlayersDirectory(
 
   const players: DirectoryPlayerItem[] = data.flatMap((rowValue) => {
     const row = toJsonObject(rowValue as Json);
-    const statusValue = typeof row["verification_status"] === "string" ? row["verification_status"] : "pending";
+    const statusValue =
+      typeof row["verification_status"] === "string" ? row["verification_status"] : "pending";
     const status: DirectoryPlayerItem["status"] =
-      statusValue === "verified" || statusValue === "pending" || statusValue === "unverified" || statusValue === "rejected"
+      statusValue === "verified" ||
+      statusValue === "pending" ||
+      statusValue === "unverified" ||
+      statusValue === "rejected"
         ? statusValue
         : "pending";
 
-    return [{
-      id: typeof row["football_id_id"] === "string" ? row["football_id_id"] : "",
-      bidNumber: typeof row["bid_number"] === "string" ? row["bid_number"] : "",
-      fullName: typeof row["full_name"] === "string" ? row["full_name"] : "Pemain Belum Dinamai",
-      birthDate: typeof row["birth_date"] === "string" ? row["birth_date"] : "",
-      birthPlace: typeof row["birth_place"] === "string" && row["birth_place"] ? row["birth_place"] : "-",
-      age: typeof row["calculated_age"] === "number" ? row["calculated_age"] : Number(row["calculated_age"] || 0),
-      ku: typeof row["calculated_ku"] === "string" ? row["calculated_ku"] : "KU-12",
-      position: typeof row["player_position"] === "string"
-        ? row["player_position"]
-        : typeof row["position"] === "string" ? row["position"] : "Pemain",
-      dominantFoot: typeof row["dominant_foot"] === "string" ? row["dominant_foot"] : "Kanan",
-      status,
-      isIndependent: Boolean(row["is_independent"]),
-      teamId: typeof row["current_team_id"] === "string" ? row["current_team_id"] : null,
-      teamName: typeof row["current_team_name"] === "string" ? row["current_team_name"] : null,
-      organizationName: typeof row["current_organization_name"] === "string" ? row["current_organization_name"] : null,
-      jerseyNumber: typeof row["jersey_number"] === "number" ? row["jersey_number"] : Number(row["jersey_number"] || 0) || null,
-      avatarUrl: typeof row["avatar_url"] === "string" ? row["avatar_url"] : null,
-      pendingDocumentsCount: typeof row["pending_documents_count"] === "number"
-        ? row["pending_documents_count"]
-        : Number(row["pending_documents_count"] || 0),
-    }];
+    return [
+      {
+        id: typeof row["football_id_id"] === "string" ? row["football_id_id"] : "",
+        bidNumber: typeof row["bid_number"] === "string" ? row["bid_number"] : "",
+        fullName: typeof row["full_name"] === "string" ? row["full_name"] : "Pemain Belum Dinamai",
+        birthDate: typeof row["birth_date"] === "string" ? row["birth_date"] : "",
+        birthPlace:
+          typeof row["birth_place"] === "string" && row["birth_place"] ? row["birth_place"] : "-",
+        age:
+          typeof row["calculated_age"] === "number"
+            ? row["calculated_age"]
+            : Number(row["calculated_age"] || 0),
+        ku: typeof row["calculated_ku"] === "string" ? row["calculated_ku"] : "KU-12",
+        position:
+          typeof row["player_position"] === "string"
+            ? row["player_position"]
+            : typeof row["position"] === "string"
+              ? row["position"]
+              : "Pemain",
+        dominantFoot: typeof row["dominant_foot"] === "string" ? row["dominant_foot"] : "Kanan",
+        status,
+        isIndependent: Boolean(row["is_independent"]),
+        teamId: typeof row["current_team_id"] === "string" ? row["current_team_id"] : null,
+        teamName: typeof row["current_team_name"] === "string" ? row["current_team_name"] : null,
+        organizationName:
+          typeof row["current_organization_name"] === "string"
+            ? row["current_organization_name"]
+            : null,
+        jerseyNumber:
+          typeof row["jersey_number"] === "number"
+            ? row["jersey_number"]
+            : Number(row["jersey_number"] || 0) || null,
+        avatarUrl: typeof row["avatar_url"] === "string" ? row["avatar_url"] : null,
+        pendingDocumentsCount:
+          typeof row["pending_documents_count"] === "number"
+            ? row["pending_documents_count"]
+            : Number(row["pending_documents_count"] || 0),
+      },
+    ];
   });
 
   const firstRow = toJsonObject(data[0] as Json);
-  const total = typeof firstRow["total_count"] === "number"
-    ? firstRow["total_count"]
-    : Number(firstRow["total_count"] || players.length);
+  const total =
+    typeof firstRow["total_count"] === "number"
+      ? firstRow["total_count"]
+      : Number(firstRow["total_count"] || players.length);
   return { players, total };
 }
 
@@ -952,7 +1075,8 @@ export async function linkIndependentPlayerToSSB(input: {
   const result = data ? toJsonObject(data as Json) : {};
   return {
     success: true,
-    message: typeof result["message"] === "string" ? result["message"] : "Pemain berhasil dihubungkan.",
+    message:
+      typeof result["message"] === "string" ? result["message"] : "Pemain berhasil dihubungkan.",
   };
 }
 
@@ -1000,19 +1124,31 @@ export async function fetchTeamWorkspaceData() {
     ]);
 
     const rosterRows = rosterResult.data ?? [];
-    const footballIds = rosterRows.map((row) => row.football_ids as unknown as { bid_number?: string; user_id?: string | null } | null);
-    const profileUserIds = [...new Set(footballIds.map((footballId) => footballId?.user_id).filter((id): id is string => Boolean(id)))];
+    const footballIds = rosterRows.map(
+      (row) =>
+        row.football_ids as unknown as { bid_number?: string; user_id?: string | null } | null,
+    );
+    const profileUserIds = [
+      ...new Set(
+        footballIds
+          .map((footballId) => footballId?.user_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
     const { data: profiles } = profileUserIds.length
       ? await supabase.from("profiles").select("user_id, full_name").in("user_id", profileUserIds)
       : { data: [] };
-    const profileNames = new Map((profiles ?? []).map((profile) => [profile.user_id, profile.full_name]));
+    const profileNames = new Map(
+      (profiles ?? []).map((profile) => [profile.user_id, profile.full_name]),
+    );
     const roster: TeamRosterPlayer[] = rosterRows.map((row, index) => {
       const footballId = footballIds[index];
       return {
         id: row.id,
         footballId: footballId?.bid_number ?? "",
-        name: (footballId?.user_id && profileNames.get(footballId.user_id))
-          || (footballId?.bid_number ? `Football ID ${footballId.bid_number}` : "Pemain terdaftar"),
+        name:
+          (footballId?.user_id && profileNames.get(footballId.user_id)) ||
+          (footballId?.bid_number ? `Football ID ${footballId.bid_number}` : "Pemain terdaftar"),
         jerseyNumber: row.jersey_number,
         position: row.position,
       };
@@ -1026,7 +1162,7 @@ export async function fetchTeamWorkspaceData() {
       rosterCount: rosterResult.error ? null : roster.length,
       roster: rosterResult.error ? [] : roster,
       rosterError: rosterResult.error?.message ?? null,
-      upcomingSessionCount: sessionResult.error ? null : sessionResult.data?.length ?? 0,
+      upcomingSessionCount: sessionResult.error ? null : (sessionResult.data?.length ?? 0),
     };
   } catch (err) {
     console.warn("[Data Adapter] Gagal memuat coach workspace:", err);
@@ -1063,7 +1199,9 @@ export async function verifyCoachKta(ktaNumber: string) {
   try {
     const { data, error } = await supabase
       .from("coach_licenses")
-      .select("id, kta_number, license_level, valid_until, is_active, coach_user_id, asprov_id, organizations(legal_name)")
+      .select(
+        "id, kta_number, license_level, valid_until, is_active, coach_user_id, asprov_id, organizations(legal_name)",
+      )
       .eq("kta_number", normalized)
       .maybeSingle();
 
@@ -1132,12 +1270,21 @@ export async function verifyFootballId(bidNumber: string) {
   return null;
 }
 
-export async function fetchPlayerFilanesiaAssessments(): Promise<{ radarData: FilanesiaAssessment[]; quarter: string; hasCloudData: boolean }> {
+export async function fetchPlayerFilanesiaAssessments(): Promise<{
+  radarData: FilanesiaAssessment[];
+  quarter: string;
+  hasCloudData: boolean;
+}> {
   const workspace = await fetchPlayerDashboardData();
   const row = workspace.assessments[0];
   if (!row) return { radarData: [], quarter: "", hasCloudData: true };
-  const radarData: FilanesiaAssessment[] = (["Teknik", "Taktik", "Fisik", "Mental", "Sosial"] as const).map((pillar) => ({
-    pillar, score: Number(row[pillar.toLowerCase() as "teknik" | "taktik" | "fisik" | "mental" | "sosial"]), benchmark: 0, subParams: [],
+  const radarData: FilanesiaAssessment[] = (
+    ["Teknik", "Taktik", "Fisik", "Mental", "Sosial"] as const
+  ).map((pillar) => ({
+    pillar,
+    score: Number(row[pillar.toLowerCase() as "teknik" | "taktik" | "fisik" | "mental" | "sosial"]),
+    benchmark: 0,
+    subParams: [],
   }));
   return { radarData, quarter: row.quarter, hasCloudData: true };
 }
@@ -1152,7 +1299,9 @@ export async function fetchRefereeAppointmentsData(): Promise<{
 
     const { data, error } = await supabase
       .from("referee_appointments")
-      .select("id, letter_number, status, checked_in_at, decline_reason, checked_in_latitude, checked_in_longitude, checked_in_accuracy_m, matches(venue, match_date, competitions(name), home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))")
+      .select(
+        "id, letter_number, status, checked_in_at, decline_reason, checked_in_latitude, checked_in_longitude, checked_in_accuracy_m, matches(venue, match_date, competitions(name), home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name))",
+      )
       .eq("referee_user_id", authData.user.id)
       .order("created_at", { ascending: false });
 
@@ -1173,8 +1322,17 @@ export async function fetchRefereeAppointmentsData(): Promise<{
         competition: competition?.name || "Kompetisi belum tercatat",
         role: "Wasit Utama",
         venue: match?.venue || "Venue belum tercatat",
-        kickoff: matchDate ? `${matchDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB` : "Waktu belum tercatat",
-        date: matchDate ? matchDate.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Tanggal belum ditetapkan",
+        kickoff: matchDate
+          ? `${matchDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`
+          : "Waktu belum tercatat",
+        date: matchDate
+          ? matchDate.toLocaleDateString("id-ID", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })
+          : "Tanggal belum ditetapkan",
         matchFee: "Honor belum tercatat",
         status: apt.status === "accepted" || apt.status === "declined" ? apt.status : "pending",
         checkedIn: Boolean(apt.checked_in_at),
@@ -1209,30 +1367,40 @@ export async function fetchAdminAuditLogs(): Promise<any[]> {
 
     const { data, error } = await supabase
       .from("audit_logs")
-      .select("id, actor_user_id, created_at, domain, event_code, action, subject_id, sha256_hash, payload_diff")
+      .select(
+        "id, actor_user_id, created_at, domain, event_code, action, subject_id, sha256_hash, payload_diff",
+      )
       .order("created_at", { ascending: false })
       .limit(20);
 
     if (error || !data || data.length === 0) return [];
 
-    const actorIds = [...new Set(data.map((row) => row.actor_user_id).filter((id): id is string => Boolean(id)))];
+    const actorIds = [
+      ...new Set(data.map((row) => row.actor_user_id).filter((id): id is string => Boolean(id))),
+    ];
     const { data: profiles } = actorIds.length
       ? await supabase.from("profiles").select("user_id, full_name").in("user_id", actorIds)
       : { data: [] };
-    const actorNames = new Map((profiles ?? []).map((profile) => [profile.user_id, profile.full_name]));
+    const actorNames = new Map(
+      (profiles ?? []).map((profile) => [profile.user_id, profile.full_name]),
+    );
 
     return data.map((row) => {
-      const payload = row.payload_diff && typeof row.payload_diff === "object" && !Array.isArray(row.payload_diff)
-        ? row.payload_diff as Record<string, unknown>
-        : {};
-      const text = (key: string, fallback: string) => typeof payload[key] === "string" ? payload[key] as string : fallback;
+      const payload =
+        row.payload_diff && typeof row.payload_diff === "object" && !Array.isArray(row.payload_diff)
+          ? (row.payload_diff as Record<string, unknown>)
+          : {};
+      const text = (key: string, fallback: string) =>
+        typeof payload[key] === "string" ? (payload[key] as string) : fallback;
       return {
         id: row.id,
         timestamp: new Date(row.created_at).toLocaleString("id-ID"),
         category: row.domain,
         severity: "unknown",
         actor: {
-          name: row.actor_user_id ? actorNames.get(row.actor_user_id) ?? "Nama belum tercatat" : "Sistem",
+          name: row.actor_user_id
+            ? (actorNames.get(row.actor_user_id) ?? "Nama belum tercatat")
+            : "Sistem",
           role: "Role tidak tercatat",
           organization: text("organization_name", "Organisasi belum tercatat"),
           ipAddress: "Tidak dicatat",
@@ -1255,11 +1423,20 @@ export async function fetchAdminAuditLogs(): Promise<any[]> {
 export interface AdminOrganizationMembershipData {
   users: Array<{ id: string; name: string; email: string; roles: OrganizationWorkspaceRole[] }>;
   organizations: Array<{ id: string; name: string; slug: string; type: string }>;
-  memberships: Array<{ userId: string; organizationId: string; role: OrganizationWorkspaceRole; createdAt: string }>;
+  memberships: Array<{
+    userId: string;
+    organizationId: string;
+    role: OrganizationWorkspaceRole;
+    createdAt: string;
+  }>;
 }
 
 export async function fetchAdminOrganizationMemberships(): Promise<AdminOrganizationMembershipData> {
-  const emptyData: AdminOrganizationMembershipData = { users: [], organizations: [], memberships: [] };
+  const emptyData: AdminOrganizationMembershipData = {
+    users: [],
+    organizations: [],
+    memberships: [],
+  };
 
   try {
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -1274,14 +1451,34 @@ export async function fetchAdminOrganizationMemberships(): Promise<AdminOrganiza
     if (roleError || !adminRole) return emptyData;
 
     const [profileResult, organizationResult, roleResult, membershipResult] = await Promise.all([
-      supabase.from("profiles").select("user_id, full_name, email").order("full_name", { ascending: true }),
-      supabase.from("organizations").select("id, legal_name, slug, org_type").order("legal_name", { ascending: true }),
+      supabase
+        .from("profiles")
+        .select("user_id, full_name, email")
+        .order("full_name", { ascending: true }),
+      supabase
+        .from("organizations")
+        .select("id, legal_name, slug, org_type")
+        .order("legal_name", { ascending: true }),
       supabase.from("user_roles").select("user_id, role").eq("is_active", true),
-      supabase.from("organization_memberships").select("user_id, organization_id, role, created_at"),
+      supabase
+        .from("organization_memberships")
+        .select("user_id, organization_id, role, created_at"),
     ]);
-    if (profileResult.error || organizationResult.error || roleResult.error || membershipResult.error) return emptyData;
+    if (
+      profileResult.error ||
+      organizationResult.error ||
+      roleResult.error ||
+      membershipResult.error
+    )
+      return emptyData;
 
-    const allowedRoles = new Set<OrganizationWorkspaceRole>(["academy", "club", "competition", "apssi", "pssi"]);
+    const allowedRoles = new Set<OrganizationWorkspaceRole>([
+      "academy",
+      "club",
+      "competition",
+      "apssi",
+      "pssi",
+    ]);
     const roleMap = new Map<string, OrganizationWorkspaceRole[]>();
     for (const row of roleResult.data ?? []) {
       if (!allowedRoles.has(row.role as OrganizationWorkspaceRole)) continue;
@@ -1322,7 +1519,10 @@ export async function saveAdminOrganizationMembership(input: {
 }) {
   const { error } = await supabase
     .from("organization_memberships")
-    .upsert({ user_id: input.userId, organization_id: input.organizationId, role: input.role }, { onConflict: "user_id,role" });
+    .upsert(
+      { user_id: input.userId, organization_id: input.organizationId, role: input.role },
+      { onConflict: "user_id,role" },
+    );
   if (error) throw new Error(error.message);
   return { success: true };
 }
@@ -1346,8 +1546,10 @@ export interface AcademyRegistrationDraft {
   province: string;
 }
 
-export type SSBPlayerDocumentType = "birth_certificate" | "family_card" | "school_record" | "official_photo";
-export type SSBLegalDocumentType = "ahu" | "npwp" | "field_permit" | "safeguarding" | "asprov_recommendation";
+export type SSBPlayerDocumentType =
+  "birth_certificate" | "family_card" | "school_record" | "official_photo";
+export type SSBLegalDocumentType =
+  "ahu" | "npwp" | "field_permit" | "safeguarding" | "asprov_recommendation";
 export type SSBReviewCategory = "ssb_legal" | "player" | "other";
 
 export interface SSBRegistrationDocumentInput<TType extends string> {
@@ -1425,7 +1627,8 @@ export interface LoanOrganizationOption {
   type: "academy" | "club" | "competition" | "apssi" | "pssi" | string;
 }
 
-export type FederationLoanStatus = "pending_guardian" | "pending_asprov" | "approved" | "recalled" | "completed" | "rejected";
+export type FederationLoanStatus =
+  "pending_guardian" | "pending_asprov" | "approved" | "recalled" | "completed" | "rejected";
 
 export interface FederationLoanItem {
   id: string;
@@ -1444,9 +1647,201 @@ export interface FederationLoanItem {
   updatedAt: string;
 }
 
-export function canPerformFederationLoanAction(status: FederationLoanStatus, action: "approve" | "reject" | "complete"): boolean {
-  if (action === "approve" || action === "reject") return status === "pending_guardian" || status === "pending_asprov";
+export function canPerformFederationLoanAction(
+  status: FederationLoanStatus,
+  action: "approve" | "reject" | "complete",
+): boolean {
+  if (action === "approve") return status === "pending_asprov";
+  if (action === "reject") return status === "pending_guardian" || status === "pending_asprov";
   return status === "approved";
+}
+
+export interface GuardianLoanItem {
+  id: string;
+  bidNumber: string;
+  lendingOrganizationName: string;
+  borrowingOrganizationName: string;
+  startDate: string;
+  endDate: string;
+  loanType: "tournament_period" | "seasonal" | "development";
+  status: "pending_guardian";
+}
+
+export async function fetchGuardianChildren(): Promise<ChildRecord[]> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) return [];
+
+  const { data: guardianships, error: guardianError } = await supabase
+    .from("guardianships")
+    .select("id, player_id, consent_medical, consent_media, consent_safeguarding, status, consent_signed_at")
+    .eq("parent_user_id", authData.user.id)
+    .eq("status", "active");
+  if (guardianError) throw new Error(guardianError.message);
+
+  const playerIds = Array.from(new Set((guardianships ?? []).map((row) => row.player_id).filter(Boolean)));
+  if (!playerIds.length) return [];
+
+  const [footballResult, profileResult, rosterResult] = await Promise.all([
+    supabase.from("football_ids").select("id, bid_number, birth_date, status, user_id").in("id", playerIds),
+    supabase.from("profiles").select("user_id, full_name"),
+    supabase.from("rosters").select("football_id, is_active, teams(name, organizations(legal_name))").in("football_id", playerIds).eq("is_active", true),
+  ]);
+  if (footballResult.error) throw new Error(footballResult.error.message);
+
+  const footballById = new Map((footballResult.data ?? []).map((football) => [football.id, football]));
+  const profileNames = new Map((profileResult.data ?? []).map((profile) => [profile.user_id, profile.full_name]));
+  const rosterByFootballId = new Map((rosterResult.data ?? []).map((roster) => [roster.football_id, roster]));
+
+  return (guardianships ?? []).flatMap((guardianship) => {
+    const football = footballById.get(guardianship.player_id);
+    if (!football) return [];
+    const roster = rosterByFootballId.get(guardianship.player_id) as unknown as {
+      teams?: { name?: string; organizations?: { legal_name?: string } } | null;
+    } | undefined;
+    const teamName = roster?.teams?.organizations?.legal_name ?? roster?.teams?.name ?? "Tim belum tercatat";
+    const category = football.birth_date
+      ? `BID lahir ${football.birth_date}`
+      : "Kelompok usia belum tercatat";
+
+    return [{
+      id: guardianship.id,
+      name: (football.user_id && profileNames.get(football.user_id)) || `Pemain ${football.bid_number}`,
+      footballId: football.bid_number,
+      category,
+      team: teamName,
+      dob: football.birth_date || "Tanggal lahir belum tercatat",
+      att: null,
+      verified: football.status === "verified",
+      consents: {
+        emergencyMedical: guardianship.consent_medical,
+        matchPhoto: guardianship.consent_media,
+        verifiedScout: guardianship.consent_safeguarding,
+        awayTrip: false,
+      },
+    }];
+  });
+}
+
+export async function fetchGuardianConsentAudits(): Promise<ConsentAuditItem[]> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) return [];
+
+  const { data: children, error: childrenError } = await supabase
+    .from("guardianships")
+    .select("id, player_id")
+    .eq("parent_user_id", authData.user.id)
+    .eq("status", "active");
+  if (childrenError) throw new Error(childrenError.message);
+
+  const guardianshipIds = (children ?? []).map((child) => child.id);
+  const playerIds = (children ?? []).map((child) => child.player_id);
+  if (!guardianshipIds.length) return [];
+
+  const [auditResult, footballResult] = await Promise.all([
+    supabase.from("consent_audit_trail").select("id, action, reason, evidence_hash, created_at, guardianship_id").in("guardianship_id", guardianshipIds).order("created_at", { ascending: false }).limit(50),
+    supabase.from("football_ids").select("id, bid_number").in("id", playerIds),
+  ]);
+  if (auditResult.error) throw new Error(auditResult.error.message);
+
+  const playerByGuardianship = new Map((children ?? []).map((child) => [child.id, child.player_id]));
+  const bidByPlayer = new Map((footballResult.data ?? []).map((football) => [football.id, football.bid_number]));
+
+  return (auditResult.data ?? []).map((audit) => {
+    const playerId = playerByGuardianship.get(audit.guardianship_id);
+    return {
+      id: audit.id,
+      childName: playerId ? `Football ID ${bidByPlayer.get(playerId) ?? playerId}` : "Anak belum terhubung",
+      consentType: audit.reason || audit.action,
+      grantedDate: new Date(audit.created_at).toLocaleString("id-ID"),
+      guardianName: "Wali akun terautentikasi",
+      status: audit.action === "revoked" ? "revoked" : "active",
+      digitalFingerprint: audit.evidence_hash,
+    };
+  });
+}
+
+export async function fetchGuardianPendingLoans(): Promise<GuardianLoanItem[]> {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) return [];
+
+  const { data: guardianships, error: guardianError } = await supabase
+    .from("guardianships")
+    .select("player_id")
+    .eq("parent_user_id", authData.user.id)
+    .eq("status", "active");
+  if (guardianError) throw new Error(guardianError.message);
+
+  const footballIds = Array.from(
+    new Set((guardianships ?? []).map((guardianship) => guardianship.player_id).filter(Boolean)),
+  );
+  if (!footballIds.length) return [];
+
+  const { data: loans, error: loanError } = await supabase
+    .from("player_loans")
+    .select(
+      "id, football_id, lending_organization_id, borrowing_organization_id, start_date, end_date, loan_type",
+    )
+    .in("football_id", footballIds)
+    .eq("status", "pending_guardian")
+    .order("updated_at", { ascending: false });
+  if (loanError) throw new Error(loanError.message);
+
+  const rows = (loans ?? []) as unknown as Array<{
+    id: string;
+    football_id: string;
+    lending_organization_id: string;
+    borrowing_organization_id: string;
+    start_date: string;
+    end_date: string;
+    loan_type: GuardianLoanItem["loanType"];
+  }>;
+  if (!rows.length) return [];
+
+  const [footballResult, organizationResult] = await Promise.all([
+    supabase
+      .from("football_ids")
+      .select("id, bid_number")
+      .in(
+        "id",
+        rows.map((row) => row.football_id),
+      ),
+    supabase
+      .from("organizations")
+      .select("id, legal_name")
+      .in(
+        "id",
+        Array.from(
+          new Set(
+            rows.flatMap((row) => [row.lending_organization_id, row.borrowing_organization_id]),
+          ),
+        ),
+      ),
+  ]);
+  if (footballResult.error) throw new Error(footballResult.error.message);
+  if (organizationResult.error) throw new Error(organizationResult.error.message);
+
+  const bidNumbers = new Map(
+    (footballResult.data ?? []).map((football) => [football.id, football.bid_number]),
+  );
+  const organizationNames = new Map(
+    (organizationResult.data ?? []).map((organization) => [
+      organization.id,
+      organization.legal_name,
+    ]),
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    bidNumber: bidNumbers.get(row.football_id) ?? "BID belum tersedia",
+    lendingOrganizationName:
+      organizationNames.get(row.lending_organization_id) ?? "Organisasi asal",
+    borrowingOrganizationName:
+      organizationNames.get(row.borrowing_organization_id) ?? "Organisasi peminjam",
+    startDate: row.start_date,
+    endDate: row.end_date,
+    loanType: row.loan_type,
+    status: "pending_guardian",
+  }));
 }
 
 export async function fetchLoanOrganizationOptions(): Promise<LoanOrganizationOption[]> {
@@ -1467,20 +1862,39 @@ export async function fetchLoanOrganizationOptions(): Promise<LoanOrganizationOp
 export async function fetchFederationLoanQueue(): Promise<FederationLoanItem[]> {
   const { data: loans, error: loanError } = await supabase
     .from("player_loans")
-    .select("id, football_id, lending_organization_id, borrowing_organization_id, start_date, end_date, loan_type, recall_clause_allowed, status, notes, updated_at")
-    .in("status", ["pending_guardian", "pending_asprov", "approved", "recalled", "completed", "rejected"])
+    .select(
+      "id, football_id, lending_organization_id, borrowing_organization_id, start_date, end_date, loan_type, recall_clause_allowed, status, notes, updated_at",
+    )
+    .in("status", [
+      "pending_guardian",
+      "pending_asprov",
+      "approved",
+      "recalled",
+      "completed",
+      "rejected",
+    ])
     .order("updated_at", { ascending: false })
     .limit(100);
   if (loanError) throw new Error(loanError.message);
 
   const rows = (loans ?? []) as unknown as Array<{
-    id: string; football_id: string; lending_organization_id: string; borrowing_organization_id: string;
-    start_date: string; end_date: string; loan_type: FederationLoanItem["loanType"];
-    recall_clause_allowed: boolean; status: FederationLoanStatus; notes: string | null; updated_at: string;
+    id: string;
+    football_id: string;
+    lending_organization_id: string;
+    borrowing_organization_id: string;
+    start_date: string;
+    end_date: string;
+    loan_type: FederationLoanItem["loanType"];
+    recall_clause_allowed: boolean;
+    status: FederationLoanStatus;
+    notes: string | null;
+    updated_at: string;
   }>;
   if (!rows.length) return [];
 
-  const organizationIds = Array.from(new Set(rows.flatMap((row) => [row.lending_organization_id, row.borrowing_organization_id])));
+  const organizationIds = Array.from(
+    new Set(rows.flatMap((row) => [row.lending_organization_id, row.borrowing_organization_id])),
+  );
   const footballIds = Array.from(new Set(rows.map((row) => row.football_id)));
   const [organizationsResult, footballResult] = await Promise.all([
     supabase.from("organizations").select("id, legal_name").in("id", organizationIds),
@@ -1489,17 +1903,26 @@ export async function fetchFederationLoanQueue(): Promise<FederationLoanItem[]> 
   if (organizationsResult.error) throw new Error(organizationsResult.error.message);
   if (footballResult.error) throw new Error(footballResult.error.message);
 
-  const organizationNames = new Map((organizationsResult.data ?? []).map((organization) => [organization.id, organization.legal_name]));
-  const bidNumbers = new Map((footballResult.data ?? []).map((football) => [football.id, football.bid_number]));
+  const organizationNames = new Map(
+    (organizationsResult.data ?? []).map((organization) => [
+      organization.id,
+      organization.legal_name,
+    ]),
+  );
+  const bidNumbers = new Map(
+    (footballResult.data ?? []).map((football) => [football.id, football.bid_number]),
+  );
 
   return rows.map((row) => ({
     id: row.id,
     footballId: row.football_id,
     bidNumber: bidNumbers.get(row.football_id) ?? "BID belum tersedia",
     lendingOrganizationId: row.lending_organization_id,
-    lendingOrganizationName: organizationNames.get(row.lending_organization_id) ?? "Organisasi asal",
+    lendingOrganizationName:
+      organizationNames.get(row.lending_organization_id) ?? "Organisasi asal",
     borrowingOrganizationId: row.borrowing_organization_id,
-    borrowingOrganizationName: organizationNames.get(row.borrowing_organization_id) ?? "Organisasi peminjam",
+    borrowingOrganizationName:
+      organizationNames.get(row.borrowing_organization_id) ?? "Organisasi peminjam",
     startDate: row.start_date,
     endDate: row.end_date,
     loanType: row.loan_type,
@@ -1510,29 +1933,72 @@ export async function fetchFederationLoanQueue(): Promise<FederationLoanItem[]> 
   }));
 }
 
-export async function approvePlayerLoan(loanId: string): Promise<{ success: boolean; message: string }> {
-  const rpcApproveLoan = supabase.rpc as unknown as (fn: "approve_player_loan", args: { p_loan_id: string }) => Promise<{ data: unknown; error: { message: string } | null }>;
-  const { error } = await rpcApproveLoan("approve_player_loan", { p_loan_id: loanId });
+export async function submitPlayerLoanGuardianConsent(
+  loanId: string,
+  reason = "",
+): Promise<{ success: boolean; message: string }> {
+  const rpcConsent = supabase.rpc as unknown as (
+    fn: "submit_player_loan_guardian_consent",
+    args: { p_loan_id: string; p_reason: string },
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error } = await rpcConsent("submit_player_loan_guardian_consent", {
+    p_loan_id: loanId,
+    p_reason: reason.trim(),
+  });
   if (error) return { success: false, message: error.message };
-  return { success: true, message: "Peminjaman pemain berhasil disetujui dan kedua roster telah diperbarui." };
+  return {
+    success: true,
+    message: "Persetujuan wali dicatat; peminjaman menunggu tinjauan PSSI/APSSI.",
+  };
 }
 
-export async function rejectPlayerLoan(loanId: string, reason: string): Promise<{ success: boolean; message: string }> {
+export async function approvePlayerLoan(
+  loanId: string,
+): Promise<{ success: boolean; message: string }> {
+  const rpcApproveLoan = supabase.rpc as unknown as (
+    fn: "approve_player_loan",
+    args: { p_loan_id: string },
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error } = await rpcApproveLoan("approve_player_loan", { p_loan_id: loanId });
+  if (error) return { success: false, message: error.message };
+  return {
+    success: true,
+    message: "Peminjaman pemain berhasil disetujui dan kedua roster telah diperbarui.",
+  };
+}
+
+export async function rejectPlayerLoan(
+  loanId: string,
+  reason: string,
+): Promise<{ success: boolean; message: string }> {
   if (!reason.trim()) return { success: false, message: "Alasan penolakan wajib diisi." };
-  const rpcRejectLoan = supabase.rpc as unknown as (fn: "reject_player_loan", args: { p_loan_id: string; p_reason: string }) => Promise<{ data: unknown; error: { message: string } | null }>;
-  const { error } = await rpcRejectLoan("reject_player_loan", { p_loan_id: loanId, p_reason: reason.trim() });
+  const rpcRejectLoan = supabase.rpc as unknown as (
+    fn: "reject_player_loan",
+    args: { p_loan_id: string; p_reason: string },
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error } = await rpcRejectLoan("reject_player_loan", {
+    p_loan_id: loanId,
+    p_reason: reason.trim(),
+  });
   if (error) return { success: false, message: error.message };
   return { success: true, message: "Pengajuan peminjaman ditolak dan dicatat dalam audit." };
 }
 
-export async function completePlayerLoan(loanId: string): Promise<{ success: boolean; message: string }> {
-  const rpcCompleteLoan = supabase.rpc as unknown as (fn: "complete_player_loan", args: { p_loan_id: string }) => Promise<{ data: unknown; error: { message: string } | null }>;
+export async function completePlayerLoan(
+  loanId: string,
+): Promise<{ success: boolean; message: string }> {
+  const rpcCompleteLoan = supabase.rpc as unknown as (
+    fn: "complete_player_loan",
+    args: { p_loan_id: string },
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
   const { error } = await rpcCompleteLoan("complete_player_loan", { p_loan_id: loanId });
   if (error) return { success: false, message: error.message };
   return { success: true, message: "Peminjaman selesai; pemain dikembalikan ke roster asal." };
 }
 
-export async function recallPlayerLoan(input: RecallPlayerLoanInput): Promise<{ success: boolean; message: string }> {
+export async function recallPlayerLoan(
+  input: RecallPlayerLoanInput,
+): Promise<{ success: boolean; message: string }> {
   try {
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) throw new Error("Sesi pengguna tidak valid.");
@@ -1554,8 +2020,13 @@ export async function recallPlayerLoan(input: RecallPlayerLoanInput): Promise<{ 
       reason: input.reason,
       timestamp,
     };
-    const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payloadDiff)));
-    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const hashBuffer = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify(payloadDiff)),
+    );
+    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
 
     return {
       success: true,
@@ -1586,7 +2057,7 @@ const allowedVerificationMimeTypes = new Set(["application/pdf", "image/jpeg", "
 
 function toJsonObject(value: Json): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
+    ? (value as Record<string, unknown>)
     : {};
 }
 
@@ -1603,25 +2074,33 @@ function toVerificationDocuments(value: Json): SSBVerificationDocument[] {
       typeof document["content_type"] !== "string" ||
       typeof document["storage_path"] !== "string" ||
       typeof document["uploaded_at"] !== "string"
-    ) return [];
+    )
+      return [];
     const status = document["status"];
-    return [{
-      type: document["type"],
-      name: document["name"],
-      fileName: document["file_name"],
-      size: document["size"],
-      contentType: document["content_type"],
-      storagePath: document["storage_path"],
-      status: status === "verified" || status === "revision" || status === "rejected" ? status : "pending",
-      uploadedAt: document["uploaded_at"],
-    }];
+    return [
+      {
+        type: document["type"],
+        name: document["name"],
+        fileName: document["file_name"],
+        size: document["size"],
+        contentType: document["content_type"],
+        storagePath: document["storage_path"],
+        status:
+          status === "verified" || status === "revision" || status === "rejected"
+            ? status
+            : "pending",
+        uploadedAt: document["uploaded_at"],
+      },
+    ];
   });
 }
 
 function makeDocumentHash(value: unknown): Promise<string> {
-  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value))).then((buffer) =>
-    Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join(""),
-  );
+  return crypto.subtle
+    .digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)))
+    .then((buffer) =>
+      Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join(""),
+    );
 }
 
 async function uploadVerificationDocuments<TType extends string>(
@@ -1631,12 +2110,19 @@ async function uploadVerificationDocuments<TType extends string>(
   requiredTypes: readonly TType[],
 ): Promise<SSBVerificationDocument[]> {
   const documentTypes = new Set(documents.map((document) => document.type));
-  if (requiredTypes.some((type) => !documentTypes.has(type)) || documents.length !== requiredTypes.length) {
+  if (
+    requiredTypes.some((type) => !documentTypes.has(type)) ||
+    documents.length !== requiredTypes.length
+  ) {
     throw new Error("Pilih semua dokumen wajib sebelum mengirim pengajuan.");
   }
 
   for (const { file } of documents) {
-    if (!file.size || file.size > maxVerificationFileSize || !allowedVerificationMimeTypes.has(file.type)) {
+    if (
+      !file.size ||
+      file.size > maxVerificationFileSize ||
+      !allowedVerificationMimeTypes.has(file.type)
+    ) {
       throw new Error("Berkas harus berupa PDF, JPG, atau PNG dengan ukuran maksimal 8 MB.");
     }
   }
@@ -1676,11 +2162,14 @@ export async function getVerificationDocumentPreview(storagePath: string): Promi
   const { data, error } = await supabase.storage
     .from(verificationBucket)
     .createSignedUrl(storagePath, 60);
-  if (error || !data?.signedUrl) throw new Error(error?.message ?? "Pratinjau dokumen tidak tersedia.");
+  if (error || !data?.signedUrl)
+    throw new Error(error?.message ?? "Pratinjau dokumen tidak tersedia.");
   return data.signedUrl;
 }
 
-export async function submitSSBLegalVerification(input: SSBDetailProfileInput): Promise<{ requestId: string }> {
+export async function submitSSBLegalVerification(
+  input: SSBDetailProfileInput,
+): Promise<{ requestId: string }> {
   const workspace = await fetchOrganizationWorkspace("academy");
   if (!workspace) throw new Error("Organisasi akademi belum ditautkan ke akun ini.");
 
@@ -1717,7 +2206,9 @@ export async function submitSSBLegalVerification(input: SSBDetailProfileInput): 
     if (error) throw new Error(error.message);
     return { requestId };
   } catch (error) {
-    await supabase.storage.from(verificationBucket).remove(documents.map((document) => document.storagePath));
+    await supabase.storage
+      .from(verificationBucket)
+      .remove(documents.map((document) => document.storagePath));
     throw error;
   }
 }
@@ -1727,7 +2218,9 @@ export interface CreateTeamInput {
   name?: string;
 }
 
-export async function createOrganizationAgeGroupTeam(input: CreateTeamInput): Promise<{ id: string; name: string }> {
+export async function createOrganizationAgeGroupTeam(
+  input: CreateTeamInput,
+): Promise<{ id: string; name: string }> {
   const { data, error } = await supabase.rpc("create_organization_team", {
     _age_category: input.ageCategory,
     _team_name: input.name ?? `Tim ${input.ageCategory}`,
@@ -1771,7 +2264,9 @@ export async function submitSSBPlayerRegistration(input: SSBPlayerRegistrationIn
   bidNumber: string;
 }> {
   if (input.documents.length < 4) {
-    throw new Error("Lengkapi 4 dokumen verifikasi: Akta/KIA, Kartu Keluarga, Rapor/NISN, dan Pas Foto.");
+    throw new Error(
+      "Lengkapi 4 dokumen verifikasi: Akta/KIA, Kartu Keluarga, Rapor/NISN, dan Pas Foto.",
+    );
   }
   const workspace = await fetchOrganizationWorkspace("academy");
   if (!workspace) throw new Error("Organisasi akademi belum ditautkan ke akun ini.");
@@ -1819,10 +2314,17 @@ export async function submitSSBPlayerRegistration(input: SSBPlayerRegistrationIn
       typeof result["request_id"] !== "string" ||
       typeof result["football_id"] !== "string" ||
       typeof result["bid_number"] !== "string"
-    ) throw new Error("Respons pendaftaran pemain tidak lengkap.");
-    return { requestId: result["request_id"], footballId: result["football_id"], bidNumber: result["bid_number"] };
+    )
+      throw new Error("Respons pendaftaran pemain tidak lengkap.");
+    return {
+      requestId: result["request_id"],
+      footballId: result["football_id"],
+      bidNumber: result["bid_number"],
+    };
   } catch (error) {
-    await supabase.storage.from(verificationBucket).remove(documents.map((document) => document.storagePath));
+    await supabase.storage
+      .from(verificationBucket)
+      .remove(documents.map((document) => document.storagePath));
     throw error;
   }
 }
@@ -1861,23 +2363,41 @@ export async function fetchAcademyWorkspaceData(): Promise<{
     const [teamsResult, curriculumResult, requestsResult] = await Promise.all([
       supabase
         .from("teams")
-        .select("id, name, age_category, rosters(id, is_active, loan_id, roster_status, jersey_number, position, football_ids(id, bid_number, status, birth_date, gender))")
+        .select(
+          "id, name, age_category, rosters(id, is_active, loan_id, roster_status, jersey_number, position, football_ids(id, bid_number, status, birth_date, gender))",
+        )
         .eq("organization_id", organization.id),
       supabase
         .from("ssb_curriculums")
-        .select("id, title, age_category, accreditation_level, approved_by_asprov, created_at, document_summary, duration_weeks")
+        .select(
+          "id, title, age_category, accreditation_level, approved_by_asprov, created_at, document_summary, duration_weeks",
+        )
         .eq("organization_id", organization.id),
       supabase
         .from("verification_requests")
-        .select("id, football_id, request_type, status, request_payload, documents, created_at, review_notes")
+        .select(
+          "id, football_id, request_type, status, request_payload, documents, created_at, review_notes",
+        )
         .eq("organization_id", organization.id)
         .order("created_at", { ascending: false })
         .limit(500),
     ]);
 
-    if (teamsResult.error) console.warn("[Data Adapter] Kelompok usia akademi tidak tersedia:", teamsResult.error.message);
-    if (curriculumResult.error) console.warn("[Data Adapter] Kurikulum akademi tidak tersedia:", curriculumResult.error.message);
-    if (requestsResult.error) console.warn("[Data Adapter] Pengajuan verifikasi akademi tidak tersedia:", requestsResult.error.message);
+    if (teamsResult.error)
+      console.warn(
+        "[Data Adapter] Kelompok usia akademi tidak tersedia:",
+        teamsResult.error.message,
+      );
+    if (curriculumResult.error)
+      console.warn(
+        "[Data Adapter] Kurikulum akademi tidak tersedia:",
+        curriculumResult.error.message,
+      );
+    if (requestsResult.error)
+      console.warn(
+        "[Data Adapter] Pengajuan verifikasi akademi tidak tersedia:",
+        requestsResult.error.message,
+      );
 
     const requests = requestsResult.data ?? [];
     const latestPlayerRequests = new Map<string, (typeof requests)[number]>();
@@ -1890,75 +2410,107 @@ export async function fetchAcademyWorkspaceData(): Promise<{
     }
 
     const processedFootballIds = new Set<string>();
-    const ageGroups: Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }> = await Promise.all((teamsResult.data ?? []).map(async (team) => {
-      const teamRosters = (team.rosters ?? []).filter((roster) => roster.is_active);
-      const players = await Promise.all(teamRosters.flatMap((roster) => {
-        const identity = roster.football_ids;
-        if (!identity) return [];
-        processedFootballIds.add(identity.id);
-        if (identity.bid_number) processedFootballIds.add(identity.bid_number);
-        return [async (): Promise<SSBRegisteredPlayer> => {
-          const request = latestPlayerRequests.get(identity.id);
-          const payload = request ? toJsonObject(request.request_payload) : {};
-          const documents = request ? toVerificationDocuments(request.documents) : [];
-          const photoDocument = documents.find((document) => document.type === "official_photo");
-          const birthDate = identity.birth_date || (typeof payload["birth_date"] === "string" ? payload["birth_date"] : "");
-          const birth = birthDate ? new Date(`${birthDate}T00:00:00`) : null;
-          const calculatedAge = birthDate ? calculateFilanesiaKU(birthDate) : null;
-          const age = calculatedAge?.age
-            ?? (birth && !Number.isNaN(birth.getTime())
-              ? Math.max(0, new Date().getUTCFullYear() - birth.getUTCFullYear())
-              : 0);
-          const resolvedKu = calculatedAge?.recommendedKU
-            ?? (team.age_category as string)
-            ?? "KU-12";
-          const rawRoster = roster as unknown as { loan_id?: string | null; roster_status?: "permanent" | "loaned_in" | "loaned_out" };
-          const rawStatus = request?.status ?? identity.status;
-          const verificationStatus = rawStatus === "verified"
-            ? "verified"
-            : rawStatus === "rejected" || rawStatus === "revision" ? "rejected" : "pending";
-          return {
-            id: roster.id ?? "",
-            footballId: identity.bid_number ?? "",
-            bidNumber: identity.bid_number ?? "",
-            fullName: typeof payload["full_name"] === "string" && payload["full_name"].trim()
-              ? payload["full_name"].trim()
-              : `Football ID ${identity.bid_number}`,
-            dateOfBirth: birthDate,
-            birthDate,
-            age,
-            gender: identity.gender ?? (typeof payload["gender"] === "string" ? payload["gender"] : "L"),
-            jerseyNumber: roster.jersey_number ?? (typeof payload["jersey_number"] === "number" ? payload["jersey_number"] : "-"),
-            position: roster.position || (typeof payload["position"] === "string" ? payload["position"] : "Pemain"),
-            ageCategory: resolvedKu,
-            teamName: team.name,
-            teamAgeCategory: team.age_category,
-            verificationStatus,
-            status: rawStatus,
-            rosterStatus: rawRoster.roster_status === "loaned_out" ? "loaned_out" : rawRoster.roster_status === "loaned_in" ? "loaned_in" : "active",
-            rosterLoanStatus: rawRoster.roster_status ?? "permanent",
-            ...(rawRoster.loan_id ? { loanId: rawRoster.loan_id } : {}),
-            photoPath: photoDocument?.storagePath ?? null,
-            documents,
-          };
-        }];
-      }).map((loadPlayer) => loadPlayer()));
+    const ageGroups: Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }> = await Promise.all(
+      (teamsResult.data ?? []).map(async (team) => {
+        const teamRosters = (team.rosters ?? []).filter((roster) => roster.is_active);
+        const players = await Promise.all(
+          teamRosters
+            .flatMap((roster) => {
+              const identity = roster.football_ids;
+              if (!identity) return [];
+              processedFootballIds.add(identity.id);
+              if (identity.bid_number) processedFootballIds.add(identity.bid_number);
+              return [
+                async (): Promise<SSBRegisteredPlayer> => {
+                  const request = latestPlayerRequests.get(identity.id);
+                  const payload = request ? toJsonObject(request.request_payload) : {};
+                  const documents = request ? toVerificationDocuments(request.documents) : [];
+                  const photoDocument = documents.find(
+                    (document) => document.type === "official_photo",
+                  );
+                  const birthDate =
+                    identity.birth_date ||
+                    (typeof payload["birth_date"] === "string" ? payload["birth_date"] : "");
+                  const birth = birthDate ? new Date(`${birthDate}T00:00:00`) : null;
+                  const calculatedAge = birthDate ? calculateFilanesiaKU(birthDate) : null;
+                  const age =
+                    calculatedAge?.age ??
+                    (birth && !Number.isNaN(birth.getTime())
+                      ? Math.max(0, new Date().getUTCFullYear() - birth.getUTCFullYear())
+                      : 0);
+                  const resolvedKu =
+                    calculatedAge?.recommendedKU ?? (team.age_category as string) ?? "KU-12";
+                  const rawRoster = roster as unknown as {
+                    loan_id?: string | null;
+                    roster_status?: "permanent" | "loaned_in" | "loaned_out";
+                  };
+                  const rawStatus = request?.status ?? identity.status;
+                  const verificationStatus =
+                    rawStatus === "verified"
+                      ? "verified"
+                      : rawStatus === "rejected" || rawStatus === "revision"
+                        ? "rejected"
+                        : "pending";
+                  return {
+                    id: roster.id ?? "",
+                    footballId: identity.bid_number ?? "",
+                    bidNumber: identity.bid_number ?? "",
+                    fullName:
+                      typeof payload["full_name"] === "string" && payload["full_name"].trim()
+                        ? payload["full_name"].trim()
+                        : `Football ID ${identity.bid_number}`,
+                    dateOfBirth: birthDate,
+                    birthDate,
+                    age,
+                    gender:
+                      identity.gender ??
+                      (typeof payload["gender"] === "string" ? payload["gender"] : "L"),
+                    jerseyNumber:
+                      roster.jersey_number ??
+                      (typeof payload["jersey_number"] === "number"
+                        ? payload["jersey_number"]
+                        : "-"),
+                    position:
+                      roster.position ||
+                      (typeof payload["position"] === "string" ? payload["position"] : "Pemain"),
+                    ageCategory: resolvedKu,
+                    teamName: team.name,
+                    teamAgeCategory: team.age_category,
+                    verificationStatus,
+                    status: rawStatus,
+                    rosterStatus:
+                      rawRoster.roster_status === "loaned_out"
+                        ? "loaned_out"
+                        : rawRoster.roster_status === "loaned_in"
+                          ? "loaned_in"
+                          : "active",
+                    rosterLoanStatus: rawRoster.roster_status ?? "permanent",
+                    ...(rawRoster.loan_id ? { loanId: rawRoster.loan_id } : {}),
+                    photoPath: photoDocument?.storagePath ?? null,
+                    documents,
+                  };
+                },
+              ];
+            })
+            .map((loadPlayer) => loadPlayer()),
+        );
 
-      return {
-        id: team.id,
-        ku: team.age_category as SSBAgeGroup["ku"],
-        name: team.name,
-        headCoach: "Belum tercatat",
-        coachLicense: "Belum tercatat",
-        coachKta: "Belum tercatat",
-        enrolled: teamRosters.length,
-        capacity: null,
-        coachRatio: "Belum tercatat",
-        homeGround: "Belum tercatat",
-        schedule: "Belum tercatat",
-        players,
-      };
-    }));
+        return {
+          id: team.id,
+          ku: team.age_category as SSBAgeGroup["ku"],
+          name: team.name,
+          headCoach: "Belum tercatat",
+          coachLicense: "Belum tercatat",
+          coachKta: "Belum tercatat",
+          enrolled: teamRosters.length,
+          capacity: null,
+          coachRatio: "Belum tercatat",
+          homeGround: "Belum tercatat",
+          schedule: "Belum tercatat",
+          players,
+        };
+      }),
+    );
 
     for (const request of requests) {
       if (
@@ -1972,20 +2524,25 @@ export async function fetchAcademyWorkspaceData(): Promise<{
         const photoDocument = documents.find((document) => document.type === "official_photo");
         const birthDate = typeof payload["birth_date"] === "string" ? payload["birth_date"] : "";
         const calculatedAge = birthDate ? calculateFilanesiaKU(birthDate) : null;
-        const resolvedKu = calculatedAge?.recommendedKU
-          ?? (typeof payload["ku"] === "string" ? payload["ku"] : "KU-12");
+        const resolvedKu =
+          calculatedAge?.recommendedKU ??
+          (typeof payload["ku"] === "string" ? payload["ku"] : "KU-12");
         const unlinkedPlayer: SSBRegisteredPlayer = {
           id: request.id,
-          footballId: typeof payload["bid_number"] === "string" ? payload["bid_number"] : "PENDING-ASPROV",
-          bidNumber: typeof payload["bid_number"] === "string" ? payload["bid_number"] : "PENDING-ASPROV",
-          fullName: typeof payload["full_name"] === "string" && payload["full_name"].trim()
-            ? payload["full_name"].trim()
-            : "Siswa Pengajuan Baru",
+          footballId:
+            typeof payload["bid_number"] === "string" ? payload["bid_number"] : "PENDING-ASPROV",
+          bidNumber:
+            typeof payload["bid_number"] === "string" ? payload["bid_number"] : "PENDING-ASPROV",
+          fullName:
+            typeof payload["full_name"] === "string" && payload["full_name"].trim()
+              ? payload["full_name"].trim()
+              : "Siswa Pengajuan Baru",
           dateOfBirth: birthDate,
           birthDate,
           age: calculatedAge?.age ?? 0,
           gender: typeof payload["gender"] === "string" ? payload["gender"] : "L",
-          jerseyNumber: typeof payload["jersey_number"] === "number" ? payload["jersey_number"] : "-",
+          jerseyNumber:
+            typeof payload["jersey_number"] === "number" ? payload["jersey_number"] : "-",
           position: typeof payload["position"] === "string" ? payload["position"] : "Pemain",
           ageCategory: resolvedKu,
           teamName: "Menunggu Penempatan",
@@ -2012,26 +2569,39 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       ageGroup: curriculum.age_category,
       focus: "Belum tercatat",
       durationWeeks: curriculum.duration_weeks,
-      accreditationLevel: ["Bintang 1", "Bintang 2", "Bintang 3"].includes(curriculum.accreditation_level)
-        ? curriculum.accreditation_level as SSBCurriculumItem["accreditationLevel"]
+      accreditationLevel: ["Bintang 1", "Bintang 2", "Bintang 3"].includes(
+        curriculum.accreditation_level,
+      )
+        ? (curriculum.accreditation_level as SSBCurriculumItem["accreditationLevel"])
         : "Belum tercatat",
       sessionsCount: null,
       approvedByAsprov: curriculum.approved_by_asprov,
       documentSummary: curriculum.document_summary || "Belum tercatat",
       phases: [],
-      lastUpdated: new Date(curriculum.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+      lastUpdated: new Date(curriculum.created_at).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
     }));
 
     const starCount = organization.accreditation_star;
-    const badgeLevel: SSBLegalProfile["badgeLevel"] = starCount === 1 || starCount === 2 || starCount === 3
-      ? `Bintang ${starCount}`
-      : "Belum tercatat";
-    const latestLegalRequest = requests.find((request) => request.request_type === "ssb_legal_verification_request");
+    const badgeLevel: SSBLegalProfile["badgeLevel"] =
+      starCount === 1 || starCount === 2 || starCount === 3
+        ? `Bintang ${starCount}`
+        : "Belum tercatat";
+    const latestLegalRequest = requests.find(
+      (request) => request.request_type === "ssb_legal_verification_request",
+    );
     const legalPayload = latestLegalRequest ? toJsonObject(latestLegalRequest.request_payload) : {};
-    const legalDocuments = latestLegalRequest ? toVerificationDocuments(latestLegalRequest.documents) : [];
+    const legalDocuments = latestLegalRequest
+      ? toVerificationDocuments(latestLegalRequest.documents)
+      : [];
     const legalStatus: SSBLegalProfile["status"] = organization.is_verified
       ? "verified"
-      : latestLegalRequest?.status === "pending" || latestLegalRequest?.status === "revision" || latestLegalRequest?.status === "rejected"
+      : latestLegalRequest?.status === "pending" ||
+          latestLegalRequest?.status === "revision" ||
+          latestLegalRequest?.status === "rejected"
         ? latestLegalRequest.status
         : "not_submitted";
     const mappedProfile: SSBLegalProfile = {
@@ -2046,27 +2616,52 @@ export async function fetchAcademyWorkspaceData(): Promise<{
       accreditationScore: null,
       address: organization.address ?? "",
       status: legalStatus,
-      popularName: typeof legalPayload["popular_name"] === "string" ? legalPayload["popular_name"] : "",
+      popularName:
+        typeof legalPayload["popular_name"] === "string" ? legalPayload["popular_name"] : "",
       ahuNumber: typeof legalPayload["ahu_number"] === "string" ? legalPayload["ahu_number"] : "",
-      foundationNpwp: typeof legalPayload["foundation_npwp"] === "string" ? legalPayload["foundation_npwp"] : "",
-      asprovAffiliationNumber: typeof legalPayload["asprov_affiliation_number"] === "string" ? legalPayload["asprov_affiliation_number"] : "",
-      legalRepresentative: typeof legalPayload["legal_representative"] === "string" ? legalPayload["legal_representative"] : "",
-      contactPhone: typeof legalPayload["contact_phone"] === "string" ? legalPayload["contact_phone"] : "",
-      officialEmail: typeof legalPayload["official_email"] === "string" ? legalPayload["official_email"] : "",
-      homebaseAddress: typeof legalPayload["homebase_address"] === "string" ? legalPayload["homebase_address"] : organization.address ?? "",
+      foundationNpwp:
+        typeof legalPayload["foundation_npwp"] === "string" ? legalPayload["foundation_npwp"] : "",
+      asprovAffiliationNumber:
+        typeof legalPayload["asprov_affiliation_number"] === "string"
+          ? legalPayload["asprov_affiliation_number"]
+          : "",
+      legalRepresentative:
+        typeof legalPayload["legal_representative"] === "string"
+          ? legalPayload["legal_representative"]
+          : "",
+      contactPhone:
+        typeof legalPayload["contact_phone"] === "string" ? legalPayload["contact_phone"] : "",
+      officialEmail:
+        typeof legalPayload["official_email"] === "string" ? legalPayload["official_email"] : "",
+      homebaseAddress:
+        typeof legalPayload["homebase_address"] === "string"
+          ? legalPayload["homebase_address"]
+          : (organization.address ?? ""),
       badgeLevel,
       score: null,
-      skKemenkumham: typeof legalPayload["ahu_number"] === "string" ? legalPayload["ahu_number"] : "Belum tercatat",
-      npwp: typeof legalPayload["foundation_npwp"] === "string" ? legalPayload["foundation_npwp"] : "Belum tercatat",
-      asprovRec: typeof legalPayload["asprov_affiliation_number"] === "string" ? legalPayload["asprov_affiliation_number"] : "Belum tercatat",
+      skKemenkumham:
+        typeof legalPayload["ahu_number"] === "string"
+          ? legalPayload["ahu_number"]
+          : "Belum tercatat",
+      npwp:
+        typeof legalPayload["foundation_npwp"] === "string"
+          ? legalPayload["foundation_npwp"]
+          : "Belum tercatat",
+      asprovRec:
+        typeof legalPayload["asprov_affiliation_number"] === "string"
+          ? legalPayload["asprov_affiliation_number"]
+          : "Belum tercatat",
       safeguardingPact: organization.safeguarding_pact,
       uploadedDocuments: legalDocuments,
       documents: legalDocuments.map((document) => ({
         name: document.name,
         number: document.status === "verified" ? "Terverifikasi" : "Menunggu verifikasi",
-        status: document.status === "verified" || document.status === "revision" || document.status === "rejected"
-          ? document.status
-          : "pending",
+        status:
+          document.status === "verified" ||
+          document.status === "revision" ||
+          document.status === "rejected"
+            ? document.status
+            : "pending",
         validUntil: "Belum tercatat",
       })),
     };
@@ -2130,7 +2725,12 @@ export async function fetchClubWorkspaceData(): Promise<{
   teams: ClubTeamOption[];
   hasCloudData: boolean;
 }> {
-  const emptyWorkspace = { profile: null, squad: [], teams: [] as ClubTeamOption[], hasCloudData: false };
+  const emptyWorkspace = {
+    profile: null,
+    squad: [],
+    teams: [] as ClubTeamOption[],
+    hasCloudData: false,
+  };
 
   try {
     const workspace = await fetchOrganizationWorkspace("club");
@@ -2145,7 +2745,9 @@ export async function fetchClubWorkspaceData(): Promise<{
 
     const { data: teamsData, error: teamsError } = await supabase
       .from("teams")
-      .select("id, age_category, rosters(id, jersey_number, position, is_active, loan_id, roster_status, football_ids(bid_number, user_id))")
+      .select(
+        "id, age_category, rosters(id, jersey_number, position, is_active, loan_id, roster_status, football_ids(bid_number, user_id))",
+      )
       .eq("organization_id", organization.id);
     if (teamsError || !teamsData) return { profile, squad: [], teams: [], hasCloudData: true };
 
@@ -2153,35 +2755,46 @@ export async function fetchClubWorkspaceData(): Promise<{
       (team.rosters ?? []).flatMap((roster) => {
         const category = team.age_category.toUpperCase();
         if (category !== "U-16" && category !== "U-18" && category !== "U-20") return [];
-        const footballId = roster.football_ids as unknown as { bid_number?: string; user_id?: string | null } | null;
+        const footballId = roster.football_ids as unknown as {
+          bid_number?: string;
+          user_id?: string | null;
+        } | null;
         return [{ teamCategory: category as ClubPlayer["category"], roster, footballId }];
       }),
     );
-    const profileUserIds = [...new Set(rosterRows.map((row) => row.footballId?.user_id).filter((id): id is string => Boolean(id)))];
+    const profileUserIds = [
+      ...new Set(
+        rosterRows.map((row) => row.footballId?.user_id).filter((id): id is string => Boolean(id)),
+      ),
+    ];
     const { data: profiles } = profileUserIds.length
       ? await supabase.from("profiles").select("user_id, full_name").in("user_id", profileUserIds)
       : { data: [] };
     const profileNames = new Map((profiles ?? []).map((row) => [row.user_id, row.full_name]));
 
     const squad: ClubPlayer[] = rosterRows.map(({ teamCategory, roster, footballId }) => {
-      const loanRoster = roster as unknown as { loan_id?: string | null; roster_status?: "permanent" | "loaned_in" | "loaned_out" };
+      const loanRoster = roster as unknown as {
+        loan_id?: string | null;
+        roster_status?: "permanent" | "loaned_in" | "loaned_out";
+      };
       return {
-      id: roster.id,
-      footballId: footballId?.bid_number ?? "Football ID belum tercatat",
-      name: (footballId?.user_id && profileNames.get(footballId.user_id))
-        || (footballId?.bid_number ? `Football ID ${footballId.bid_number}` : "Pemain terdaftar"),
-      age: null,
-      category: teamCategory,
-      position: roster.position || "Posisi belum tercatat",
-      number: roster.jersey_number,
-      originSsb: "Belum tercatat",
-      contractType: "Belum tercatat",
-      minutesPlayed: null,
-      matchesPlayed: null,
-      isHomegrown: null,
-      status: roster.is_active ? "active" : "inactive",
-      rosterLoanStatus: loanRoster.roster_status ?? "permanent",
-      ...(loanRoster.loan_id ? { loanId: loanRoster.loan_id } : {}),
+        id: roster.id,
+        footballId: footballId?.bid_number ?? "Football ID belum tercatat",
+        name:
+          (footballId?.user_id && profileNames.get(footballId.user_id)) ||
+          (footballId?.bid_number ? `Football ID ${footballId.bid_number}` : "Pemain terdaftar"),
+        age: null,
+        category: teamCategory,
+        position: roster.position || "Posisi belum tercatat",
+        number: roster.jersey_number,
+        originSsb: "Belum tercatat",
+        contractType: "Belum tercatat",
+        minutesPlayed: null,
+        matchesPlayed: null,
+        isHomegrown: null,
+        status: roster.is_active ? "active" : "inactive",
+        rosterLoanStatus: loanRoster.roster_status ?? "permanent",
+        ...(loanRoster.loan_id ? { loanId: loanRoster.loan_id } : {}),
       };
     });
 
@@ -2199,14 +2812,25 @@ export async function fetchClubWorkspaceData(): Promise<{
 
 type AuditPayloadValue = string | number | boolean | null;
 
-async function submitAuditRequest(eventCode: string, domain: string, action: string, payload: Record<string, AuditPayloadValue>) {
+async function submitAuditRequest(
+  eventCode: string,
+  domain: string,
+  action: string,
+  payload: Record<string, AuditPayloadValue>,
+) {
   const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData.user) throw new Error("Sesi pengguna tidak valid untuk mengirim pengajuan.");
+  if (authError || !authData.user)
+    throw new Error("Sesi pengguna tidak valid untuk mengirim pengajuan.");
 
   const requestId = crypto.randomUUID();
   const auditPayload = { request_id: requestId, ...payload };
-  const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(auditPayload)));
-  const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hashBuffer = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(auditPayload)),
+  );
+  const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   const { error } = await supabase.from("audit_logs").insert({
     actor_user_id: authData.user.id,
     event_code: eventCode,
@@ -2310,7 +2934,12 @@ export async function fetchPendingAuditReviewRequests(
       if (!workspace) return [];
       organizationId = workspace.organization.id;
     }
-    const eventCodes = ["ssb_student_transfer", "club_transfer_request", "academy_upgrade_request", "review_decision"];
+    const eventCodes = [
+      "ssb_student_transfer",
+      "club_transfer_request",
+      "academy_upgrade_request",
+      "review_decision",
+    ];
     const [auditResult, verificationResult] = await Promise.all([
       supabase
         .from("audit_logs")
@@ -2320,116 +2949,179 @@ export async function fetchPendingAuditReviewRequests(
         .limit(200),
       supabase
         .from("verification_requests")
-        .select("id, organization_id, football_id, request_type, status, request_payload, documents, created_at, review_notes, organizations(legal_name, city, province), football_ids(bid_number)")
+        .select(
+          "id, organization_id, football_id, request_type, status, request_payload, documents, created_at, review_notes, organizations(legal_name, city, province), football_ids(bid_number)",
+        )
         .in("request_type", ["ssb_legal_verification_request", "player_verification_request"])
         .eq("status", "pending")
         .order("created_at", { ascending: false })
         .limit(200),
     ]);
 
-    if (auditResult.error) console.warn("[Data Adapter] Audit request lama tidak tersedia:", auditResult.error.message);
-    if (verificationResult.error) console.warn("[Data Adapter] Request verifikasi tidak tersedia:", verificationResult.error.message);
+    if (auditResult.error)
+      console.warn("[Data Adapter] Audit request lama tidak tersedia:", auditResult.error.message);
+    if (verificationResult.error)
+      console.warn(
+        "[Data Adapter] Request verifikasi tidak tersedia:",
+        verificationResult.error.message,
+      );
 
-    const pendingEvents = new Set(eventCodes.filter((eventCode) => eventCode !== "review_decision"));
+    const pendingEvents = new Set(
+      eventCodes.filter((eventCode) => eventCode !== "review_decision"),
+    );
     const rows = (auditResult.data ?? []).flatMap((row) => {
-      const payload = row.payload_diff && typeof row.payload_diff === "object" && !Array.isArray(row.payload_diff)
-        ? row.payload_diff as Record<string, unknown>
-        : {};
-      return (role === "pssi" || payload["organization_id"] === organizationId) ? [{ row, payload }] : [];
+      const payload =
+        row.payload_diff && typeof row.payload_diff === "object" && !Array.isArray(row.payload_diff)
+          ? (row.payload_diff as Record<string, unknown>)
+          : {};
+      return role === "pssi" || payload["organization_id"] === organizationId
+        ? [{ row, payload }]
+        : [];
     });
     const decidedRequestIds = new Set(
-      rows.filter(({ row }) => row.event_code === "review_decision" && row.subject_id).map(({ row }) => row.subject_id!),
+      rows
+        .filter(({ row }) => row.event_code === "review_decision" && row.subject_id)
+        .map(({ row }) => row.subject_id!),
     );
 
     const legacyRequests: AuditReviewRequest[] = rows
-      .filter(({ row }) => pendingEvents.has(row.event_code) && row.subject_id && !decidedRequestIds.has(row.subject_id))
+      .filter(
+        ({ row }) =>
+          pendingEvents.has(row.event_code) &&
+          row.subject_id &&
+          !decidedRequestIds.has(row.subject_id),
+      )
       .map(({ row, payload }) => {
-        const text = (key: string, fallback: string) => typeof payload[key] === "string" ? payload[key] as string : fallback;
-        const eventName = row.event_code === "ssb_student_transfer"
-          ? `Mutasi ${text("transfer_type", "siswa")} Siswa SSB`
-          : row.event_code === "club_transfer_request"
-            ? "Transfer Masuk EPA"
-            : "Peningkatan Akreditasi SSB";
+        const text = (key: string, fallback: string) =>
+          typeof payload[key] === "string" ? (payload[key] as string) : fallback;
+        const eventName =
+          row.event_code === "ssb_student_transfer"
+            ? `Mutasi ${text("transfer_type", "siswa")} Siswa SSB`
+            : row.event_code === "club_transfer_request"
+              ? "Transfer Masuk EPA"
+              : "Peningkatan Akreditasi SSB";
 
         return {
           id: row.subject_id!,
           name: text("player_name", text("organization_name", "Pengajuan Organisasi")),
           type: eventName,
-          region: [text("organization_city", ""), text("organization_province", "")].filter(Boolean).join(", ") || "Wilayah belum tercatat",
-          submitted: new Date(row.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+          region:
+            [text("organization_city", ""), text("organization_province", "")]
+              .filter(Boolean)
+              .join(", ") || "Wilayah belum tercatat",
+          submitted: new Date(row.created_at).toLocaleDateString("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
           status: "pending" as const,
-          license: text("football_id", text("requested_accreditation", text("surat_keluar_no", "Permohonan audit"))),
+          license: text(
+            "football_id",
+            text("requested_accreditation", text("surat_keluar_no", "Permohonan audit")),
+          ),
           isAuditRequest: true as const,
           category: "other" as const,
           createdAt: row.created_at,
-          organizationId: typeof payload["organization_id"] === "string" ? payload["organization_id"] : "",
+          organizationId:
+            typeof payload["organization_id"] === "string" ? payload["organization_id"] : "",
         };
       });
 
-    const verificationRequests: AuditReviewRequest[] = (verificationResult.data ?? []).map((row) => {
-      const payload = toJsonObject(row.request_payload);
-      const isLegalRequest = row.request_type === "ssb_legal_verification_request";
-      const organization = row.organizations;
-      const player = row.football_ids;
-      return {
-        id: row.id,
-        name: typeof payload["full_name"] === "string"
-          ? payload["full_name"]
-          : typeof payload["legal_name"] === "string"
-            ? payload["legal_name"]
-            : organization?.legal_name ?? "Pengajuan SSB",
-        type: isLegalRequest ? "Keabsahan Legal SSB" : "Verifikasi Pemain SSB",
-        region: [organization?.city, organization?.province].filter(Boolean).join(", ") || "Wilayah belum tercatat",
-        submitted: new Date(row.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
-        status: row.status,
-        license: player?.bid_number ?? "Berkas verifikasi SSB",
-        isAuditRequest: true,
-        organizationId: row.organization_id,
-        category: isLegalRequest ? "ssb_legal" : "player",
-        createdAt: row.created_at,
-        requestType: isLegalRequest ? "ssb_legal_verification_request" : "player_verification_request",
-        requestPayload: payload,
-        documents: toVerificationDocuments(row.documents),
-        reviewNotes: row.review_notes,
-      };
-    });
+    const verificationRequests: AuditReviewRequest[] = (verificationResult.data ?? []).map(
+      (row) => {
+        const payload = toJsonObject(row.request_payload);
+        const isLegalRequest = row.request_type === "ssb_legal_verification_request";
+        const organization = row.organizations;
+        const player = row.football_ids;
+        return {
+          id: row.id,
+          name:
+            typeof payload["full_name"] === "string"
+              ? payload["full_name"]
+              : typeof payload["legal_name"] === "string"
+                ? payload["legal_name"]
+                : (organization?.legal_name ?? "Pengajuan SSB"),
+          type: isLegalRequest ? "Keabsahan Legal SSB" : "Verifikasi Pemain SSB",
+          region:
+            [organization?.city, organization?.province].filter(Boolean).join(", ") ||
+            "Wilayah belum tercatat",
+          submitted: new Date(row.created_at).toLocaleDateString("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+          status: row.status,
+          license: player?.bid_number ?? "Berkas verifikasi SSB",
+          isAuditRequest: true,
+          organizationId: row.organization_id,
+          category: isLegalRequest ? "ssb_legal" : "player",
+          createdAt: row.created_at,
+          requestType: isLegalRequest
+            ? "ssb_legal_verification_request"
+            : "player_verification_request",
+          requestPayload: payload,
+          documents: toVerificationDocuments(row.documents),
+          reviewNotes: row.review_notes,
+        };
+      },
+    );
 
-    return [...legacyRequests, ...verificationRequests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return [...legacyRequests, ...verificationRequests].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
   } catch {
     return [];
   }
 }
 
-export async function updateRefereeAppointment(id: string, update: {
-  status?: string;
-  checkedInAt?: string;
-  declineReason?: string;
-  latitude?: number;
-  longitude?: number;
-  accuracyMeters?: number;
-}) {
+export async function updateRefereeAppointment(
+  id: string,
+  update: {
+    status?: string;
+    checkedInAt?: string;
+    declineReason?: string;
+    latitude?: number;
+    longitude?: number;
+    accuracyMeters?: number;
+  },
+) {
   const payload: Database["public"]["Tables"]["referee_appointments"]["Update"] = {};
   if (update.status) payload.status = update.status;
   if (update.checkedInAt) payload.checked_in_at = update.checkedInAt;
   if (update.declineReason) payload.decline_reason = update.declineReason;
   if (typeof update.latitude === "number") payload.checked_in_latitude = update.latitude;
   if (typeof update.longitude === "number") payload.checked_in_longitude = update.longitude;
-  if (typeof update.accuracyMeters === "number") payload.checked_in_accuracy_m = update.accuracyMeters;
+  if (typeof update.accuracyMeters === "number")
+    payload.checked_in_accuracy_m = update.accuracyMeters;
 
-  const { error } = await supabase
-    .from("referee_appointments")
-    .update(payload)
-    .eq("id", id);
+  const { error } = await supabase.from("referee_appointments").update(payload).eq("id", id);
 
   if (error) throw new Error(error.message);
   return { success: true };
 }
 
-export async function fetchInboxBapArchives(): Promise<{ hasCloudData: boolean; archives: Array<{ id: string; matchTitle: string; competition: string; date: string; venue: string; referee: string; score: string; letterNumber: string; hashSha256: string; signedAt: string; incidentsCount: number }> }> {
+export async function fetchInboxBapArchives(): Promise<{
+  hasCloudData: boolean;
+  archives: Array<{
+    id: string;
+    matchTitle: string;
+    competition: string;
+    date: string;
+    venue: string;
+    referee: string;
+    score: string;
+    letterNumber: string;
+    hashSha256: string;
+    signedAt: string;
+    incidentsCount: number;
+  }>;
+}> {
   try {
     const { data, error } = await supabase
       .from("bap_archives")
-      .select("id, letter_number, incidents_count, sha256_hash, signed_at, created_at, matches(match_date, venue, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name), competitions(name))")
+      .select(
+        "id, letter_number, incidents_count, sha256_hash, signed_at, created_at, matches(match_date, venue, home_score, away_score, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name), competitions(name))",
+      )
       .order("signed_at", { ascending: false, nullsFirst: false });
 
     if (error || !data || data.length === 0) return { hasCloudData: false, archives: [] };
@@ -2439,15 +3131,21 @@ export async function fetchInboxBapArchives(): Promise<{ hasCloudData: boolean; 
       const matchDate = match?.match_date ? new Date(match.match_date) : null;
       return {
         id: row.id,
-        matchTitle: match ? `${match.home_team?.name || "Tim Tuan Rumah"} vs ${match.away_team?.name || "Tim Tamu"}` : "Laga Resmi PSSI",
+        matchTitle: match
+          ? `${match.home_team?.name || "Tim Tuan Rumah"} vs ${match.away_team?.name || "Tim Tamu"}`
+          : "Laga Resmi PSSI",
         competition: match?.competitions?.name || "Kompetisi PSSI",
-        date: matchDate ? `${matchDate.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · ${matchDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB` : new Date(row.created_at).toLocaleString("id-ID"),
+        date: matchDate
+          ? `${matchDate.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · ${matchDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB`
+          : new Date(row.created_at).toLocaleString("id-ID"),
         venue: match?.venue || "Venue resmi",
         referee: "Wasit terdaftar",
         score: match ? `${match.home_score ?? 0} - ${match.away_score ?? 0}` : "-",
         letterNumber: row.letter_number,
         hashSha256: row.sha256_hash,
-        signedAt: row.signed_at ? new Date(row.signed_at).toLocaleString("id-ID") : "Belum ditandatangani",
+        signedAt: row.signed_at
+          ? new Date(row.signed_at).toLocaleString("id-ID")
+          : "Belum ditandatangani",
         incidentsCount: Number(row.incidents_count) || 0,
       };
     });
@@ -2502,7 +3200,8 @@ export async function submitReviewDecision(input: {
       .eq("role", "pssi")
       .eq("is_active", true)
       .maybeSingle();
-    if (roleError || !activeRole) throw new Error("Role PSSI aktif diperlukan untuk memproses permohonan.");
+    if (roleError || !activeRole)
+      throw new Error("Role PSSI aktif diperlukan untuk memproses permohonan.");
   } else {
     const workspace = await fetchOrganizationWorkspace(input.reviewerRole);
     if (!workspace || workspace.organization.id !== input.organizationId) {
@@ -2519,8 +3218,13 @@ export async function submitReviewDecision(input: {
   let auditLogged = false;
 
   try {
-    const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(metadata)));
-    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const hashBuffer = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify(metadata)),
+    );
+    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
     const { error: auditError } = await supabase.from("audit_logs").insert({
       actor_user_id: userAuth.user.id,
       event_code: "review_decision",
@@ -2553,13 +3257,18 @@ export async function submitReviewDecision(input: {
       .maybeSingle();
 
     if (updateError) throw new Error(updateError.message);
-    if (!updatedOrganization) throw new Error("Organisasi tidak ditemukan atau tidak dapat diperbarui.");
+    if (!updatedOrganization)
+      throw new Error("Organisasi tidak ditemukan atau tidak dapat diperbarui.");
   }
 
   return { success: true, auditLogged };
 }
 
-export function subscribeMatchOperator(matchId: string, onIncident: (incident: unknown) => void, onScore: (home: number, away: number) => void) {
+export function subscribeMatchOperator(
+  matchId: string,
+  onIncident: (incident: unknown) => void,
+  onScore: (home: number, away: number) => void,
+) {
   if (!matchId) return () => {};
   const channel = supabase.channel(`match-live:${matchId}`, {
     config: { broadcast: { self: false }, private: true },
@@ -2591,23 +3300,29 @@ export async function broadcastMatchIncident(matchId: string, incident: unknown)
   await supabase.removeChannel(channel);
 }
 
-export async function saveMatchIncident(input: { matchId: string; teamId: string; minute: number; incidentType: string; playerName: string; notes: string }) {
+export async function saveMatchIncident(input: {
+  matchId: string;
+  teamId: string;
+  minute: number;
+  incidentType: string;
+  playerName: string;
+  notes: string;
+}) {
   const [{ data: competitionRole }, { data: adminRole }] = await Promise.all([
     supabase.rpc("has_role", { _role: "competition" }),
     supabase.rpc("has_role", { _role: "admin" }),
   ]);
-  if (!competitionRole && !adminRole) throw new Error("Akun tidak memiliki role operator kompetisi.");
+  if (!competitionRole && !adminRole)
+    throw new Error("Akun tidak memiliki role operator kompetisi.");
 
-  const { error } = await supabase
-    .from("match_incidents")
-    .insert({
-      match_id: input.matchId,
-      team_id: input.teamId,
-      minute: input.minute,
-      incident_type: input.incidentType,
-      player_name: input.playerName,
-      notes: input.notes,
-    });
+  const { error } = await supabase.from("match_incidents").insert({
+    match_id: input.matchId,
+    team_id: input.teamId,
+    minute: input.minute,
+    incident_type: input.incidentType,
+    player_name: input.playerName,
+    notes: input.notes,
+  });
 
   if (error) throw new Error(error.message);
   return { success: true };
@@ -2616,13 +3331,16 @@ export async function saveMatchIncident(input: { matchId: string; teamId: string
 export async function fetchActiveMatchId(): Promise<string | null> {
   const { data, error } = await supabase
     .from("matches")
-    .select("id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+    .select(
+      "id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)",
+    )
     .order("match_date", { ascending: false })
     .limit(25);
   if (error || !data) return null;
-  const match = data.find((item) =>
-    item.home_team?.name?.toLowerCase().includes("garuda muda")
-    && item.away_team?.name?.toLowerCase().includes("saint prima")
+  const match = data.find(
+    (item) =>
+      item.home_team?.name?.toLowerCase().includes("garuda muda") &&
+      item.away_team?.name?.toLowerCase().includes("saint prima"),
   );
   return match?.id ?? null;
 }
@@ -2636,21 +3354,31 @@ export async function saveMatchIncidentForActiveMatch(input: {
 }) {
   const { data: matches, error: matchError } = await supabase
     .from("matches")
-    .select("id, home_team_id, away_team_id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)")
+    .select(
+      "id, home_team_id, away_team_id, home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name)",
+    )
     .order("match_date", { ascending: false })
     .limit(25);
 
   if (matchError) throw new Error(matchError.message);
-  const match = matches?.find((item) =>
-    item.home_team?.name?.toLowerCase().includes("garuda muda")
-    && item.away_team?.name?.toLowerCase().includes("saint prima"),
+  const match = matches?.find(
+    (item) =>
+      item.home_team?.name?.toLowerCase().includes("garuda muda") &&
+      item.away_team?.name?.toLowerCase().includes("saint prima"),
   );
   if (!match) throw new Error("Pertandingan Garuda Muda–Saint Prima belum terdaftar di cloud.");
 
   const incidentClient = supabase as unknown as {
     rpc: (
       functionName: "record_match_incident",
-      args: { p_match_id: string; p_team_id: string; p_minute: number; p_incident_type: string; p_player_name: string; p_notes: string },
+      args: {
+        p_match_id: string;
+        p_team_id: string;
+        p_minute: number;
+        p_incident_type: string;
+        p_player_name: string;
+        p_notes: string;
+      },
     ) => PromiseLike<{ data: Json | null; error: { message: string } | null }>;
   };
   const { data, error: rpcError } = await incidentClient.rpc("record_match_incident", {
@@ -2738,16 +3466,69 @@ export async function fetchFinanceInvoices(role: RoleKey) {
 
     const invoiceQuery = supabase
       .from("invoices")
-      .select("id, title, category, amount, status, due_date, va_number, qris_code, paid_at, receipt_number, created_at");
-    const scopedQuery = role === "admin" || role === "pssi"
-      ? invoiceQuery
-      : invoiceQuery.eq("user_id", userData.user.id);
+      .select(
+        "id, title, category, amount, status, due_date, va_number, qris_code, paid_at, receipt_number, created_at",
+      );
+    const scopedQuery =
+      role === "admin" || role === "pssi"
+        ? invoiceQuery
+        : invoiceQuery.eq("user_id", userData.user.id);
     const { data, error } = await scopedQuery.order("created_at", { ascending: false });
     if (error) return { hasCloudData: false, invoices: [] };
     return { hasCloudData: Boolean(data?.length), invoices: data ?? [] };
   } catch {
     return { hasCloudData: false, invoices: [] };
   }
+}
+
+export async function saveScoutNote(input: { athleteName: string; note: string; status?: "draft" | "shared" | "archived" }) {
+  const { data: user, error: authError } = await supabase.auth.getUser();
+  if (authError || !user.user) throw new Error("Masuk kembali untuk menyimpan catatan scout.");
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("user_id")
+    .eq("full_name", input.athleteName)
+    .limit(1)
+    .maybeSingle();
+  if (profileError) throw new Error(profileError.message);
+
+  const { data: footballId, error: footballError } = await supabase
+    .from("football_ids")
+    .select("id")
+    .eq("user_id", profile?.user_id ?? "")
+    .limit(1)
+    .maybeSingle();
+  if (footballError) throw new Error(footballError.message);
+  if (!footballId?.id) throw new Error("Football ID atlet belum terhubung untuk nama yang dipilih.");
+
+  const scoutNotesClient = supabase as unknown as {
+    from: (table: "scout_notes") => {
+      insert: (row: {
+        scout_user_id: string;
+        athlete_football_id: string;
+        note: string;
+        status: "draft" | "shared" | "archived";
+      }) => {
+        select: (columns: "id") => {
+          maybeSingle: () => PromiseLike<{ data: { id: string } | null; error: { message: string } | null }>;
+        };
+      };
+    };
+  };
+  const { data, error } = await scoutNotesClient
+    .from("scout_notes")
+    .insert({
+      scout_user_id: user.user.id,
+      athlete_football_id: footballId.id,
+      note: input.note.trim(),
+      status: input.status ?? "draft",
+    })
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.id) throw new Error("Catatan tersimpan tetapi ID hasil insert tidak diterima.");
+  return { success: true, noteId: data.id };
 }
 
 export async function saveScoutObservation(input: {
@@ -2783,7 +3564,8 @@ export async function saveScoutObservation(input: {
       athleteFootballId = footballId?.id;
     }
   }
-  if (!athleteFootballId) throw new Error("Football ID atlet belum terhubung untuk nama yang dipilih.");
+  if (!athleteFootballId)
+    throw new Error("Football ID atlet belum terhubung untuk nama yang dipilih.");
 
   const { data, error } = await supabase
     .from("scout_observations")
@@ -2833,7 +3615,9 @@ export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceD
   try {
     const { data: assessments, error } = await supabase
       .from("filanesia_assessments")
-      .select("id, quarter, created_at, teknik, taktik, fisik, mental, sosial, football_ids(id, bid_number, primary_position, user_id)")
+      .select(
+        "id, quarter, created_at, teknik, taktik, fisik, mental, sosial, football_ids(id, bid_number, primary_position, user_id)",
+      )
       .order("created_at", { ascending: false })
       .limit(20);
 
@@ -2869,7 +3653,12 @@ export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceD
         mental: Number(item.mental),
         sosial: Number(item.sosial),
       };
-      const filanesiaScore = Number(((pillars.teknik + pillars.taktik + pillars.fisik + pillars.mental + pillars.sosial) / 5).toFixed(1));
+      const filanesiaScore = Number(
+        (
+          (pillars.teknik + pillars.taktik + pillars.fisik + pillars.mental + pillars.sosial) /
+          5
+        ).toFixed(1),
+      );
       const profileName = footballId?.user_id ? profileMap.get(footballId.user_id) : undefined;
 
       return {
@@ -2886,11 +3675,31 @@ export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceD
 
     const totalScore = players.reduce((sum, player) => sum + player.filanesiaScore, 0);
     const topPillars = {
-      teknik: Number((players.reduce((sum, player) => sum + player.pillars.teknik, 0) / players.length).toFixed(1)),
-      taktik: Number((players.reduce((sum, player) => sum + player.pillars.taktik, 0) / players.length).toFixed(1)),
-      fisik: Number((players.reduce((sum, player) => sum + player.pillars.fisik, 0) / players.length).toFixed(1)),
-      mental: Number((players.reduce((sum, player) => sum + player.pillars.mental, 0) / players.length).toFixed(1)),
-      sosial: Number((players.reduce((sum, player) => sum + player.pillars.sosial, 0) / players.length).toFixed(1)),
+      teknik: Number(
+        (players.reduce((sum, player) => sum + player.pillars.teknik, 0) / players.length).toFixed(
+          1,
+        ),
+      ),
+      taktik: Number(
+        (players.reduce((sum, player) => sum + player.pillars.taktik, 0) / players.length).toFixed(
+          1,
+        ),
+      ),
+      fisik: Number(
+        (players.reduce((sum, player) => sum + player.pillars.fisik, 0) / players.length).toFixed(
+          1,
+        ),
+      ),
+      mental: Number(
+        (players.reduce((sum, player) => sum + player.pillars.mental, 0) / players.length).toFixed(
+          1,
+        ),
+      ),
+      sosial: Number(
+        (players.reduce((sum, player) => sum + player.pillars.sosial, 0) / players.length).toFixed(
+          1,
+        ),
+      ),
     };
     return {
       hasCloudData: true,
@@ -2905,6 +3714,68 @@ export async function fetchAnalyticsWorkspaceData(): Promise<AnalyticsWorkspaceD
     console.warn("[Adapter] fetchAnalyticsWorkspaceData fallback:", error);
     return { hasCloudData: false, players: [] };
   }
+}
+
+export interface ScoutProspectItem {
+  name: string;
+  footballId: string;
+  club: string;
+  age: number | null;
+  position: string;
+  foot: string;
+  region: string;
+  status: "verified" | "pending" | "unverified";
+}
+
+export async function fetchScoutProspects(): Promise<ScoutProspectItem[]> {
+  const { data: footballIds, error: footballError } = await supabase
+    .from("football_ids")
+    .select("id, bid_number, birth_date, primary_position, preferred_foot, birth_place, status, user_id")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (footballError) throw new Error(footballError.message);
+
+  const rows = footballIds ?? [];
+  if (!rows.length) return [];
+
+  const userIds = rows.map((row) => row.user_id).filter((id): id is string => Boolean(id));
+  const [profileResult, rosterResult] = await Promise.all([
+    userIds.length
+      ? supabase.from("profiles").select("user_id, full_name, city, province").in("user_id", userIds)
+      : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("rosters")
+      .select("football_id, teams(name, organizations(legal_name, city, province))")
+      .in("football_id", rows.map((row) => row.id))
+      .eq("is_active", true),
+  ]);
+  if (profileResult.error) throw new Error(profileResult.error.message);
+  if (rosterResult.error) throw new Error(rosterResult.error.message);
+
+  const profiles = new Map((profileResult.data ?? []).map((profile) => [profile.user_id, profile]));
+  const rosterByFootball = new Map((rosterResult.data ?? []).map((roster) => [roster.football_id, roster]));
+
+  return rows.map((row) => {
+    const profile = row.user_id ? profiles.get(row.user_id) : undefined;
+    const roster = rosterByFootball.get(row.id) as unknown as {
+      teams?: { name?: string; organizations?: { legal_name?: string; city?: string; province?: string } } | null;
+    } | undefined;
+    const organization = roster?.teams?.organizations;
+    const age = row.birth_date
+      ? Math.max(0, Math.floor((Date.now() - new Date(row.birth_date).getTime()) / (365.25 * 24 * 60 * 60 * 1000)))
+      : null;
+
+    return {
+      name: profile?.full_name || `Football ID ${row.bid_number}`,
+      footballId: row.bid_number,
+      club: organization?.legal_name || roster?.teams?.name || "Afiliasi belum tercatat",
+      age,
+      position: row.primary_position || "Posisi belum tercatat",
+      foot: row.preferred_foot || "Belum tercatat",
+      region: [organization?.city || profile?.city, organization?.province || profile?.province].filter(Boolean).join(", ") || row.birth_place || "Wilayah belum tercatat",
+      status: row.status === "verified" ? "verified" : row.status === "pending" ? "pending" : "unverified",
+    };
+  });
 }
 
 export interface ScoutWorkspaceData {
@@ -2922,7 +3793,8 @@ export interface ScoutWorkspaceData {
     pillars: { teknik: number; taktik: number; fisik: number; kecepatan: number; mental: number };
     strengths: string;
     weaknesses: string;
-    recommendation: "Trial EPA Segera" | "Pantau Berkala" | "Belum Memenuhi" | "Belum direkomendasikan";
+    recommendation:
+      "Trial EPA Segera" | "Pantau Berkala" | "Belum Memenuhi" | "Belum direkomendasikan";
     status: "Draft" | "Finalized";
   }>;
   agenda: Array<{ event: string; date: string; venue: string; recommendations: string }>;
@@ -2936,7 +3808,9 @@ export async function fetchScoutWorkspaceData(): Promise<ScoutWorkspaceData> {
     const [observationResult, matchResult] = await Promise.allSettled([
       supabase
         .from("scout_observations")
-        .select("id, observed_at, minutes_observed, pillars, recommendation, status, strengths, weaknesses, football_ids(bid_number), matches(competitions(name))")
+        .select(
+          "id, observed_at, minutes_observed, pillars, recommendation, status, strengths, weaknesses, football_ids(bid_number), matches(competitions(name))",
+        )
         .eq("scout_user_id", authData.user.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -2955,12 +3829,20 @@ export async function fetchScoutWorkspaceData(): Promise<ScoutWorkspaceData> {
         const match = row.matches as unknown as { competitions?: { name?: string } | null } | null;
         observations.push({
           id: row.id,
-          playerName: footballId?.bid_number ? `Football ID ${footballId.bid_number}` : "Atlet terhubung",
+          playerName: footballId?.bid_number
+            ? `Football ID ${footballId.bid_number}`
+            : "Atlet terhubung",
           playerClub: "Afiliasi belum tercatat",
           ageCategory: "Kelompok usia belum tercatat",
           matchEvent: match?.competitions?.name ?? "Pertandingan belum ditautkan",
           opponent: "Lawan belum tercatat",
-          date: row.observed_at ? new Date(row.observed_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "Tanggal belum tercatat",
+          date: row.observed_at
+            ? new Date(row.observed_at).toLocaleDateString("id-ID", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })
+            : "Tanggal belum tercatat",
           scoutName: "Akun scout aktif",
           minutesObserved: row.minutes_observed,
           pillars: {
@@ -2990,7 +3872,13 @@ export async function fetchScoutWorkspaceData(): Promise<ScoutWorkspaceData> {
         const competition = match.competitions as unknown as { name?: string } | null;
         agenda.push({
           event: competition?.name ?? "Kompetisi belum tercatat",
-          date: new Date(match.match_date).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+          date: new Date(match.match_date).toLocaleDateString("id-ID", {
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
           venue: match.venue,
           recommendations: "Jadwal pertandingan publik.",
         });
@@ -3008,7 +3896,9 @@ export async function fetchCoachDirectory(ktaNumber?: string) {
   try {
     let query = supabase
       .from("coach_licenses")
-      .select("id, kta_number, license_level, valid_until, cpd_hours, qr_code_hash, is_active, asprov_id")
+      .select(
+        "id, kta_number, license_level, valid_until, cpd_hours, qr_code_hash, is_active, asprov_id",
+      )
       .eq("is_active", true)
       .gte("valid_until", new Date().toISOString().slice(0, 10));
     if (ktaNumber?.trim()) query = query.eq("kta_number", ktaNumber.trim().toUpperCase());
@@ -3034,11 +3924,7 @@ export async function fetchOwnCoachLicense() {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("user_id", authData.user.id)
-        .maybeSingle(),
+      supabase.from("profiles").select("full_name").eq("user_id", authData.user.id).maybeSingle(),
     ]);
 
     if (licenseResult.error || !licenseResult.data) return null;
@@ -3088,7 +3974,9 @@ export async function fetchCPDCourses(): Promise<{ hasCloudData: boolean; course
   try {
     const { data, error } = await supabase
       .from("cpd_courses")
-      .select("id, title, category, format, date_start, date_end, venue, cpd_hours, quota, enrolled_count, status")
+      .select(
+        "id, title, category, format, date_start, date_end, venue, cpd_hours, quota, enrolled_count, status",
+      )
       .order("date_start", { ascending: true });
 
     if (error || !data?.length) return { hasCloudData: false, courses: [] };
@@ -3146,11 +4034,15 @@ export async function createCPDCourse(input: {
   return { success: true, courseId: data.id };
 }
 
-export async function fetchCPDMaterials(moduleCode?: string): Promise<{ hasCloudData: boolean; materials: CPDMaterial[] }> {
+export async function fetchCPDMaterials(
+  moduleCode?: string,
+): Promise<{ hasCloudData: boolean; materials: CPDMaterial[] }> {
   try {
     let query = supabase
       .from("cpd_materials")
-      .select("id, course_id, module_code, title, category, summary, content_body, attachment_url, estimated_minutes")
+      .select(
+        "id, course_id, module_code, title, category, summary, content_body, attachment_url, estimated_minutes",
+      )
       .eq("is_published", true);
 
     if (moduleCode) query = query.eq("module_code", moduleCode);
@@ -3205,7 +4097,9 @@ export async function createCPDMaterial(input: {
   return { success: true, materialId: data.id };
 }
 
-export async function fetchCPDQuestions(moduleCode = "FILANESIA-CPD-2026"): Promise<{ hasCloudData: boolean; questions: CPDQuestionItem[] }> {
+export async function fetchCPDQuestions(
+  moduleCode = "FILANESIA-CPD-2026",
+): Promise<{ hasCloudData: boolean; questions: CPDQuestionItem[] }> {
   try {
     const { data, error } = await supabase
       .from("cpd_questions")
@@ -3240,7 +4134,8 @@ export async function createCPDQuestion(input: {
 }) {
   const { data: user, error: authError } = await supabase.auth.getUser();
   if (authError || !user.user) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
-  if (!input.options || input.options.length < 2) throw new Error("Pertanyaan minimal membutuhkan 2 pilihan jawaban.");
+  if (!input.options || input.options.length < 2)
+    throw new Error("Pertanyaan minimal membutuhkan 2 pilihan jawaban.");
 
   const { data, error } = await supabase
     .from("cpd_questions")
@@ -3300,20 +4195,19 @@ export async function submitCPDQuiz(input: {
   if (!Number.isFinite(input.score) || input.score < 0 || input.score > 100) {
     throw new Error("Skor CPD harus berada pada rentang 0 sampai 100.");
   }
-  if (input.passed && input.score < 75) throw new Error("Nilai kurang dari 75 tidak memenuhi status lulus.");
+  if (input.passed && input.score < 75)
+    throw new Error("Nilai kurang dari 75 tidak memenuhi status lulus.");
 
   const { data: user, error: authError } = await supabase.auth.getUser();
   if (authError || !user.user) throw new Error("Masuk kembali untuk menyimpan attempt CPD.");
 
-  const { error } = await supabase
-    .from("cpd_quiz_attempts")
-    .insert({
-      coach_user_id: user.user.id,
-      module_code: input.moduleCode,
-      score: input.score,
-      passed: input.passed,
-      certificate_number: input.passed ? input.certificateNumber ?? null : null,
-    });
+  const { error } = await supabase.from("cpd_quiz_attempts").insert({
+    coach_user_id: user.user.id,
+    module_code: input.moduleCode,
+    score: input.score,
+    passed: input.passed,
+    certificate_number: input.passed ? (input.certificateNumber ?? null) : null,
+  });
   if (error) throw new Error(error.message);
   return { success: true };
 }
@@ -3338,42 +4232,63 @@ export async function submitSafeguardingReport(input: {
     reporterUserId = user.user?.id ?? null;
   }
 
-  const { error } = await supabase
-    .from("safeguarding_reports")
-    .insert({
-      reporter_user_id: reporterUserId,
-      incident_category: category,
-      description,
-      is_anonymous: input.isAnonymous,
-      evidence_urls: evidenceUrls,
-      status: "submitted",
-    });
+  const { error } = await supabase.from("safeguarding_reports").insert({
+    reporter_user_id: reporterUserId,
+    incident_category: category,
+    description,
+    is_anonymous: input.isAnonymous,
+    evidence_urls: evidenceUrls,
+    status: "submitted",
+  });
   if (error) throw new Error(error.message);
   return { success: true };
 }
 
-export async function syncFieldAttendanceBatch(payload: Array<{ sessionId: string; personId: string; kind: string; label: string; timestamp: number; attendanceStatus?: "hadir" | "izin" | "sakit" }>) {
+export async function syncFieldAttendanceBatch(
+  payload: Array<{
+    sessionId: string;
+    personId: string;
+    kind: string;
+    label: string;
+    timestamp: number;
+    attendanceStatus?: "hadir" | "izin" | "sakit";
+  }>,
+) {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new Error("Masuk kembali untuk menyinkronkan presensi.");
-  const roles = await supabase.from("user_roles").select("role").eq("user_id", data.user.id).eq("is_active", true);
+  const roles = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", data.user.id)
+    .eq("is_active", true);
   if (roles.error) throw new Error("Hak akses tidak dapat diperiksa.");
   const staff = roles.data.some((row) => ["coach", "academy", "admin"].includes(row.role));
   if (staff) {
-    const result = await supabase.rpc("batch_sync_field_attendance", { payload: payload.map((item) => ({
-      session_id: item.sessionId, football_id: item.personId, status: item.attendanceStatus ?? (item.kind === "leave" ? "izin" : "hadir"),
-      checkin_method: "kiosk_barcode", recorded_at: new Date(item.timestamp).toISOString(),
-    })) });
+    const result = await supabase.rpc("batch_sync_field_attendance", {
+      payload: payload.map((item) => ({
+        session_id: item.sessionId,
+        football_id: item.personId,
+        status: item.attendanceStatus ?? (item.kind === "leave" ? "izin" : "hadir"),
+        checkin_method: "kiosk_barcode",
+        recorded_at: new Date(item.timestamp).toISOString(),
+      })),
+    });
     if (result.error) throw new Error("Antrean belum tersimpan di Supabase.");
   } else {
     for (const item of payload) {
-      await submitPlayerAttendance({ sessionId: item.sessionId, footballId: item.personId,
-        status: item.attendanceStatus ?? (item.kind === "leave" ? "izin" : "hadir"), offline: true });
+      await submitPlayerAttendance({
+        sessionId: item.sessionId,
+        footballId: item.personId,
+        status: item.attendanceStatus ?? (item.kind === "leave" ? "izin" : "hadir"),
+        offline: true,
+      });
     }
   }
   return { success: true, count: payload.length };
 }
 
-export type InboxNotificationKind = "Pembayaran" | "Persetujuan" | "Surat Tugas" | "Lisensi" | "Audit" | "Insiden";
+export type InboxNotificationKind =
+  "Pembayaran" | "Persetujuan" | "Surat Tugas" | "Lisensi" | "Audit" | "Insiden";
 
 export interface InboxNotification {
   id: string;
@@ -3388,16 +4303,25 @@ export interface InboxNotification {
 }
 
 function formatInboxTime(iso: string) {
-  return new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 const rupiah = (value: number) => `Rp ${Number(value).toLocaleString("id-ID")}`;
 
 /** Notifications derived from real operational rows, scoped per active role. Never returns sample data. */
-export async function fetchInboxNotifications(role: RoleKey): Promise<{ hasCloudData: boolean; items: InboxNotification[]; error?: string }> {
+export async function fetchInboxNotifications(
+  role: RoleKey,
+): Promise<{ hasCloudData: boolean; items: InboxNotification[]; error?: string }> {
   try {
     const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) return { hasCloudData: false, items: [], error: "Sesi tidak ditemukan." };
+    if (userError || !userData.user)
+      return { hasCloudData: false, items: [], error: "Sesi tidak ditemukan." };
     const userId = userData.user.id;
     const items: InboxNotification[] = [];
 
@@ -3458,7 +4382,9 @@ export async function fetchInboxNotifications(role: RoleKey): Promise<{ hasCloud
           kind: "Surat Tugas",
           title: `Surat tugas ${row.letter_number}${row.matches?.venue ? ` · ${row.matches.venue}` : ""}`,
           from: "Komite Wasit",
-          time: row.matches?.match_date ? formatInboxTime(row.matches.match_date) : formatInboxTime(row.created_at),
+          time: row.matches?.match_date
+            ? formatInboxTime(row.matches.match_date)
+            : formatInboxTime(row.created_at),
           createdAt: row.created_at,
           actionTo: "/app/referee",
           actionLabel: "Tinjau Penugasan",
@@ -3530,6 +4456,10 @@ export async function fetchInboxNotifications(role: RoleKey): Promise<{ hasCloud
     items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return { hasCloudData: true, items };
   } catch (error) {
-    return { hasCloudData: false, items: [], error: error instanceof Error ? error.message : "Gagal memuat notifikasi." };
+    return {
+      hasCloudData: false,
+      items: [],
+      error: error instanceof Error ? error.message : "Gagal memuat notifikasi.",
+    };
   }
 }

@@ -6,7 +6,18 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { extractInitials } from "@/components/boladid/role-context";
 
-const testingRoles: RoleKey[] = ["player", "parent", "coach", "academy", "competition", "apssi", "pssi", "referee", "scout", "admin"];
+const testingRoles: RoleKey[] = [
+  "player",
+  "parent",
+  "coach",
+  "academy",
+  "competition",
+  "apssi",
+  "pssi",
+  "referee",
+  "scout",
+  "admin",
+];
 
 describe("Live admin workspace testing", () => {
   it.each(testingRoles)("allows the explicitly assigned %s workspace", (role) => {
@@ -27,11 +38,19 @@ describe("Live admin workspace testing", () => {
     expect(rolesForRoute(["academy"], "/app/competition")).toEqual([]);
   });
   it("offers assigned referee-capable roles without bypassing the active player role", () => {
-    expect(rolesForRoute(testingRoles, "/app/referee/")).toEqual(["competition", "pssi", "referee"]);
+    expect(rolesForRoute(testingRoles, "/app/referee/")).toEqual([
+      "competition",
+      "pssi",
+      "referee",
+    ]);
     expect(rolesForRoute(["player", "admin"], "/app/referee")).toEqual([]);
   });
   it("does not allow ordinary players to select admin", () => {
     expect(canSelectRole(["player"], "admin")).toBe(false);
+  });
+  it("allows explicitly assigned federation roles to open the federal admin loan queue", () => {
+    expect(rolesForRoute(["apssi"], "/app/admin")).toEqual(["apssi"]);
+    expect(rolesForRoute(["pssi"], "/app/admin")).toEqual(["pssi"]);
   });
 });
 

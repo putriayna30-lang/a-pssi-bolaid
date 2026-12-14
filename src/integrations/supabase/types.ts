@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -11,31 +11,6 @@ export type Database = {
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
-  }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
   }
   public: {
     Tables: {
@@ -1239,6 +1214,120 @@ export type Database = {
         }
         Relationships: []
       }
+      player_achievements: {
+        Row: {
+          achieved_at: string | null
+          achievement_type: string
+          competition_id: string | null
+          created_at: string
+          evidence_path: string | null
+          football_id: string
+          id: string
+          organization_id: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_at?: string | null
+          achievement_type: string
+          competition_id?: string | null
+          created_at?: string
+          evidence_path?: string | null
+          football_id: string
+          id?: string
+          organization_id?: string | null
+          title: string
+        }
+        Update: {
+          achieved_at?: string | null
+          achievement_type?: string
+          competition_id?: string | null
+          created_at?: string
+          evidence_path?: string | null
+          football_id?: string
+          id?: string
+          organization_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_achievements_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_achievements_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_achievements_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_contracts: {
+        Row: {
+          contract_type: string
+          created_at: string
+          end_date: string | null
+          evidence_path: string | null
+          football_id: string
+          id: string
+          organization_id: string
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contract_type: string
+          created_at?: string
+          end_date?: string | null
+          evidence_path?: string | null
+          football_id: string
+          id?: string
+          organization_id: string
+          start_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          contract_type?: string
+          created_at?: string
+          end_date?: string | null
+          evidence_path?: string | null
+          football_id?: string
+          id?: string
+          organization_id?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_contracts_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_contracts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_loans: {
         Row: {
           borrowing_organization_id: string
@@ -1322,6 +1411,71 @@ export type Database = {
             columns: ["lending_organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_match_stats: {
+        Row: {
+          assists: number
+          created_at: string
+          football_id: string
+          goals: number
+          id: string
+          match_id: string
+          minutes_played: number
+          red_cards: number
+          team_id: string
+          updated_at: string
+          yellow_cards: number
+        }
+        ComputedFields: never
+        Insert: {
+          assists?: number
+          created_at?: string
+          football_id: string
+          goals?: number
+          id?: string
+          match_id: string
+          minutes_played?: number
+          red_cards?: number
+          team_id: string
+          updated_at?: string
+          yellow_cards?: number
+        }
+        Update: {
+          assists?: number
+          created_at?: string
+          football_id?: string
+          goals?: number
+          id?: string
+          match_id?: string
+          minutes_played?: number
+          red_cards?: number
+          team_id?: string
+          updated_at?: string
+          yellow_cards?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_match_stats_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_match_stats_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_match_stats_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -1509,6 +1663,55 @@ export type Database = {
           status?: Database["public"]["Enums"]["report_status"]
         }
         Relationships: []
+      }
+      scout_notes: {
+        Row: {
+          athlete_football_id: string
+          created_at: string
+          id: string
+          note: string
+          observation_id: string | null
+          scout_user_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_football_id: string
+          created_at?: string
+          id?: string
+          note: string
+          observation_id?: string | null
+          scout_user_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_football_id?: string
+          created_at?: string
+          id?: string
+          note?: string
+          observation_id?: string | null
+          scout_user_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scout_notes_athlete_football_id_fkey"
+            columns: ["athlete_football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scout_notes_observation_id_fkey"
+            columns: ["observation_id"]
+            isOneToOne: false
+            referencedRelation: "scout_observations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       scout_observations: {
         Row: {
@@ -1820,6 +2023,7 @@ export type Database = {
         }
         Returns: Json
       }
+      complete_player_loan: { Args: { p_loan_id: string }; Returns: Json }
       create_competition: {
         Args: {
           _age_category: string
@@ -1942,6 +2146,10 @@ export type Database = {
         }
         Returns: Json
       }
+      reject_player_loan: {
+        Args: { p_loan_id: string; p_reason: string }
+        Returns: Json
+      }
       review_competition: {
         Args: { p_competition_id: string; p_decision: string; p_notes?: string }
         Returns: Json
@@ -1987,6 +2195,10 @@ export type Database = {
           p_sha256_hash?: string
           p_start_date: string
         }
+        Returns: Json
+      }
+      submit_player_loan_guardian_consent: {
+        Args: { p_loan_id: string; p_reason?: string }
         Returns: Json
       }
       submit_ssb_legal_verification: {
@@ -2180,9 +2392,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: [

@@ -990,7 +990,7 @@ export interface ChildRecord {
   category: string;
   team: string;
   dob: string;
-  att: number;
+  att: number | null;
   verified: boolean;
   photoUrl?: string;
   consents: {

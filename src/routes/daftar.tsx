@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRole } from "@/components/boladid/role-context";
+import { supabase } from "@/integrations/supabase/client";
 import {
   academyRegistrationInput,
   coachRegistrationInput,
@@ -110,6 +112,8 @@ function Page() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
 
   const updateValue = (key: keyof RegistrationValues, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -165,11 +169,56 @@ function Page() {
           : `Akun ${roleTitle ?? "BoladID"} berhasil dibuat.`);
         await navigate({ to: "/app" });
       } else {
-        toast.info("Periksa email untuk mengonfirmasi akun sebelum masuk.");
-        await navigate({ to: "/masuk" });
+        setOtpCode("");
+        setOtpOpen(true);
+        toast.info("Kode OTP dikirim ke email Anda.", {
+          description: "Masukkan kode untuk mengaktifkan akun.",
+        });
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pendaftaran belum berhasil. Coba kembali.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyRegistrationOtp = async () => {
+    if (otpCode.length !== 6) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: verificationError } = await supabase.auth.verifyOtp({
+        email: values.email.trim(),
+        token: otpCode,
+        type: "email",
+      });
+      if (verificationError) {
+        setError(verificationError.message);
+        return;
+      }
+      if (!data.session) {
+        setError("Sesi akun belum dapat dikonfirmasi. Silakan coba lagi.");
+        return;
+      }
+      if (selectedRole) await refreshRoles(selectedRole);
+      setOtpOpen(false);
+      toast.success("Email berhasil divalidasi. Akun telah aktif.");
+      await navigate({ to: "/app" });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Validasi OTP gagal.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendRegistrationOtp = async () => {
+    setBusy(true);
+    try {
+      const result = await registerAccount(selectedRole as RegistrableRole, values);
+      if (result.error) throw new Error(result.error.message);
+      toast.success("Kode OTP baru telah dikirim.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "OTP tidak dapat dikirim ulang.");
     } finally {
       setBusy(false);
     }
@@ -354,6 +403,37 @@ function Page() {
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Sudah punya akun? <Link to="/masuk" className="font-semibold text-primary">Masuk</Link>
       </p>
+
+      <Dialog open={otpOpen} onOpenChange={(open) => { if (!busy) setOtpOpen(open); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Validasi Email</DialogTitle>
+            <DialogDescription>
+              Masukkan kode 6 digit yang dikirim ke {values.email.trim()}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <input
+              autoFocus
+              inputMode="numeric"
+              maxLength={6}
+              value={otpCode}
+              onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              className={inputCls + " text-center font-mono text-2xl tracking-[0.5em]"}
+              placeholder="000000"
+            />
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <button type="button" onClick={resendRegistrationOtp} disabled={busy} className="text-xs font-semibold text-accent hover:underline">
+              Kirim ulang OTP
+            </button>
+          </div>
+          <DialogFooter>
+            <Button type="button" disabled={busy || otpCode.length !== 6} onClick={verifyRegistrationOtp} className="w-full">
+              {busy ? "Memvalidasi..." : "Validasi Akun"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AuthLayout>
   );
 }

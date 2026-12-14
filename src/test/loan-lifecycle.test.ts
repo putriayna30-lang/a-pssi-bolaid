@@ -5,8 +5,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { canPerformFederationLoanAction } from "@/lib/data-adapter";
 
 describe("Federation loan lifecycle UI guards", () => {
-  it("allows approval and rejection only while guardian or federation approval is pending", () => {
-    expect(canPerformFederationLoanAction("pending_guardian", "approve")).toBe(true);
+  it("separates guardian consent from federation approval", () => {
+    expect(canPerformFederationLoanAction("pending_guardian", "approve")).toBe(false);
+    expect(canPerformFederationLoanAction("pending_guardian", "reject")).toBe(true);
+    expect(canPerformFederationLoanAction("pending_asprov", "approve")).toBe(true);
     expect(canPerformFederationLoanAction("pending_asprov", "reject")).toBe(true);
     expect(canPerformFederationLoanAction("approved", "approve")).toBe(false);
     expect(canPerformFederationLoanAction("completed", "reject")).toBe(false);
