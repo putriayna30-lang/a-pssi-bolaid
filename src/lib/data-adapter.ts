@@ -1,6 +1,7 @@
 import { readPlayerWorkspace, savePlayerAttendance } from "@/lib/player.functions";
 import {
   academyRegistrationInput,
+  calculateFilanesiaKU,
   coachRegistrationInput,
   competitionRegistrationInput,
   hashIdentity,
@@ -1352,6 +1353,7 @@ export interface SSBRegisteredPlayer {
   position: string;
   ageCategory: string;
   teamName: string;
+  teamAgeCategory: string;
   verificationStatus: "verified" | "pending" | "rejected";
   status: Database["public"]["Enums"]["verification_status"];
   rosterStatus: "active" | "transferred" | "released";
@@ -1689,9 +1691,14 @@ export async function fetchAcademyWorkspaceData(): Promise<{
           const photoDocument = documents.find((document) => document.type === "official_photo");
           const birthDate = identity.birth_date || "";
           const birth = birthDate ? new Date(`${birthDate}T00:00:00`) : null;
-          const age = birth && !Number.isNaN(birth.getTime())
-            ? Math.max(0, new Date().getUTCFullYear() - birth.getUTCFullYear())
-            : 0;
+          const calculatedAge = birthDate ? calculateFilanesiaKU(birthDate) : null;
+          const age = calculatedAge?.age
+            ?? (birth && !Number.isNaN(birth.getTime())
+              ? Math.max(0, new Date().getUTCFullYear() - birth.getUTCFullYear())
+              : 0);
+          const resolvedKu = calculatedAge?.recommendedKU
+            ?? (team.age_category as string)
+            ?? "KU-12";
           const verificationStatus = (request?.status ?? identity.status) === "verified"
             ? "verified"
             : (request?.status ?? identity.status) === "rejected" ? "rejected" : "pending";
@@ -1708,8 +1715,9 @@ export async function fetchAcademyWorkspaceData(): Promise<{
             gender: identity.gender,
             jerseyNumber: roster.jersey_number ?? "-",
             position: roster.position || "Pemain",
-            ageCategory: team.age_category,
+            ageCategory: resolvedKu,
             teamName: team.name,
+            teamAgeCategory: team.age_category,
             verificationStatus,
             status: request?.status ?? identity.status,
             rosterStatus: "active",

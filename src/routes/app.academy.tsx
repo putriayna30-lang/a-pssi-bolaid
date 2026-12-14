@@ -109,6 +109,15 @@ const inventoryCategories: InventoryCategory[] = [
   "Medis & Keselamatan",
 ];
 
+function getPlayerNaturalKU(player: SSBRegisteredPlayer): string {
+  const birthDate = player.dateOfBirth || player.birthDate;
+  if (birthDate) {
+    const calc = calculateFilanesiaKU(birthDate);
+    if (calc?.recommendedKU) return calc.recommendedKU;
+  }
+  return player.ageCategory || "KU-12";
+}
+
 const positionLabels: Record<string, string> = {
   GK: "Kiper",
   DF: "Bek",
@@ -498,12 +507,13 @@ function AcademyWorkspacePage() {
   const allPlayers = ageGroups.flatMap((group) => group.players);
   const kuCategories = ["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"];
   const kuCounts = kuCategories.reduce((acc, ku) => {
-    acc[ku] = allPlayers.filter((player) => player.ageCategory === ku).length;
+    acc[ku] = allPlayers.filter((player) => getPlayerNaturalKU(player) === ku).length;
     return acc;
   }, {} as Record<string, number>);
   const filteredAllPlayers = allPlayers.filter((player) => {
     const query = searchQuery.trim().toLocaleLowerCase("id-ID");
-    const matchesKu = selectedKuFilter === "all" || player.ageCategory === selectedKuFilter;
+    const playerKu = getPlayerNaturalKU(player);
+    const matchesKu = selectedKuFilter === "all" || playerKu === selectedKuFilter;
     const matchesSearch = !query
       || player.fullName.toLocaleLowerCase("id-ID").includes(query)
       || player.bidNumber.toLocaleLowerCase("id-ID").includes(query);
@@ -1116,7 +1126,11 @@ function AcademyWorkspacePage() {
                       <Badge variant="secondary">{positionLabels[player.position as keyof typeof positionLabels] ?? player.position}</Badge>
                       <span className="ml-2 font-mono text-xs">#{player.jerseyNumber}</span>
                     </TableCell>
-                    <TableCell><Badge variant="outline">{player.ageCategory}</Badge></TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-semibold">
+                        {getPlayerNaturalKU(player)}
+                      </Badge>
+                    </TableCell>
                     <TableCell>
                       <Badge variant={player.verificationStatus === "verified" ? "secondary" : "outline"}>
                         {player.verificationStatus === "verified" ? "Terverifikasi" : player.verificationStatus === "rejected" ? "Ditolak" : "Pending Verifikasi"}
@@ -1420,6 +1434,7 @@ function AcademyWorkspacePage() {
                 <div><dt className="text-xs text-muted-foreground">Kaki dominan</dt><dd>Belum tercatat</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Tinggi / Berat</dt><dd>Belum tercatat</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Tim asal</dt><dd>{detailPlayer.teamName}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Kelompok Usia (KU)</dt><dd className="font-semibold">{getPlayerNaturalKU(detailPlayer)}</dd></div>
               </dl>
               <div>
                 <div className="mb-2 text-xs font-semibold">Dokumen Pendukung</div>
