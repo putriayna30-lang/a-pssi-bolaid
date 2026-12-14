@@ -100,8 +100,7 @@ const navByRole: Record<RoleKey, NavItem[]> = {
     { to: "/app/finance", label: "Gaji & Klaim", icon: CreditCard },
   ],
   academy: [
-    { to: "/app", label: "Dasbor SSB", icon: Home },
-    { to: "/app/academy", label: "Manajemen SSB", icon: Building2 },
+    { to: "/app/academy", label: "Dasbor & Pusat SSB", icon: Building2 },
     { to: "/app/team", label: "Skuad & Latihan", icon: Users },
     { to: "/app/analytics", label: "Analitik SSB", icon: BarChart3 },
     { to: "/app/finance", label: "Keuangan & Iuran", icon: CreditCard },

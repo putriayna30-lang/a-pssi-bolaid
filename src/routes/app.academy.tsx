@@ -303,7 +303,7 @@ function AcademyOnboardingForm({
   );
 }
 function AcademyWorkspacePage() {
-  const [activeTab, setActiveTab] = useState("legalitas");
+  const [activeTab, setActiveTab] = useState("kelompok-usia");
   const [profile, setProfile] = useState<SSBLegalProfile | null>(null);
   const [draft, setDraft] = useState<AcademyRegistrationDraft | null>(null);
   const [curriculums, setCurriculums] = useState<SSBCurriculumItem[]>([]);
@@ -907,12 +907,12 @@ function AcademyWorkspacePage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Siswa Aktif"
+          label="Total Pemain"
           value={capacityIsAvailable ? `${totalStudents} / ${totalCapacity}` : String(totalStudents)}
           hint={capacityIsAvailable ? `${Math.round((totalStudents / (totalCapacity ?? 1)) * 100)}% kapasitas terisi` : "Kapasitas belum tercatat"}
         />
         <Stat
-          label="Kelompok Usia"
+          label="KU Aktif"
           value={String(ageGroups.length)}
           hint={ageGroups.map((group) => group.ku).join(", ") || "Belum ada kelompok usia"}
         />
@@ -931,13 +931,13 @@ function AcademyWorkspacePage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         <div className="min-w-0 max-w-full overflow-x-auto p-1">
           <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 bg-muted/50 p-1">
+            <TabsTrigger value="kelompok-usia" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
+              <Users className="h-4 w-4 shrink-0" />
+              <span>Skuad & Kelompok Usia ({ageGroups.length})</span>
+            </TabsTrigger>
             <TabsTrigger value="legalitas" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>Legalitas & Akreditasi</span>
-            </TabsTrigger>
-            <TabsTrigger value="kelompok-usia" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
-              <Users className="h-4 w-4 shrink-0" />
-              <span>Kelompok Usia ({ageGroups.length})</span>
             </TabsTrigger>
             <TabsTrigger value="mutasi" className="min-h-[48px] shrink-0 whitespace-nowrap gap-2 px-3 py-2.5 text-xs sm:text-sm">
               <FileCheck className="h-4 w-4 shrink-0" />

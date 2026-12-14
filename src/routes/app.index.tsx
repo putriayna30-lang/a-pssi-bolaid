@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { Activity, AlertCircle, CalendarDays, Camera, CheckCircle2, ChevronRight, Clock, FileText, MapPin, MessageSquareQuote, Navigation, QrCode, ShieldCheck, Shirt, Sparkles, Trophy, Upload, UserCheck, Users, ClipboardCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -535,7 +535,7 @@ function Dashboard() {
   const { role } = useRole();
   if (role === "parent") return <ParentHome />;
   if (role === "coach") return <CoachHome />;
-  if (role === "academy") return <AcademyHome />;
+  if (role === "academy") return <Navigate to="/app/academy" replace />;
   if (role === "apssi" || role === "pssi") return <GovHome kind={role} />;
   if (role === "referee") return <RefereeHome />;
   if (role === "competition") return <CompetitionHome />;
