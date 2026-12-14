@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -11,6 +11,31 @@ export type Database = {
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -1775,6 +1800,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_player_loan: { Args: { p_loan_id: string }; Returns: Json }
       assign_player_to_team_roster: {
         Args: {
           _bid_number: string
@@ -1890,6 +1916,10 @@ export type Database = {
         }
         Returns: Json
       }
+      recall_player_loan: {
+        Args: { p_loan_id: string; p_reason: string }
+        Returns: Json
+      }
       record_match_incident: {
         Args: {
           p_incident_type: string
@@ -1943,6 +1973,21 @@ export type Database = {
           p_status: Database["public"]["Enums"]["attendance_status"]
         }
         Returns: string
+      }
+      submit_player_loan: {
+        Args: {
+          p_allow_recall?: boolean
+          p_borrowing_organization_id: string
+          p_competition_id?: string
+          p_end_date: string
+          p_loan_type: string
+          p_notes?: string
+          p_reason?: string
+          p_roster_id: string
+          p_sha256_hash?: string
+          p_start_date: string
+        }
+        Returns: Json
       }
       submit_ssb_legal_verification: {
         Args: {
@@ -2135,6 +2180,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [

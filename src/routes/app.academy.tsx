@@ -72,6 +72,8 @@ import {
   submitStudentTransfer,
   submitPlayerMutation,
   recallPlayerLoan,
+  fetchLoanOrganizationOptions,
+  type LoanOrganizationOption,
   updateAcademyOrganizationProfile,
   type AcademyRegistrationDraft,
   type RegisterAcademyInput,
@@ -339,9 +341,11 @@ function AcademyWorkspacePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [detailPlayer, setDetailPlayer] = useState<SSBRegisteredPlayer | null>(null);
   const [mutationPlayer, setMutationPlayer] = useState<SSBRegisteredPlayer | null>(null);
+  const [loanOrganizationOptions, setLoanOrganizationOptions] = useState<LoanOrganizationOption[]>([]);
   const [mutationForm, setMutationForm] = useState({
     type: "transfer" as "transfer" | "release" | "loan",
     targetOrg: "",
+    targetOrgId: "",
     reason: "",
     notes: "",
     loanStartDate: new Date().toISOString().split("T")[0],
@@ -426,8 +430,9 @@ function AcademyWorkspacePage() {
       fetchAcademyWorkspaceData(),
       fetchOpenCompetitions(),
       fetchAcademyCompetitionEntries(),
+      fetchLoanOrganizationOptions(),
     ])
-      .then(([res, competitions, entries]) => {
+      .then(([res, competitions, entries, organizations]) => {
         if (!active) return;
         setProfile(res.profile);
         setLegalDetails(legalDetailsFromProfile(res.profile));
@@ -437,6 +442,7 @@ function AcademyWorkspacePage() {
         setHasCloudData(res.hasCloudData);
         setOpenCompetitions(competitions);
         setCompetitionEntries(entries);
+        setLoanOrganizationOptions(organizations.filter((organization) => organization.id !== res.profile?.organizationId && organization.id !== res.profile?.id));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -542,6 +548,7 @@ function AcademyWorkspacePage() {
     setMutationForm({
       type,
       targetOrg: "",
+      targetOrgId: "",
       reason: "",
       notes: "",
       loanStartDate: new Date().toISOString().split("T")[0],
@@ -559,7 +566,11 @@ function AcademyWorkspacePage() {
       toast.error("Alasan mutasi wajib diisi.");
       return;
     }
-    if ((mutationForm.type === "transfer" || mutationForm.type === "loan") && !mutationForm.targetOrg.trim()) {
+    if (mutationForm.type === "loan" && !mutationForm.targetOrgId) {
+      toast.error("Organisasi peminjam wajib dipilih.");
+      return;
+    }
+    if (mutationForm.type === "transfer" && !mutationForm.targetOrg.trim()) {
       toast.error("Nama klub atau SSB tujuan wajib diisi.");
       return;
     }
@@ -580,7 +591,10 @@ function AcademyWorkspacePage() {
         bidNumber: mutationPlayer.bidNumber,
         playerName: mutationPlayer.fullName,
         mutationType: mutationForm.type,
-        ...(mutationForm.type !== "release" ? { targetOrganizationName: mutationForm.targetOrg } : {}),
+        ...(mutationForm.type !== "release" ? {
+          targetOrganizationName: mutationForm.targetOrg,
+          ...(mutationForm.type === "loan" ? { targetOrganizationId: mutationForm.targetOrgId } : {}),
+        } : {}),
         reason: mutationForm.reason,
         notes: mutationForm.notes,
         ...(mutationForm.type === "loan" ? {
@@ -1602,7 +1616,20 @@ function AcademyWorkspacePage() {
                 </RadioGroup>
               </div>
               {(mutationForm.type === "transfer" || mutationForm.type === "loan") && (
-                <div className="grid gap-1.5"><Label>{mutationForm.type === "loan" ? "SSB / Klub Peminjam" : "SSB / Klub Tujuan"}</Label><Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama organisasi tujuan" required /></div>
+                <div className="grid gap-1.5">
+                  <Label>{mutationForm.type === "loan" ? "SSB / Klub Peminjam" : "SSB / Klub Tujuan"}</Label>
+                  {mutationForm.type === "loan" ? (
+                    <Select value={mutationForm.targetOrgId} onValueChange={(value) => {
+                      const selected = loanOrganizationOptions.find((organization) => organization.id === value);
+                      setMutationForm((current) => ({ ...current, targetOrgId: value, targetOrg: selected?.name ?? "" }));
+                    }}>
+                      <SelectTrigger><SelectValue placeholder="Pilih organisasi terverifikasi" /></SelectTrigger>
+                      <SelectContent>{loanOrganizationOptions.map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  ) : (
+                    <Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama organisasi tujuan" required />
+                  )}
+                </div>
               )}
               {mutationForm.type === "loan" && (
                 <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">

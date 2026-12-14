@@ -46,7 +46,7 @@ import {
   type ClubPlayer,
   type EPACategory,
 } from "@/lib/boladid-data";
-import { assignPlayerToTeamRoster, fetchClubWorkspaceData, submitClubTransfer, submitPlayerMutation, recallPlayerLoan, type ClubTeamOption, type ClubWorkspaceProfile } from "@/lib/data-adapter";
+import { assignPlayerToTeamRoster, fetchClubWorkspaceData, submitClubTransfer, submitPlayerMutation, recallPlayerLoan, fetchLoanOrganizationOptions, type LoanOrganizationOption, type ClubTeamOption, type ClubWorkspaceProfile } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta = "Manajemen skuad Elite Pro Academy, kepatuhan homegrown, dan mutasi pemain dari SSB.";
@@ -100,9 +100,11 @@ function ClubWorkspacePage() {
   const [selectedClubFilter, setSelectedClubFilter] = useState("all");
   const [detailPlayer, setDetailPlayer] = useState<ClubPlayer | null>(null);
   const [mutationPlayer, setMutationPlayer] = useState<ClubPlayer | null>(null);
+  const [loanOrganizationOptions, setLoanOrganizationOptions] = useState<LoanOrganizationOption[]>([]);
   const [mutationForm, setMutationForm] = useState({
     type: "transfer" as "transfer" | "release" | "loan",
     targetOrg: "",
+    targetOrgId: "",
     reason: "",
     notes: "",
     loanStartDate: new Date().toISOString().split("T")[0],
@@ -140,13 +142,14 @@ function ClubWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    void fetchClubWorkspaceData()
-      .then((res) => {
+    void Promise.all([fetchClubWorkspaceData(), fetchLoanOrganizationOptions()])
+      .then(([res, organizations]) => {
         if (!active) return;
         setProfile(res.profile);
         setSquad(res.squad);
         setClubTeams(res.teams);
         setHasCloudData(res.hasCloudData);
+        setLoanOrganizationOptions(organizations.filter((organization) => organization.id !== res.profile?.id));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -218,6 +221,7 @@ function ClubWorkspacePage() {
     setMutationForm({
       type,
       targetOrg: "",
+      targetOrgId: "",
       reason: "",
       notes: "",
       loanStartDate: new Date().toISOString().split("T")[0],
@@ -235,7 +239,11 @@ function ClubWorkspacePage() {
       toast.error("Alasan mutasi wajib diisi.");
       return;
     }
-    if ((mutationForm.type === "transfer" || mutationForm.type === "loan") && !mutationForm.targetOrg.trim()) {
+    if (mutationForm.type === "loan" && !mutationForm.targetOrgId) {
+      toast.error("Organisasi peminjam wajib dipilih.");
+      return;
+    }
+    if (mutationForm.type === "transfer" && !mutationForm.targetOrg.trim()) {
       toast.error("Organisasi tujuan wajib diisi.");
       return;
     }
@@ -256,7 +264,10 @@ function ClubWorkspacePage() {
         bidNumber: mutationPlayer.footballId,
         playerName: mutationPlayer.name,
         mutationType: mutationForm.type,
-        ...(mutationForm.type !== "release" ? { targetOrganizationName: mutationForm.targetOrg } : {}),
+        ...(mutationForm.type !== "release" ? {
+          targetOrganizationName: mutationForm.targetOrg,
+          ...(mutationForm.type === "loan" ? { targetOrganizationId: mutationForm.targetOrgId } : {}),
+        } : {}),
         reason: mutationForm.reason,
         notes: mutationForm.notes,
         ...(mutationForm.type === "loan" ? {
@@ -944,7 +955,22 @@ function ClubWorkspacePage() {
                   <div className="flex items-center space-x-2"><RadioGroupItem value="release" id="club-release" /><Label htmlFor="club-release">Pelepasan / Keluar dari Klub</Label></div>
                 </RadioGroup>
               </div>
-              {(mutationForm.type === "transfer" || mutationForm.type === "loan") && <div className="grid gap-1.5"><Label>{mutationForm.type === "loan" ? "Klub / SSB Peminjam" : "Klub / Tim Tujuan"}</Label><Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama klub atau tim tujuan" required /></div>}
+              {(mutationForm.type === "transfer" || mutationForm.type === "loan") && (
+                <div className="grid gap-1.5">
+                  <Label>{mutationForm.type === "loan" ? "Klub / SSB Peminjam" : "Klub / Tim Tujuan"}</Label>
+                  {mutationForm.type === "loan" ? (
+                    <Select value={mutationForm.targetOrgId} onValueChange={(value) => {
+                      const selected = loanOrganizationOptions.find((organization) => organization.id === value);
+                      setMutationForm((current) => ({ ...current, targetOrgId: value, targetOrg: selected?.name ?? "" }));
+                    }}>
+                      <SelectTrigger><SelectValue placeholder="Pilih organisasi terverifikasi" /></SelectTrigger>
+                      <SelectContent>{loanOrganizationOptions.map((organization) => <SelectItem key={organization.id} value={organization.id}>{organization.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  ) : (
+                    <Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama klub atau tim tujuan" required />
+                  )}
+                </div>
+              )}
               {mutationForm.type === "loan" && (
                 <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">
                   <div className="font-semibold text-primary">Detail Peminjaman Sementara</div>
