@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchGlobalPlayersDirectory, saveAdminOrganizationMembership, deleteAdminOrganizationMembership, type AdminOrganizationMembershipData, type DirectoryPlayerItem } from "@/lib/data-adapter";
+import { fetchAdminAuditLogs, fetchAdminOrganizationMemberships, fetchGlobalPlayersDirectory, saveAdminOrganizationMembership, deleteAdminOrganizationMembership, fetchFederationLoanQueue, approvePlayerLoan, rejectPlayerLoan, completePlayerLoan, canPerformFederationLoanAction, type AdminOrganizationMembershipData, type DirectoryPlayerItem, type FederationLoanItem } from "@/lib/data-adapter";
 
 const meta = "Pengawasan tata usaha admin, jejak audit kriptografis lintas organisasi, dan manajemen hak akses granular A-PSSI BoladID.";
 
@@ -223,6 +223,86 @@ function AdminUnavailableWorkspace({ title, message, onBack }: { title: string; 
   return <><PageHeader title={title} actions={<Button variant="outline" onClick={onBack}>Kembali ke audit</Button>} /><Panel><p className="text-sm text-muted-foreground">{message}</p></Panel></>;
 }
 
+function FederationLoanWorkspace() {
+  const [loans, setLoans] = useState<FederationLoanItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rejectingLoan, setRejectingLoan] = useState<FederationLoanItem | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  const load = async () => {
+    setIsLoading(true);
+    try {
+      setLoans(await fetchFederationLoanQueue());
+    } catch (error) {
+      toast.error("Antrean peminjaman tidak dapat dimuat", { description: error instanceof Error ? error.message : "Database tidak tersedia." });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const approve = async (loan: FederationLoanItem) => {
+    setIsSubmitting(true);
+    const result = await approvePlayerLoan(loan.id);
+    if (result.success) {
+      toast.success(result.message);
+      await load();
+    } else {
+      toast.error("Peminjaman belum disetujui", { description: result.message });
+    }
+    setIsSubmitting(false);
+  };
+
+  const reject = async () => {
+    if (!rejectingLoan) return;
+    setIsSubmitting(true);
+    const result = await rejectPlayerLoan(rejectingLoan.id, rejectReason);
+    if (result.success) {
+      toast.success(result.message);
+      setRejectingLoan(null);
+      setRejectReason("");
+      await load();
+    } else {
+      toast.error("Peminjaman belum ditolak", { description: result.message });
+    }
+    setIsSubmitting(false);
+  };
+
+  const complete = async (loan: FederationLoanItem) => {
+    setIsSubmitting(true);
+    const result = await completePlayerLoan(loan.id);
+    if (result.success) {
+      toast.success(result.message);
+      await load();
+    } else {
+      toast.error("Peminjaman belum diselesaikan", { description: result.message });
+    }
+    setIsSubmitting(false);
+  };
+
+  const statusBadge = (status: FederationLoanItem["status"]) => {
+    if (status === "approved") return <Badge variant="secondary">Disetujui / Aktif</Badge>;
+    if (status === "completed") return <Badge variant="secondary">Selesai</Badge>;
+    if (status === "rejected") return <Badge variant="destructive">Ditolak</Badge>;
+    if (status === "recalled") return <Badge variant="outline">Ditarik Kembali</Badge>;
+    return <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700">Menunggu Persetujuan</Badge>;
+  };
+
+  const typeLabel = (type: FederationLoanItem["loanType"]) => type === "seasonal" ? "Musiman" : type === "development" ? "Pengembangan" : "Periode turnamen";
+
+  return (
+    <>
+      <PageHeader title="Persetujuan & Lifecycle Peminjaman" subtitle="Eksekusi operasional pengelola federasi untuk meninjau, menyetujui, menolak, dan menyelesaikan loan pemain." actions={<Button variant="outline" onClick={() => void load()} disabled={isLoading}><RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />Muat ulang</Button>} />
+      <Panel title={`Antrean peminjaman (${loans.length})`}>
+        {isLoading ? <p className="py-6 text-sm text-muted-foreground">Memuat antrean peminjaman…</p> : loans.length === 0 ? <p className="py-6 text-sm text-muted-foreground">Tidak ada peminjaman yang dapat dibaca.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-sm"><thead><tr className="border-b bg-muted/40 text-xs text-muted-foreground"><th className="px-3 py-3">Pemain</th><th className="px-3 py-3">Asal → Peminjam</th><th className="px-3 py-3">Periode</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Aksi</th></tr></thead><tbody className="divide-y">{loans.map((loan) => <tr key={loan.id} className="hover:bg-muted/20"><td className="px-3 py-3"><div className="font-mono text-xs font-semibold">{loan.bidNumber}</div><div className="mt-1 text-[11px] text-muted-foreground">{typeLabel(loan.loanType)} · Recall {loan.recallClauseAllowed ? "aktif" : "nonaktif"}</div></td><td className="px-3 py-3"><div className="font-medium">{loan.lendingOrganizationName}</div><div className="text-xs text-muted-foreground">→ {loan.borrowingOrganizationName}</div></td><td className="px-3 py-3"><div>{loan.startDate}</div><div className="text-xs text-muted-foreground">s/d {loan.endDate}</div></td><td className="px-3 py-3">{statusBadge(loan.status)}</td><td className="px-3 py-3 text-right"><div className="flex justify-end gap-2">{canPerformFederationLoanAction(loan.status, "approve") && <Button size="sm" disabled={isSubmitting} onClick={() => void approve(loan)}>Setujui</Button>}{canPerformFederationLoanAction(loan.status, "reject") && <Button size="sm" variant="outline" disabled={isSubmitting} onClick={() => { setRejectingLoan(loan); setRejectReason(""); }}>Tolak</Button>}{canPerformFederationLoanAction(loan.status, "complete") && <Button size="sm" variant="outline" disabled={isSubmitting} onClick={() => void complete(loan)}>Selesaikan</Button>}</div></td></tr>)}</tbody></table></div>}
+      </Panel>
+      <Dialog open={rejectingLoan !== null} onOpenChange={(open) => { if (!open) setRejectingLoan(null); }}><DialogContent><DialogHeader><DialogTitle>Tolak Pengajuan Peminjaman</DialogTitle><DialogDescription>Alasan penolakan dicatat bersama jejak audit dan ditampilkan pada loan.</DialogDescription></DialogHeader><label className="grid gap-1.5 text-xs font-medium">Alasan penolakan<Input value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder="Tuliskan alasan resmi" /></label><DialogFooter><Button variant="outline" onClick={() => setRejectingLoan(null)}>Batal</Button><Button variant="destructive" disabled={isSubmitting || !rejectReason.trim()} onClick={() => void reject()}>{isSubmitting ? "Memproses…" : "Tolak Loan"}</Button></DialogFooter></DialogContent></Dialog>
+    </>
+  );
+}
+
 export function AdminPage() {
   const [activeTab, setActiveTab] = useState("audit");
   const [logs, setAuditLogs] = useState(initialAuditLogs);
@@ -293,6 +373,7 @@ export function AdminPage() {
         <div className="overflow-x-auto pb-1">
           <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-lg bg-muted/50 p-1">
             <TabsTrigger value="audit" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><ShieldCheck className="h-4 w-4 shrink-0" />Jejak Audit (Log)</TabsTrigger>
+            <TabsTrigger value="loans" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><RefreshCw className="h-4 w-4 shrink-0" />Persetujuan Loan</TabsTrigger>
             <TabsTrigger value="directory" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><Users className="h-4 w-4 shrink-0" />Direktori Pemain</TabsTrigger>
             <TabsTrigger value="rbac" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><KeyRound className="h-4 w-4 shrink-0" />Hak Akses & RBAC</TabsTrigger>
             <TabsTrigger value="resolution" className="shrink-0 whitespace-nowrap gap-2 py-2.5 text-xs sm:text-sm"><Fingerprint className="h-4 w-4 shrink-0" />Resolusi Identitas</TabsTrigger>
@@ -313,6 +394,10 @@ export function AdminPage() {
             </table></div>
             <p className="mt-3 text-xs text-muted-foreground">Setiap catatan bersifat append-only dan diamankan dengan rantai hash SHA-256 untuk pemenuhan kepatuhan UU Perlindungan Data Pribadi (UU No. 27/2022).</p>
           </Panel>
+        </TabsContent>
+
+        <TabsContent value="loans" className="space-y-6">
+          <FederationLoanWorkspace />
         </TabsContent>
 
         <TabsContent value="directory" className="space-y-6">

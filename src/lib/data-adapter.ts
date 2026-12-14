@@ -1425,6 +1425,30 @@ export interface LoanOrganizationOption {
   type: "academy" | "club" | "competition" | "apssi" | "pssi" | string;
 }
 
+export type FederationLoanStatus = "pending_guardian" | "pending_asprov" | "approved" | "recalled" | "completed" | "rejected";
+
+export interface FederationLoanItem {
+  id: string;
+  footballId: string;
+  bidNumber: string;
+  lendingOrganizationId: string;
+  lendingOrganizationName: string;
+  borrowingOrganizationId: string;
+  borrowingOrganizationName: string;
+  startDate: string;
+  endDate: string;
+  loanType: "tournament_period" | "seasonal" | "development";
+  recallClauseAllowed: boolean;
+  status: FederationLoanStatus;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export function canPerformFederationLoanAction(status: FederationLoanStatus, action: "approve" | "reject" | "complete"): boolean {
+  if (action === "approve" || action === "reject") return status === "pending_guardian" || status === "pending_asprov";
+  return status === "approved";
+}
+
 export async function fetchLoanOrganizationOptions(): Promise<LoanOrganizationOption[]> {
   const { data, error } = await supabase
     .from("organizations")
@@ -1440,10 +1464,72 @@ export async function fetchLoanOrganizationOptions(): Promise<LoanOrganizationOp
   }));
 }
 
+export async function fetchFederationLoanQueue(): Promise<FederationLoanItem[]> {
+  const { data: loans, error: loanError } = await supabase
+    .from("player_loans")
+    .select("id, football_id, lending_organization_id, borrowing_organization_id, start_date, end_date, loan_type, recall_clause_allowed, status, notes, updated_at")
+    .in("status", ["pending_guardian", "pending_asprov", "approved", "recalled", "completed", "rejected"])
+    .order("updated_at", { ascending: false })
+    .limit(100);
+  if (loanError) throw new Error(loanError.message);
+
+  const rows = (loans ?? []) as unknown as Array<{
+    id: string; football_id: string; lending_organization_id: string; borrowing_organization_id: string;
+    start_date: string; end_date: string; loan_type: FederationLoanItem["loanType"];
+    recall_clause_allowed: boolean; status: FederationLoanStatus; notes: string | null; updated_at: string;
+  }>;
+  if (!rows.length) return [];
+
+  const organizationIds = Array.from(new Set(rows.flatMap((row) => [row.lending_organization_id, row.borrowing_organization_id])));
+  const footballIds = Array.from(new Set(rows.map((row) => row.football_id)));
+  const [organizationsResult, footballResult] = await Promise.all([
+    supabase.from("organizations").select("id, legal_name").in("id", organizationIds),
+    supabase.from("football_ids").select("id, bid_number").in("id", footballIds),
+  ]);
+  if (organizationsResult.error) throw new Error(organizationsResult.error.message);
+  if (footballResult.error) throw new Error(footballResult.error.message);
+
+  const organizationNames = new Map((organizationsResult.data ?? []).map((organization) => [organization.id, organization.legal_name]));
+  const bidNumbers = new Map((footballResult.data ?? []).map((football) => [football.id, football.bid_number]));
+
+  return rows.map((row) => ({
+    id: row.id,
+    footballId: row.football_id,
+    bidNumber: bidNumbers.get(row.football_id) ?? "BID belum tersedia",
+    lendingOrganizationId: row.lending_organization_id,
+    lendingOrganizationName: organizationNames.get(row.lending_organization_id) ?? "Organisasi asal",
+    borrowingOrganizationId: row.borrowing_organization_id,
+    borrowingOrganizationName: organizationNames.get(row.borrowing_organization_id) ?? "Organisasi peminjam",
+    startDate: row.start_date,
+    endDate: row.end_date,
+    loanType: row.loan_type,
+    recallClauseAllowed: row.recall_clause_allowed,
+    status: row.status,
+    notes: row.notes,
+    updatedAt: row.updated_at,
+  }));
+}
+
 export async function approvePlayerLoan(loanId: string): Promise<{ success: boolean; message: string }> {
-  const { data, error } = await supabase.rpc("approve_player_loan", { p_loan_id: loanId });
+  const rpcApproveLoan = supabase.rpc as unknown as (fn: "approve_player_loan", args: { p_loan_id: string }) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error } = await rpcApproveLoan("approve_player_loan", { p_loan_id: loanId });
   if (error) return { success: false, message: error.message };
   return { success: true, message: "Peminjaman pemain berhasil disetujui dan kedua roster telah diperbarui." };
+}
+
+export async function rejectPlayerLoan(loanId: string, reason: string): Promise<{ success: boolean; message: string }> {
+  if (!reason.trim()) return { success: false, message: "Alasan penolakan wajib diisi." };
+  const rpcRejectLoan = supabase.rpc as unknown as (fn: "reject_player_loan", args: { p_loan_id: string; p_reason: string }) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error } = await rpcRejectLoan("reject_player_loan", { p_loan_id: loanId, p_reason: reason.trim() });
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: "Pengajuan peminjaman ditolak dan dicatat dalam audit." };
+}
+
+export async function completePlayerLoan(loanId: string): Promise<{ success: boolean; message: string }> {
+  const rpcCompleteLoan = supabase.rpc as unknown as (fn: "complete_player_loan", args: { p_loan_id: string }) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error } = await rpcCompleteLoan("complete_player_loan", { p_loan_id: loanId });
+  if (error) return { success: false, message: error.message };
+  return { success: true, message: "Peminjaman selesai; pemain dikembalikan ke roster asal." };
 }
 
 export async function recallPlayerLoan(input: RecallPlayerLoanInput): Promise<{ success: boolean; message: string }> {
