@@ -4,7 +4,14 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useRole } from "@/components/boladid/role-context";
 import {
   parentRegistrationInput,
@@ -18,9 +25,17 @@ export const Route = createFileRoute("/daftar")({
   head: () => ({
     meta: [
       { title: "Daftar — A-PSSI BoladID" },
-      { name: "description", content: "Buat akun A-PSSI BoladID untuk pemain atau orang tua/wali. Pengajuan role pelatih, SSB, wasit, dan penyelenggara dilakukan melalui alur verifikasi operator." },
+      {
+        name: "description",
+        content:
+          "Buat akun A-PSSI BoladID untuk pemain atau orang tua/wali. Pengajuan role pelatih, SSB, wasit, dan penyelenggara dilakukan melalui alur verifikasi operator.",
+      },
       { property: "og:title", content: "Daftar — A-PSSI BoladID" },
-      { property: "og:description", content: "Daftar sebagai pemain atau orang tua/wali. Role staf memerlukan pengajuan dan persetujuan operator." },
+      {
+        property: "og:description",
+        content:
+          "Daftar sebagai pemain atau orang tua/wali. Role staf memerlukan pengajuan dan persetujuan operator.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -29,8 +44,18 @@ export const Route = createFileRoute("/daftar")({
 });
 
 const REGISTRATION_ROLES = [
-  { role: "player", title: "Pemain Sepak Bola", subtitle: "Football ID, paspor digital, & jejak karir", icon: User },
-  { role: "parent", title: "Orang Tua / Wali", subtitle: "Safeguarding, izin medis & pantau anak", icon: Users },
+  {
+    role: "player",
+    title: "Pemain Sepak Bola",
+    subtitle: "Football ID, paspor digital, & jejak karir",
+    icon: User,
+  },
+  {
+    role: "parent",
+    title: "Orang Tua / Wali",
+    subtitle: "Safeguarding, izin medis & pantau anak",
+    icon: Users,
+  },
 ] satisfies Array<{
   role: RegistrableRole;
   title: string;
@@ -152,9 +177,11 @@ function Page() {
       if (result.session) {
         await refreshRoles(selectedRole);
         const roleTitle = REGISTRATION_ROLES.find((item) => item.role === selectedRole)?.title;
-        toast.success(selectedRole === "player"
-          ? "Akun pemain berhasil dibuat. Identitas menunggu pemeriksaan."
-          : `Akun ${roleTitle ?? "BoladID"} berhasil dibuat.`);
+        toast.success(
+          selectedRole === "player"
+            ? "Akun pemain berhasil dibuat. Identitas menunggu pemeriksaan."
+            : `Akun ${roleTitle ?? "BoladID"} berhasil dibuat.`,
+        );
         await navigate({ to: "/app" });
       } else {
         setOtpCode("");
@@ -164,7 +191,9 @@ function Page() {
         });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Pendaftaran belum berhasil. Coba kembali.");
+      setError(
+        cause instanceof Error ? cause.message : "Pendaftaran belum berhasil. Coba kembali.",
+      );
     } finally {
       setBusy(false);
     }
@@ -212,7 +241,12 @@ function Page() {
     key: keyof RegistrationValues,
     label: string,
     type = "text",
-    options: { required?: boolean; inputMode?: "numeric" | "text"; maxLength?: number; pattern?: string } = {},
+    options: {
+      required?: boolean;
+      inputMode?: "numeric" | "text";
+      maxLength?: number;
+      pattern?: string;
+    } = {},
   ) => (
     <label className="block text-sm font-medium" htmlFor={`registration-${key}`}>
       {label}
@@ -248,18 +282,36 @@ function Page() {
         value={values[key]}
         onChange={(event) => updateValue(key, event.target.value)}
       >
-        <option value="" disabled>Pilih {label.toLowerCase()}</option>
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        <option value="" disabled>
+          Pilih {label.toLowerCase()}
+        </option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
       </select>
     </label>
   );
 
   return (
-    <AuthLayout title="Buat akun BoladID" subtitle="Satu identitas, peran yang sesuai perjalanan Anda.">
-      <ol aria-label="Langkah pendaftaran" className="mb-6 grid grid-cols-3 gap-2 text-xs sm:text-sm">
+    <AuthLayout
+      title="Buat akun BoladID"
+      subtitle="Satu identitas, peran yang sesuai perjalanan Anda."
+    >
+      <ol
+        aria-label="Langkah pendaftaran"
+        className="mb-6 grid grid-cols-3 gap-2 text-xs sm:text-sm"
+      >
         {["Pilih peran", "Data akun", "Profil peran"].map((label, index) => (
-          <li key={label} aria-current={step === index ? "step" : undefined} className={`border-b-2 pb-2 ${step === index ? "border-primary font-semibold text-primary" : step > index ? "border-accent text-accent" : "border-border text-muted-foreground"}`}>
-            <span className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary">{index + 1}</span>
+          <li
+            key={label}
+            aria-current={step === index ? "step" : undefined}
+            className={`border-b-2 pb-2 ${step === index ? "border-primary font-semibold text-primary" : step > index ? "border-accent text-accent" : "border-border text-muted-foreground"}`}
+          >
+            <span className="mr-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary/10 text-primary">
+              {index + 1}
+            </span>
             {label}
           </li>
         ))}
@@ -278,18 +330,30 @@ function Page() {
                       key={role}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => { setSelectedRole(role); setError(""); }}
+                      onClick={() => {
+                        setSelectedRole(role);
+                        setError("");
+                      }}
                       className={`flex min-h-32 flex-col items-start justify-between rounded-lg border-2 p-3 text-left transition-colors sm:p-4 ${selected ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/60 hover:bg-primary/5"}`}
                     >
                       <Icon aria-hidden="true" className="mb-3 size-5 text-primary" />
                       <span className="text-sm font-semibold leading-tight">{title}</span>
-                      <span className="mt-1 text-xs leading-snug text-muted-foreground">{subtitle}</span>
+                      <span className="mt-1 text-xs leading-snug text-muted-foreground">
+                        {subtitle}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </fieldset>
-            {selectedRole && <p className="text-sm text-muted-foreground">Pilihan: <span className="font-semibold text-primary">{REGISTRATION_ROLES.find((item) => item.role === selectedRole)?.title}</span></p>}
+            {selectedRole && (
+              <p className="text-sm text-muted-foreground">
+                Pilihan:{" "}
+                <span className="font-semibold text-primary">
+                  {REGISTRATION_ROLES.find((item) => item.role === selectedRole)?.title}
+                </span>
+              </p>
+            )}
           </>
         )}
 
@@ -304,8 +368,17 @@ function Page() {
 
         {step === 2 && selectedRole === "player" && (
           <>
-            {textField("nik", "NIK (16 digit)", "text", { inputMode: "numeric", maxLength: 16, pattern: "[0-9]{16}" })}
-            {textField("nisn", "NISN (opsional)", "text", { required: false, inputMode: "numeric", maxLength: 10, pattern: "[0-9]{10}" })}
+            {textField("nik", "NIK (16 digit)", "text", {
+              inputMode: "numeric",
+              maxLength: 16,
+              pattern: "[0-9]{16}",
+            })}
+            {textField("nisn", "NISN (opsional)", "text", {
+              required: false,
+              inputMode: "numeric",
+              maxLength: 10,
+              pattern: "[0-9]{10}",
+            })}
             <div className="grid gap-4 sm:grid-cols-2">
               {textField("birthDate", "Tanggal Lahir", "date")}
               {textField("birthPlace", "Tempat Lahir")}
@@ -314,13 +387,19 @@ function Page() {
               { value: "L", label: "Laki-laki" },
               { value: "P", label: "Perempuan" },
             ])}
-            <p className="text-xs text-muted-foreground">Identitas pemain menunggu pemeriksaan dokumen.</p>
+            <p className="text-xs text-muted-foreground">
+              Identitas pemain menunggu pemeriksaan dokumen.
+            </p>
           </>
         )}
 
         {step === 2 && selectedRole === "parent" && (
           <>
-            {textField("nik", "NIK Wali (16 digit)", "text", { inputMode: "numeric", maxLength: 16, pattern: "[0-9]{16}" })}
+            {textField("nik", "NIK Wali (16 digit)", "text", {
+              inputMode: "numeric",
+              maxLength: 16,
+              pattern: "[0-9]{16}",
+            })}
             {selectField("relationship", "Hubungan dengan anak", [
               { value: "Ayah", label: "Ayah" },
               { value: "Ibu", label: "Ibu" },
@@ -329,25 +408,56 @@ function Page() {
           </>
         )}
 
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
         <div className="flex gap-3">
           {step > 0 && (
-            <Button type="button" variant="outline" className="min-h-[48px] flex-1" disabled={busy} onClick={() => { setError(""); setStep((current) => current - 1); }}>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-[48px] flex-1"
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                setStep((current) => current - 1);
+              }}
+            >
               Kembali
             </Button>
           )}
-          <Button type="submit" className="min-h-[48px] flex-1" disabled={busy || (step === 0 && !selectedRole)}>
-            {busy ? "Mendaftarkan…" : step === 0 ? "Lanjutkan ke Data Akun" : step === 1 ? "Lanjut ke Profil Peran" : "Buat Akun"}
+          <Button
+            type="submit"
+            className="min-h-[48px] flex-1"
+            disabled={busy || (step === 0 && !selectedRole)}
+          >
+            {busy
+              ? "Mendaftarkan…"
+              : step === 0
+                ? "Lanjutkan ke Data Akun"
+                : step === 1
+                  ? "Lanjut ke Profil Peran"
+                  : "Buat Akun"}
           </Button>
         </div>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        Sudah punya akun? <Link to="/masuk" className="font-semibold text-primary">Masuk</Link>
+        Sudah punya akun?{" "}
+        <Link to="/masuk" className="font-semibold text-primary">
+          Masuk
+        </Link>
       </p>
 
-      <Dialog open={otpOpen} onOpenChange={(open) => { if (!busy) setOtpOpen(open); }}>
+      <Dialog
+        open={otpOpen}
+        onOpenChange={(open) => {
+          if (!busy) setOtpOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Validasi Email</DialogTitle>
@@ -365,13 +475,27 @@ function Page() {
               className={inputCls + " text-center font-mono text-2xl tracking-[0.5em]"}
               placeholder="000000"
             />
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <button type="button" onClick={resendRegistrationOtp} disabled={busy} className="text-xs font-semibold text-accent hover:underline">
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={resendRegistrationOtp}
+              disabled={busy}
+              className="text-xs font-semibold text-accent hover:underline"
+            >
               Kirim ulang OTP
             </button>
           </div>
           <DialogFooter>
-            <Button type="button" disabled={busy || otpCode.length !== 6} onClick={verifyRegistrationOtp} className="w-full">
+            <Button
+              type="button"
+              disabled={busy || otpCode.length !== 6}
+              onClick={verifyRegistrationOtp}
+              className="w-full"
+            >
               {busy ? "Memvalidasi..." : "Validasi Akun"}
             </Button>
           </DialogFooter>

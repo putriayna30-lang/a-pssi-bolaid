@@ -21,7 +21,6 @@ import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -51,6 +50,10 @@ import {
   rejectPlayerLoan,
   completePlayerLoan,
   canPerformFederationLoanAction,
+  fetchStaffApplications,
+  reviewStaffApplication,
+  grantStaffRole,
+  type StaffApplicationItem,
   type AdminOrganizationMembershipData,
   type DirectoryPlayerItem,
   type FederationLoanItem,
@@ -865,16 +868,21 @@ export function AdminPage() {
   const [severityFilter, setSeverityFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLog, setSelectedLog] = useState<AuditLogEvent | null>(null);
-  const [staffList, setStaffList] = useState(initialStaffList);
   const [isBreakGlassOpen, setIsBreakGlassOpen] = useState(false);
   const [breakGlassReason, setBreakGlassReason] = useState("");
   const [isDualApprovalChecked, setIsDualApprovalChecked] = useState(false);
   const [pingLoading, setPingLoading] = useState(false);
+  const [staffApplications, setStaffApplications] = useState<StaffApplicationItem[]>([]);
 
   useEffect(() => {
     void fetchAdminAuditLogs().then((cloudLogs) => {
       setAuditLogs(cloudLogs);
     });
+    void fetchStaffApplications()
+      .then(setStaffApplications)
+      .catch((error) =>
+        toast.error(error instanceof Error ? error.message : "Pengajuan staf gagal dimuat."),
+      );
   }, []);
 
   const filteredLogs = logs.filter((log) => {
@@ -887,18 +895,6 @@ export function AdminPage() {
       );
     return matchCategory && matchSeverity && matchSearch;
   });
-
-  const togglePermission = (staffId: string, field: keyof StaffPermission) => {
-    setStaffList((previous) =>
-      previous.map((staff) => {
-        if (staff.id === staffId && typeof staff[field] === "boolean") {
-          toast.success(`Hak akses ${staff.name} diperbarui.`);
-          return { ...staff, [field]: !staff[field] };
-        }
-        return staff;
-      }),
-    );
-  };
 
   const handleSimulateBreakGlass = () => {
     toast.error("Break-glass belum terhubung ke layanan otorisasi dan audit.");
@@ -1158,6 +1154,114 @@ export function AdminPage() {
         </TabsContent>
 
         <TabsContent value="rbac" className="space-y-6">
+          <Panel
+            title="Antrian Pengajuan Role Staf"
+            subtitle="Review operator PSSI/admin; pemberian role hanya setelah status disetujui."
+            actions={
+              <Badge variant="secondary">
+                {staffApplications.filter((item) => item.status === "pending").length} menunggu
+              </Badge>
+            }
+          >
+            {staffApplications.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada pengajuan staf.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="border-b text-xs text-muted-foreground">
+                    <tr>
+                      <th className="py-2">Role</th>
+                      <th>Status</th>
+                      <th>Payload</th>
+                      <th className="text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {staffApplications.map((item) => (
+                      <tr key={item.id}>
+                        <td className="py-3 font-medium">{item.requestedRole}</td>
+                        <td>
+                          <Badge variant={item.status === "pending" ? "outline" : "secondary"}>
+                            {item.status}
+                          </Badge>
+                        </td>
+                        <td className="max-w-[360px] truncate text-xs text-muted-foreground">
+                          {JSON.stringify(item.payload)}
+                        </td>
+                        <td className="py-3 text-right">
+                          {item.status === "pending" && (
+                            <div className="inline-flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  void reviewStaffApplication(
+                                    item.id,
+                                    "rejected",
+                                    "Ditolak operator",
+                                  )
+                                    .then(() => fetchStaffApplications())
+                                    .then(setStaffApplications)
+                                    .catch((error) =>
+                                      toast.error(
+                                        error instanceof Error ? error.message : "Penolakan gagal.",
+                                      ),
+                                    );
+                                }}
+                              >
+                                Tolak
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  void reviewStaffApplication(
+                                    item.id,
+                                    "approved",
+                                    "Disetujui operator",
+                                  )
+                                    .then(() => fetchStaffApplications())
+                                    .then(setStaffApplications)
+                                    .catch((error) =>
+                                      toast.error(
+                                        error instanceof Error
+                                          ? error.message
+                                          : "Persetujuan gagal.",
+                                      ),
+                                    );
+                                }}
+                              >
+                                Setujui
+                              </Button>
+                            </div>
+                          )}
+                          {item.status === "approved" && (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                void grantStaffRole(item.id)
+                                  .then(() => fetchStaffApplications())
+                                  .then(setStaffApplications)
+                                  .catch((error) =>
+                                    toast.error(
+                                      error instanceof Error
+                                        ? error.message
+                                        : "Pemberian role gagal.",
+                                    ),
+                                  );
+                              }}
+                            >
+                              Berikan Role
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+
           <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <Panel
               title="Matriks Wewenang Staf Wilayah (Asprov / Askab)"
@@ -1179,44 +1283,16 @@ export function AdminPage() {
                       <th className="px-2 py-3 text-center">Break-Glass</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y">
-                    {staffList.map((staff) => (
-                      <tr key={staff.id} className="hover:bg-muted/20">
-                        <td className="px-4 py-3">
-                          <div className="text-xs font-semibold">{staff.name}</div>
-                          <div className="text-[11px] text-muted-foreground">
-                            {staff.roleTitle} ·{" "}
-                            <span className="font-medium text-foreground">{staff.scope}</span>
-                          </div>
-                          <div className="text-[10px] text-muted-foreground">{staff.email}</div>
-                        </td>
-                        <td className="px-2 py-3 text-center">
-                          <Switch
-                            checked={staff.verifyDukcapil}
-                            onCheckedChange={() => togglePermission(staff.id, "verifyDukcapil")}
-                          />
-                        </td>
-                        <td className="px-2 py-3 text-center">
-                          <Switch
-                            checked={staff.approveTransfer}
-                            onCheckedChange={() => togglePermission(staff.id, "approveTransfer")}
-                          />
-                        </td>
-                        <td className="px-2 py-3 text-center">
-                          <Switch
-                            checked={staff.sanctionComp}
-                            onCheckedChange={() => togglePermission(staff.id, "sanctionComp")}
-                          />
-                        </td>
-                        <td className="px-2 py-3 text-center">
-                          <Switch
-                            checked={staff.breakGlassEligible}
-                            onCheckedChange={() => togglePermission(staff.id, "breakGlassEligible")}
-                            disabled={staff.scope !== "Pusat"}
-                          />
-                        </td>
-                      </tr>
-                    ))}
+                  <tbody>
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="px-4 py-6 text-center text-xs text-muted-foreground"
+                      >
+                        Permission granular staf diperbarui melalui membership dan role database.
+                        Tidak ada penugasan simulatif.
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -1560,7 +1636,6 @@ export function AdminPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
     </>
   );
 }
