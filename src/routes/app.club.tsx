@@ -45,7 +45,7 @@ import {
   type ClubPlayer,
   type EPACategory,
 } from "@/lib/boladid-data";
-import { assignPlayerToTeamRoster, fetchClubWorkspaceData, submitClubTransfer, submitPlayerMutation, type ClubTeamOption, type ClubWorkspaceProfile } from "@/lib/data-adapter";
+import { assignPlayerToTeamRoster, fetchClubWorkspaceData, submitClubTransfer, submitPlayerMutation, recallPlayerLoan, type ClubTeamOption, type ClubWorkspaceProfile } from "@/lib/data-adapter";
 import { cn } from "@/lib/utils";
 
 const meta = "Manajemen skuad Elite Pro Academy, kepatuhan homegrown, dan mutasi pemain dari SSB.";
@@ -100,11 +100,19 @@ function ClubWorkspacePage() {
   const [detailPlayer, setDetailPlayer] = useState<ClubPlayer | null>(null);
   const [mutationPlayer, setMutationPlayer] = useState<ClubPlayer | null>(null);
   const [mutationForm, setMutationForm] = useState({
-    type: "transfer" as "transfer" | "release",
+    type: "transfer" as "transfer" | "release" | "loan",
     targetOrg: "",
     reason: "",
     notes: "",
+    loanStartDate: new Date().toISOString().split("T")[0],
+    loanEndDate: "",
+    loanType: "tournament_period" as "tournament_period" | "seasonal" | "development",
+    competitionName: "",
+    allowRecall: true,
   });
+  const [recallPlayer, setRecallPlayer] = useState<ClubPlayer | null>(null);
+  const [recallReason, setRecallReason] = useState("");
+  const [isSubmittingRecall, setIsSubmittingRecall] = useState(false);
   const [isSubmittingMutation, setIsSubmittingMutation] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [transfers, setTransfers] = useState<ClubTransferRecord[]>([]);
@@ -206,7 +214,17 @@ function ClubWorkspacePage() {
 
   const openClubMutationDialog = (player: ClubPlayer) => {
     setMutationPlayer(player);
-    setMutationForm({ type: "transfer", targetOrg: "", reason: "", notes: "" });
+    setMutationForm({
+      type: "transfer",
+      targetOrg: "",
+      reason: "",
+      notes: "",
+      loanStartDate: new Date().toISOString().split("T")[0],
+      loanEndDate: "",
+      loanType: "tournament_period",
+      competitionName: "",
+      allowRecall: true,
+    });
   };
 
   const handleSubmitClubMutation = async (event: FormEvent<HTMLFormElement>) => {
@@ -216,8 +234,18 @@ function ClubWorkspacePage() {
       toast.error("Alasan mutasi wajib diisi.");
       return;
     }
-    if (mutationForm.type === "transfer" && !mutationForm.targetOrg.trim()) {
-      toast.error("Organisasi tujuan wajib diisi untuk transfer.");
+    if ((mutationForm.type === "transfer" || mutationForm.type === "loan") && !mutationForm.targetOrg.trim()) {
+      toast.error("Organisasi tujuan wajib diisi.");
+      return;
+    }
+    if (mutationForm.type === "loan" && (!mutationForm.loanStartDate || !mutationForm.loanEndDate)) {
+      toast.error("Tanggal mulai dan berakhir peminjaman wajib diisi.");
+      return;
+    }
+    const loanStartDate = mutationForm.loanStartDate ?? "";
+    const loanEndDate = mutationForm.loanEndDate ?? "";
+    if (mutationForm.type === "loan" && loanEndDate < loanStartDate) {
+      toast.error("Tanggal berakhir peminjaman tidak boleh mendahului tanggal mulai.");
       return;
     }
     setIsSubmittingMutation(true);
@@ -227,9 +255,16 @@ function ClubWorkspacePage() {
         bidNumber: mutationPlayer.footballId,
         playerName: mutationPlayer.name,
         mutationType: mutationForm.type,
-        ...(mutationForm.type === "transfer" ? { targetOrganizationName: mutationForm.targetOrg } : {}),
+        ...(mutationForm.type !== "release" ? { targetOrganizationName: mutationForm.targetOrg } : {}),
         reason: mutationForm.reason,
         notes: mutationForm.notes,
+        ...(mutationForm.type === "loan" ? {
+          loanStartDate: mutationForm.loanStartDate,
+          loanEndDate: mutationForm.loanEndDate,
+          loanType: mutationForm.loanType,
+          competitionName: mutationForm.competitionName,
+          allowRecall: mutationForm.allowRecall,
+        } : {}),
       });
       if (!result.success) throw new Error(result.message);
       toast.success(result.message);
@@ -239,6 +274,33 @@ function ClubWorkspacePage() {
       toast.error(error instanceof Error ? error.message : "Mutasi pemain gagal diproses.");
     } finally {
       setIsSubmittingMutation(false);
+    }
+  };
+
+  const handleRecallClubLoan = async () => {
+    if (!recallPlayer) return;
+    if (!recallReason.trim()) {
+      toast.error("Alasan recall wajib diisi.");
+      return;
+    }
+    setIsSubmittingRecall(true);
+    try {
+      const result = await recallPlayerLoan({
+        rosterId: recallPlayer.id,
+        bidNumber: recallPlayer.footballId,
+        playerName: recallPlayer.name,
+        ...(recallPlayer.loanId ? { loanId: recallPlayer.loanId } : {}),
+        reason: recallReason,
+      });
+      if (!result.success) throw new Error(result.message);
+      toast.success(result.message);
+      setRecallPlayer(null);
+      setRecallReason("");
+      await refreshClubWorkspace();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Recall pemain gagal diproses.");
+    } finally {
+      setIsSubmittingRecall(false);
     }
   };
 
@@ -577,8 +639,14 @@ function ClubWorkspacePage() {
                     <TableCell><div className="font-semibold">{player.name}</div><div className="text-xs text-muted-foreground">{player.age === null ? "Usia belum tercatat" : `${player.age} th`}</div></TableCell>
                     <TableCell><Badge variant="secondary">{positionLabels[player.position as keyof typeof positionLabels] ?? player.position}</Badge><span className="ml-2 font-mono text-xs">#{player.number ?? "—"}</span></TableCell>
                     <TableCell><Badge variant="outline">EPA {player.category}</Badge></TableCell>
-                    <TableCell><Badge variant={player.status === "active" ? "secondary" : "outline"}>{player.status === "active" ? "Aktif" : "Mutasi / Nonaktif"}</Badge></TableCell>
-                    <TableCell className="text-right"><div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => setDetailPlayer(player)}>Lihat Detail</Button><Button variant="outline" size="sm" onClick={() => openClubMutationDialog(player)}>Mutasi</Button></div></TableCell>
+                    <TableCell>
+                      {player.rosterLoanStatus === "loaned_out" || player.rosterLoanStatus === "loaned_in" ? (
+                        <Badge variant="outline" className="border-blue-500/40 bg-blue-500/10 text-blue-600">Dipinjamkan</Badge>
+                      ) : (
+                        <Badge variant={player.status === "active" ? "secondary" : "outline"}>{player.status === "active" ? "Aktif" : "Mutasi / Nonaktif"}</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right"><div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => setDetailPlayer(player)}>Lihat Detail</Button>{player.rosterLoanStatus === "loaned_out" ? <Button variant="outline" size="sm" onClick={() => { setRecallPlayer(player); setRecallReason(""); }}>Tarik (Recall)</Button> : <Button variant="outline" size="sm" onClick={() => openClubMutationDialog(player)}>Mutasi</Button>}</div></TableCell>
                   </TableRow>
                 ))}
                 {filteredSquad.length === 0 && <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Tidak ada pemain sesuai pencarian atau kelompok EPA.</TableCell></TableRow>}
@@ -869,12 +937,25 @@ function ClubWorkspacePage() {
               <div className="rounded-lg border bg-muted/30 p-3 text-sm"><div className="font-semibold">{mutationPlayer.name}</div><div className="mt-1 font-mono text-xs text-muted-foreground">{mutationPlayer.footballId}</div><div className="mt-1 text-xs text-muted-foreground">EPA {mutationPlayer.category}</div></div>
               <div className="space-y-2">
                 <Label>Tipe Mutasi</Label>
-                <RadioGroup value={mutationForm.type} onValueChange={(value) => setMutationForm((current) => ({ ...current, type: value as "transfer" | "release" }))}>
-                  <div className="flex items-center space-x-2"><RadioGroupItem value="transfer" id="club-transfer" /><Label htmlFor="club-transfer">Transfer / Promosi / Peminjaman</Label></div>
+                <RadioGroup value={mutationForm.type} onValueChange={(value) => setMutationForm((current) => ({ ...current, type: value as "transfer" | "release" | "loan" }))}>
+                  <div className="flex items-center space-x-2"><RadioGroupItem value="transfer" id="club-transfer" /><Label htmlFor="club-transfer">Transfer Permanen Antar-Klub/SSB</Label></div>
+                  <div className="flex items-center space-x-2"><RadioGroupItem value="loan" id="club-loan" /><Label htmlFor="club-loan">Peminjaman Pemain Sementara (Player Loan)</Label></div>
                   <div className="flex items-center space-x-2"><RadioGroupItem value="release" id="club-release" /><Label htmlFor="club-release">Pelepasan / Keluar dari Klub</Label></div>
                 </RadioGroup>
               </div>
-              {mutationForm.type === "transfer" && <div className="grid gap-1.5"><Label>Klub / Tim Tujuan</Label><Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama klub atau tim senior" /></div>}
+              {(mutationForm.type === "transfer" || mutationForm.type === "loan") && <div className="grid gap-1.5"><Label>{mutationForm.type === "loan" ? "Klub / SSB Peminjam" : "Klub / Tim Tujuan"}</Label><Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama klub atau tim tujuan" required /></div>}
+              {mutationForm.type === "loan" && (
+                <div className="space-y-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">
+                  <div className="font-semibold text-primary">Detail Peminjaman Sementara</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="grid gap-1.5"><Label>Tanggal Mulai</Label><Input type="date" value={mutationForm.loanStartDate} onChange={(event) => setMutationForm((current) => ({ ...current, loanStartDate: event.target.value }))} /></div>
+                    <div className="grid gap-1.5"><Label>Tanggal Berakhir</Label><Input type="date" required value={mutationForm.loanEndDate} onChange={(event) => setMutationForm((current) => ({ ...current, loanEndDate: event.target.value }))} /></div>
+                  </div>
+                  <div className="grid gap-1.5"><Label>Tujuan / Kompetisi Peminjaman</Label><Input value={mutationForm.competitionName} onChange={(event) => setMutationForm((current) => ({ ...current, competitionName: event.target.value }))} placeholder="Contoh: Piala Soeratin U-15 2026" /></div>
+                  <div className="grid gap-1.5"><Label>Jenis Peminjaman</Label><Select value={mutationForm.loanType} onValueChange={(value) => setMutationForm((current) => ({ ...current, loanType: value as "tournament_period" | "seasonal" | "development" }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="tournament_period">Masa Turnamen</SelectItem><SelectItem value="seasonal">Musiman</SelectItem><SelectItem value="development">Pengembangan</SelectItem></SelectContent></Select></div>
+                  <div className="flex items-center space-x-2 pt-1"><input type="checkbox" id="club-allow-recall" checked={mutationForm.allowRecall} onChange={(event) => setMutationForm((current) => ({ ...current, allowRecall: event.target.checked }))} className="h-4 w-4 rounded border-border accent-primary" /><Label htmlFor="club-allow-recall" className="text-xs font-normal">Sertakan Hak Penarikan Kembali (Recall Clause)</Label></div>
+                </div>
+              )}
               <div className="grid gap-1.5">
                 <Label>Alasan Mutasi</Label>
                 <Select value={mutationForm.reason} onValueChange={(value) => setMutationForm((current) => ({ ...current, reason: value }))}>
@@ -890,6 +971,22 @@ function ClubWorkspacePage() {
               <div className="grid gap-1.5"><Label>Catatan Tambahan</Label><Input value={mutationForm.notes} onChange={(event) => setMutationForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Catatan opsional" /></div>
               <DialogFooter><Button type="button" variant="outline" onClick={() => setMutationPlayer(null)}>Batal</Button><Button type="submit" disabled={isSubmittingMutation}>{isSubmittingMutation ? "Memproses…" : "Konfirmasi Mutasi"}</Button></DialogFooter>
             </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(recallPlayer)} onOpenChange={(open) => { if (!open) setRecallPlayer(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Konfirmasi Recall Pemain</DialogTitle>
+            <DialogDescription>Penarikan mengembalikan pemain ke skuad utama dan memperbarui audit pinjaman.</DialogDescription>
+          </DialogHeader>
+          {recallPlayer && (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/30 p-3 text-sm"><div className="font-semibold">{recallPlayer.name}</div><div className="mt-1 font-mono text-xs text-muted-foreground">{recallPlayer.footballId}</div></div>
+              <div className="grid gap-1.5"><Label>Alasan Recall</Label><Input value={recallReason} onChange={(event) => setRecallReason(event.target.value)} placeholder="Contoh: Masa turnamen selesai lebih cepat" /></div>
+              <DialogFooter><Button variant="outline" onClick={() => setRecallPlayer(null)}>Batal</Button><Button onClick={() => void handleRecallClubLoan()} disabled={isSubmittingRecall}>{isSubmittingRecall ? "Memproses…" : "Konfirmasi Recall"}</Button></DialogFooter>
+            </div>
           )}
         </DialogContent>
       </Dialog>

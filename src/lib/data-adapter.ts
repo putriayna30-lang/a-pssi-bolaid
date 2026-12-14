@@ -732,10 +732,24 @@ export interface PlayerMutationInput {
   rosterId: string;
   bidNumber: string;
   playerName: string;
-  mutationType: "transfer" | "release";
+  mutationType: "transfer" | "release" | "loan";
   targetOrganizationName?: string;
+  targetOrganizationId?: string;
   reason: string;
   notes?: string;
+  loanStartDate?: string;
+  loanEndDate?: string;
+  loanType?: "tournament_period" | "seasonal" | "development";
+  competitionName?: string;
+  allowRecall?: boolean;
+}
+
+export interface RecallPlayerLoanInput {
+  rosterId: string;
+  bidNumber: string;
+  playerName: string;
+  loanId?: string;
+  reason: string;
 }
 
 export async function submitPlayerMutation(input: PlayerMutationInput): Promise<{ success: boolean; message: string }> {
@@ -745,9 +759,14 @@ export async function submitPlayerMutation(input: PlayerMutationInput): Promise<
       throw new Error("Sesi pengguna tidak valid.");
     }
 
+    const rosterUpdate = input.mutationType === "loan"
+      ? { is_active: false, roster_status: "loaned_out" }
+      : input.mutationType === "transfer"
+        ? { is_active: false, roster_status: "permanent" }
+        : { is_active: false, roster_status: "permanent" };
     const { error: rosterError } = await supabase
       .from("rosters")
-      .update({ is_active: false })
+      .update(rosterUpdate as never)
       .eq("id", input.rosterId);
 
     if (rosterError) {
@@ -763,13 +782,80 @@ export async function submitPlayerMutation(input: PlayerMutationInput): Promise<
       target_organization: input.targetOrganizationName || "Bebas",
       reason: input.reason,
       notes: input.notes || "",
+      ...(input.mutationType === "loan" ? {
+        loan_start_date: input.loanStartDate,
+        loan_end_date: input.loanEndDate,
+        loan_type: input.loanType,
+        competition_name: input.competitionName,
+        allow_recall: input.allowRecall,
+      } : {}),
       timestamp,
     };
     const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payloadDiff)));
     const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (input.mutationType === "loan") {
+      if (!input.loanStartDate || !input.loanEndDate) {
+        throw new Error("Tanggal mulai dan berakhir peminjaman wajib diisi.");
+      }
+      if (input.loanEndDate < input.loanStartDate) {
+        throw new Error("Tanggal berakhir peminjaman tidak boleh mendahului tanggal mulai.");
+      }
+
+      const { data: roster } = await supabase
+        .from("rosters")
+        .select("football_id, team_id, teams(organization_id)")
+        .eq("id", input.rosterId)
+        .maybeSingle();
+      const lendingOrganizationId = (roster?.teams as unknown as { organization_id?: string } | null)?.organization_id;
+
+      let borrowingOrganizationId = input.targetOrganizationId;
+      if (!borrowingOrganizationId && input.targetOrganizationName) {
+        const { data: organization } = await supabase
+          .from("organizations")
+          .select("id")
+          .ilike("legal_name", input.targetOrganizationName)
+          .limit(1)
+          .maybeSingle();
+        borrowingOrganizationId = organization?.id;
+      }
+
+      if (!roster?.football_id || !lendingOrganizationId || !borrowingOrganizationId) {
+        throw new Error("Data organisasi asal, organisasi peminjam, atau Football ID tidak lengkap.");
+      }
+
+      const { data: loan, error: loanError } = await (supabase as unknown as {
+        from: (table: "player_loans") => {
+          insert: (values: Record<string, unknown>) => {
+            select: (columns: string) => {
+              maybeSingle: () => Promise<{ data: { id: string } | null; error: { message: string } | null }>;
+            };
+          };
+        };
+      }).from("player_loans").insert({
+        football_id: roster.football_id,
+        lending_organization_id: lendingOrganizationId,
+        borrowing_organization_id: borrowingOrganizationId,
+        start_date: input.loanStartDate,
+        end_date: input.loanEndDate,
+        loan_type: input.loanType || "tournament_period",
+        recall_clause_allowed: input.allowRecall ?? true,
+        status: "approved",
+        notes: [input.reason, input.notes, input.competitionName ? `Kompetisi: ${input.competitionName}` : ""].filter(Boolean).join(" | "),
+      }).select("id").maybeSingle();
+
+      if (loanError) throw new Error(`Gagal membuat pengajuan peminjaman: ${loanError.message}`);
+
+      await supabase
+        .from("rosters")
+        .update({ loan_id: loan?.id ?? null } as never)
+        .eq("id", input.rosterId);
+    }
+
     const { error: auditError } = await supabase.from("audit_logs").insert({
       actor_user_id: authData.user.id,
-      event_code: input.mutationType === "transfer" ? "PLAYER_TRANSFER_INITIATED" : "PLAYER_RELEASED",
+      event_code: input.mutationType === "loan"
+        ? "PLAYER_LOAN_INITIATED"
+        : input.mutationType === "transfer" ? "PLAYER_TRANSFER_INITIATED" : "PLAYER_RELEASED",
       domain: "mutation",
       action: input.mutationType,
       subject_id: input.rosterId,
@@ -783,7 +869,9 @@ export async function submitPlayerMutation(input: PlayerMutationInput): Promise<
 
     return {
       success: true,
-      message: `Pemain ${input.playerName} (${input.bidNumber}) berhasil ${input.mutationType === "transfer" ? "dimutasi ke " + (input.targetOrganizationName || "klub tujuan") : "dilepas (free release)"}.`,
+      message: input.mutationType === "loan"
+        ? `Pemain ${input.playerName} berhasil dipinjamkan ke ${input.targetOrganizationName || "organisasi tujuan"} s/d ${input.loanEndDate}.`
+        : `Pemain ${input.playerName} (${input.bidNumber}) berhasil ${input.mutationType === "transfer" ? "dimutasi ke " + (input.targetOrganizationName || "klub tujuan") : "dilepas (free release)"}.`,
     };
   } catch (error) {
     return {
@@ -1356,9 +1444,71 @@ export interface SSBRegisteredPlayer {
   teamAgeCategory: string;
   verificationStatus: "verified" | "pending" | "rejected";
   status: Database["public"]["Enums"]["verification_status"];
-  rosterStatus: "active" | "transferred" | "released";
+  rosterStatus: "active" | "transferred" | "released" | "loaned_in" | "loaned_out";
+  rosterLoanStatus?: "permanent" | "loaned_in" | "loaned_out";
+  loanId?: string | undefined;
+  loanTargetOrg?: string | undefined;
+  loanEndDate?: string | undefined;
   photoPath: string | null;
   documents: SSBVerificationDocument[];
+}
+
+export async function recallPlayerLoan(input: RecallPlayerLoanInput): Promise<{ success: boolean; message: string }> {
+  try {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) throw new Error("Sesi pengguna tidak valid.");
+
+    const { error: rosterError } = await supabase
+      .from("rosters")
+      .update({ is_active: true, roster_status: "permanent", loan_id: null } as never)
+      .eq("id", input.rosterId);
+    if (rosterError) throw new Error(`Gagal memulangkan status roster: ${rosterError.message}`);
+
+    if (input.loanId) {
+      await (supabase as unknown as {
+        from: (table: "player_loans") => {
+          update: (values: Record<string, unknown>) => { eq: (column: string, value: string) => Promise<{ error: { message: string } | null }> };
+        };
+      }).from("player_loans").update({
+        status: "recalled",
+        recalled_at: new Date().toISOString(),
+        recall_reason: input.reason,
+      }).eq("id", input.loanId);
+    }
+
+    const timestamp = new Date().toISOString();
+    const payloadDiff = {
+      roster_id: input.rosterId,
+      bid_number: input.bidNumber,
+      player_name: input.playerName,
+      action: "recall",
+      reason: input.reason,
+      timestamp,
+    };
+    const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payloadDiff)));
+    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+    const { error: auditError } = await supabase.from("audit_logs").insert({
+      actor_user_id: authData.user.id,
+      event_code: "PLAYER_LOAN_RECALLED",
+      domain: "mutation",
+      action: "recall",
+      subject_id: input.rosterId,
+      sha256_hash: sha256Hash,
+      payload_diff: payloadDiff,
+    });
+    if (auditError) throw new Error(`Roster dipulangkan, tetapi audit log gagal dicatat: ${auditError.message}`);
+
+    return {
+      success: true,
+      message: `Pemain ${input.playerName} (${input.bidNumber}) berhasil ditarik kembali (recall) ke skuad utama.`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Gagal memproses penarikan pemain.",
+    };
+  }
 }
 
 export interface AuditReviewRequest extends Application {
@@ -1653,7 +1803,7 @@ export async function fetchAcademyWorkspaceData(): Promise<{
     const [teamsResult, curriculumResult, requestsResult] = await Promise.all([
       supabase
         .from("teams")
-        .select("id, name, age_category, rosters(id, is_active, jersey_number, position, football_ids(id, bid_number, status, birth_date, gender))")
+        .select("id, name, age_category, rosters(id, is_active, loan_id, roster_status, jersey_number, position, football_ids(id, bid_number, status, birth_date, gender))")
         .eq("organization_id", organization.id),
       supabase
         .from("ssb_curriculums")
@@ -1704,6 +1854,7 @@ export async function fetchAcademyWorkspaceData(): Promise<{
           const resolvedKu = calculatedAge?.recommendedKU
             ?? (team.age_category as string)
             ?? "KU-12";
+          const rawRoster = roster as unknown as { loan_id?: string | null; roster_status?: "permanent" | "loaned_in" | "loaned_out" };
           const rawStatus = request?.status ?? identity.status;
           const verificationStatus = rawStatus === "verified"
             ? "verified"
@@ -1726,7 +1877,9 @@ export async function fetchAcademyWorkspaceData(): Promise<{
             teamAgeCategory: team.age_category,
             verificationStatus,
             status: rawStatus,
-            rosterStatus: "active",
+            rosterStatus: rawRoster.roster_status === "loaned_out" ? "loaned_out" : rawRoster.roster_status === "loaned_in" ? "loaned_in" : "active",
+            rosterLoanStatus: rawRoster.roster_status ?? "permanent",
+            ...(rawRoster.loan_id ? { loanId: rawRoster.loan_id } : {}),
             photoPath: photoDocument?.storagePath ?? null,
             documents,
           };
@@ -1934,7 +2087,7 @@ export async function fetchClubWorkspaceData(): Promise<{
 
     const { data: teamsData, error: teamsError } = await supabase
       .from("teams")
-      .select("id, age_category, rosters(id, jersey_number, position, is_active, football_ids(bid_number, user_id))")
+      .select("id, age_category, rosters(id, jersey_number, position, is_active, loan_id, roster_status, football_ids(bid_number, user_id))")
       .eq("organization_id", organization.id);
     if (teamsError || !teamsData) return { profile, squad: [], teams: [], hasCloudData: true };
 
@@ -1952,7 +2105,9 @@ export async function fetchClubWorkspaceData(): Promise<{
       : { data: [] };
     const profileNames = new Map((profiles ?? []).map((row) => [row.user_id, row.full_name]));
 
-    const squad: ClubPlayer[] = rosterRows.map(({ teamCategory, roster, footballId }) => ({
+    const squad: ClubPlayer[] = rosterRows.map(({ teamCategory, roster, footballId }) => {
+      const loanRoster = roster as unknown as { loan_id?: string | null; roster_status?: "permanent" | "loaned_in" | "loaned_out" };
+      return {
       id: roster.id,
       footballId: footballId?.bid_number ?? "Football ID belum tercatat",
       name: (footballId?.user_id && profileNames.get(footballId.user_id))
@@ -1967,7 +2122,10 @@ export async function fetchClubWorkspaceData(): Promise<{
       matchesPlayed: null,
       isHomegrown: null,
       status: roster.is_active ? "active" : "inactive",
-    }));
+      rosterLoanStatus: loanRoster.roster_status ?? "permanent",
+      ...(loanRoster.loan_id ? { loanId: loanRoster.loan_id } : {}),
+      };
+    });
 
     const teams = teamsData.flatMap((team) => {
       const category = team.age_category.toUpperCase();

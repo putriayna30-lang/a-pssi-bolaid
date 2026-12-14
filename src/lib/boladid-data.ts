@@ -560,6 +560,10 @@ export interface ClubPlayer {
   matchesPlayed: number | null;
   isHomegrown: boolean | null;
   status: "active" | "injured" | "called_national_team" | "inactive";
+  rosterLoanStatus?: "permanent" | "loaned_in" | "loaned_out";
+  loanId?: string | undefined;
+  loanTargetOrg?: string | undefined;
+  loanEndDate?: string | undefined;
 }
 
 export interface ClubTransferRecord {

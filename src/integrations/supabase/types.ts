@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -11,6 +11,31 @@ export type Database = {
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -1214,6 +1239,93 @@ export type Database = {
         }
         Relationships: []
       }
+      player_loans: {
+        Row: {
+          borrowing_organization_id: string
+          competition_id: string | null
+          created_at: string
+          end_date: string
+          football_id: string
+          id: string
+          lending_organization_id: string
+          loan_agreement_doc_path: string | null
+          loan_type: string
+          notes: string | null
+          recall_clause_allowed: boolean
+          recall_reason: string | null
+          recalled_at: string | null
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          borrowing_organization_id: string
+          competition_id?: string | null
+          created_at?: string
+          end_date: string
+          football_id: string
+          id?: string
+          lending_organization_id: string
+          loan_agreement_doc_path?: string | null
+          loan_type?: string
+          notes?: string | null
+          recall_clause_allowed?: boolean
+          recall_reason?: string | null
+          recalled_at?: string | null
+          start_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          borrowing_organization_id?: string
+          competition_id?: string | null
+          created_at?: string
+          end_date?: string
+          football_id?: string
+          id?: string
+          lending_organization_id?: string
+          loan_agreement_doc_path?: string | null
+          loan_type?: string
+          notes?: string | null
+          recall_clause_allowed?: boolean
+          recall_reason?: string | null
+          recalled_at?: string | null
+          start_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_loans_borrowing_organization_id_fkey"
+            columns: ["borrowing_organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_loans_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_loans_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: false
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_loans_lending_organization_id_fkey"
+            columns: ["lending_organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -1312,7 +1424,9 @@ export type Database = {
           id: string
           is_active: boolean
           jersey_number: number | null
+          loan_id: string | null
           position: string | null
+          roster_status: string
           team_id: string
         }
         ComputedFields: never
@@ -1322,7 +1436,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           jersey_number?: number | null
+          loan_id?: string | null
           position?: string | null
+          roster_status?: string
           team_id: string
         }
         Update: {
@@ -1331,7 +1447,9 @@ export type Database = {
           id?: string
           is_active?: boolean
           jersey_number?: number | null
+          loan_id?: string | null
           position?: string | null
+          roster_status?: string
           team_id?: string
         }
         Relationships: [
@@ -1340,6 +1458,13 @@ export type Database = {
             columns: ["football_id"]
             isOneToOne: false
             referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rosters_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "player_loans"
             referencedColumns: ["id"]
           },
           {
@@ -2035,6 +2160,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [
