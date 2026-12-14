@@ -14,7 +14,6 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  UserPlus,
   Users,
   Zap,
 } from "lucide-react";
@@ -867,7 +866,6 @@ export function AdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLog, setSelectedLog] = useState<AuditLogEvent | null>(null);
   const [staffList, setStaffList] = useState(initialStaffList);
-  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
   const [isBreakGlassOpen, setIsBreakGlassOpen] = useState(false);
   const [breakGlassReason, setBreakGlassReason] = useState("");
   const [isDualApprovalChecked, setIsDualApprovalChecked] = useState(false);
@@ -1165,14 +1163,9 @@ export function AdminPage() {
               title="Matriks Wewenang Staf Wilayah (Asprov / Askab)"
               subtitle="Pemberian izin granular per departemen tanpa memberikan hak superadmin penuh."
               actions={
-                <Button
-                  size="sm"
-                  onClick={() => setIsAddStaffOpen(true)}
-                  className="h-8 gap-1 text-xs"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Tambah Staf Baru
-                </Button>
+                <span className="text-[11px] text-muted-foreground">
+                  Pengajuan dan pemberian role melalui workflow operator
+                </span>
               }
             >
               <div className="overflow-x-auto rounded-lg border">
@@ -1568,57 +1561,6 @@ export function AdminPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isAddStaffOpen} onOpenChange={setIsAddStaffOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Tambah Penugasan Staf Wilayah</DialogTitle>
-            <DialogDescription>
-              Tentukan delegasi wilayah administratif dan batas wewenang operasional.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2 text-xs">
-            <div className="space-y-1">
-              <label className="font-semibold">Nama Lengkap & Gelar:</label>
-              <Input placeholder="Contoh: Ahmad Fauzi, S.Pd" />
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold">Email Dinas Resmi:</label>
-              <Input placeholder="ahmad.f@asprovjabar.org" />
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold">Wilayah Penugasan:</label>
-              <Select defaultValue="Asprov Jabar">
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Pusat">PSSI Pusat</SelectItem>
-                  <SelectItem value="Asprov Jabar">Asprov PSSI Jawa Barat</SelectItem>
-                  <SelectItem value="Asprov Jatim">Asprov PSSI Jawa Timur</SelectItem>
-                  <SelectItem value="Askab Bandung">Askab PSSI Bandung</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <label className="font-semibold">Jabatan Struktural:</label>
-              <Input placeholder="Petugas Verifikasi Mutasi" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddStaffOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              onClick={() => {
-                toast.success("Penugasan staf baru berhasil didaftarkan.");
-                setIsAddStaffOpen(false);
-              }}
-            >
-              Simpan Penugasan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

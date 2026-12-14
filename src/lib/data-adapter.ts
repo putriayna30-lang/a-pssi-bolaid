@@ -297,6 +297,52 @@ export async function registerPlayer(input: unknown) {
   return registerAccount("player", input as Record<string, unknown>);
 }
 
+export async function submitCoachStaffApplication(payload: Record<string, unknown>) {
+  const { data, error } = await supabase.rpc("submit_coach_application", { p_payload: payload });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function submitSSBStaffApplication(payload: Record<string, unknown>, organizationId?: string) {
+  const { data, error } = await supabase.rpc("submit_ssb_application", {
+    p_payload: payload,
+    p_organization_id: organizationId ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function submitRefereeStaffApplication(payload: Record<string, unknown>) {
+  const { data, error } = await supabase.rpc("submit_referee_application", { p_payload: payload });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function submitOrganizerStaffApplication(payload: Record<string, unknown>, organizationId?: string) {
+  const { data, error } = await supabase.rpc("submit_organizer_application", {
+    p_payload: payload,
+    p_organization_id: organizationId ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function reviewStaffApplication(applicationId: string, decision: "approved" | "rejected", reviewNotes?: string) {
+  const { data, error } = await supabase.rpc("approve_staff_application", {
+    p_application_id: applicationId,
+    p_decision: decision,
+    p_review_notes: reviewNotes ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function grantStaffRole(applicationId: string) {
+  const { data, error } = await supabase.rpc("grant_staff_role", { p_application_id: applicationId });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function submitPlayerAttendance(input: PlayerAttendanceInput) {
   return savePlayerAttendance({ data: input });
 }

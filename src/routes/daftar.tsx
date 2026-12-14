@@ -18,9 +18,9 @@ export const Route = createFileRoute("/daftar")({
   head: () => ({
     meta: [
       { title: "Daftar — A-PSSI BoladID" },
-      { name: "description", content: "Buat akun A-PSSI BoladID untuk pemain, orang tua, pelatih, akademi, wasit, atau panitia kompetisi." },
+      { name: "description", content: "Buat akun A-PSSI BoladID untuk pemain atau orang tua/wali. Pengajuan role pelatih, SSB, wasit, dan penyelenggara dilakukan melalui alur verifikasi operator." },
       { property: "og:title", content: "Daftar — A-PSSI BoladID" },
-      { property: "og:description", content: "Pilih peran dan buat akun A-PSSI BoladID." },
+      { property: "og:description", content: "Daftar sebagai pemain atau orang tua/wali. Role staf memerlukan pengajuan dan persetujuan operator." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
