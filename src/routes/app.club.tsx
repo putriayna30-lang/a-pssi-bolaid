@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Trophy,
   Users,
+  ArrowLeftRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel, Stat } from "@/components/boladid/ui-bits";
@@ -212,10 +213,10 @@ function ClubWorkspacePage() {
     return acc;
   }, {} as Record<string, number>);
 
-  const openClubMutationDialog = (player: ClubPlayer) => {
+  const openClubMutationDialog = (player: ClubPlayer, type: "transfer" | "release" | "loan" = "transfer") => {
     setMutationPlayer(player);
     setMutationForm({
-      type: "transfer",
+      type,
       targetOrg: "",
       reason: "",
       notes: "",
@@ -646,7 +647,7 @@ function ClubWorkspacePage() {
                         <Badge variant={player.status === "active" ? "secondary" : "outline"}>{player.status === "active" ? "Aktif" : "Mutasi / Nonaktif"}</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right"><div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => setDetailPlayer(player)}>Lihat Detail</Button>{player.rosterLoanStatus === "loaned_out" ? <Button variant="outline" size="sm" onClick={() => { setRecallPlayer(player); setRecallReason(""); }}>Tarik (Recall)</Button> : <Button variant="outline" size="sm" onClick={() => openClubMutationDialog(player)}>Mutasi</Button>}</div></TableCell>
+                    <TableCell className="text-right"><div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" size="sm" onClick={() => setDetailPlayer(player)}>Lihat Detail</Button>{player.rosterLoanStatus === "loaned_out" ? <Button variant="outline" size="sm" onClick={() => { setRecallPlayer(player); setRecallReason(""); }}>Tarik (Recall)</Button> : <><Button size="sm" onClick={() => openClubMutationDialog(player, "loan")} className="gap-1.5"><ArrowLeftRight className="h-3.5 w-3.5" />Pinjamkan</Button><Button variant="outline" size="sm" onClick={() => openClubMutationDialog(player)}>Mutasi</Button></>}</div></TableCell>
                   </TableRow>
                 ))}
                 {filteredSquad.length === 0 && <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Tidak ada pemain sesuai pencarian atau kelompok EPA.</TableCell></TableRow>}
@@ -927,7 +928,7 @@ function ClubWorkspacePage() {
       </Dialog>
 
       <Dialog open={Boolean(mutationPlayer)} onOpenChange={(open) => { if (!open) setMutationPlayer(null); }}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Mutasi Pemain Klub</DialogTitle>
             <DialogDescription>Catat peminjaman, promosi, atau transfer keluar pada audit organisasi.</DialogDescription>
@@ -969,7 +970,7 @@ function ClubWorkspacePage() {
                 </Select>
               </div>
               <div className="grid gap-1.5"><Label>Catatan Tambahan</Label><Input value={mutationForm.notes} onChange={(event) => setMutationForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Catatan opsional" /></div>
-              <DialogFooter><Button type="button" variant="outline" onClick={() => setMutationPlayer(null)}>Batal</Button><Button type="submit" disabled={isSubmittingMutation}>{isSubmittingMutation ? "Memproses…" : "Konfirmasi Mutasi"}</Button></DialogFooter>
+              <DialogFooter><Button type="button" variant="outline" onClick={() => setMutationPlayer(null)}>Batal</Button><Button type="submit" disabled={isSubmittingMutation}>{isSubmittingMutation ? "Memproses…" : mutationForm.type === "loan" ? "Ajukan Peminjaman" : "Konfirmasi Mutasi"}</Button></DialogFooter>
             </form>
           )}
         </DialogContent>
