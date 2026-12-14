@@ -1061,6 +1061,8 @@ export type Database = {
           match_date: string
           status: string
           venue: string
+          venue_latitude: number | null
+          venue_longitude: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1074,6 +1076,8 @@ export type Database = {
           match_date: string
           status?: string
           venue: string
+          venue_latitude?: number | null
+          venue_longitude?: number | null
         }
         Update: {
           away_score?: number | null
@@ -1086,6 +1090,8 @@ export type Database = {
           match_date?: string
           status?: string
           venue?: string
+          venue_latitude?: number | null
+          venue_longitude?: number | null
         }
         Relationships: [
           {
@@ -1679,6 +1685,15 @@ export type Database = {
         Returns: Json
       }
       batch_sync_field_attendance: { Args: { payload: Json }; Returns: Json }
+      check_in_referee_appointment: {
+        Args: {
+          p_accuracy_m: number
+          p_appointment_id: string
+          p_latitude: number
+          p_longitude: number
+        }
+        Returns: Json
+      }
       create_competition: {
         Args: {
           _age_category: string
@@ -1775,6 +1790,17 @@ export type Database = {
         }
         Returns: Json
       }
+      record_match_incident: {
+        Args: {
+          p_incident_type: string
+          p_match_id: string
+          p_minute: number
+          p_notes: string
+          p_player_name: string
+          p_team_id: string
+        }
+        Returns: Json
+      }
       register_academy_organization: {
         Args: {
           _address: string
@@ -1786,12 +1812,27 @@ export type Database = {
         }
         Returns: Json
       }
+      review_competition: {
+        Args: { p_competition_id: string; p_decision: string; p_notes?: string }
+        Returns: Json
+      }
       review_competition_entry: {
         Args: { _decision: string; _entry_id: string; _notes?: string }
         Returns: Json
       }
       submit_academy_competition_entry: {
         Args: { _competition_id: string; _team_id: string }
+        Returns: Json
+      }
+      submit_guardian_consent: {
+        Args: {
+          p_guardian_name: string
+          p_guardianship_id: string
+          p_media: boolean
+          p_medical: boolean
+          p_safeguarding: boolean
+          p_title: string
+        }
         Returns: Json
       }
       submit_own_attendance: {
