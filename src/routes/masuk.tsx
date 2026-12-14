@@ -5,6 +5,12 @@ import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  sendPasswordlessOtp,
+  sendRecoveryOtp,
+  verifyPasswordlessOtp,
+  verifyRecoveryOtp,
+} from "@/lib/auth-otp";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -155,7 +161,7 @@ function Page() {
 
     setIsLoadingForgot(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotContact.trim());
+      const { error } = await sendRecoveryOtp(forgotContact);
 
       if (error) {
         toast.error("Gagal Mengirim OTP", {
@@ -179,11 +185,7 @@ function Page() {
   const verifyForgotOtp = async () => {
     setIsLoadingForgot(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        email: forgotContact.trim(),
-        token: forgotOtp,
-        type: "recovery",
-      });
+      const { error } = await verifyRecoveryOtp(forgotContact, forgotOtp);
       if (error) {
         toast.error("Kode pemulihan tidak valid", { description: error.message });
         return;
@@ -199,7 +201,7 @@ function Page() {
   const resendForgotOtp = async () => {
     setIsLoadingForgot(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotContact.trim());
+      const { error } = await sendRecoveryOtp(forgotContact);
       if (error) throw error;
       toast.success("Kode OTP pemulihan baru telah dikirim.");
     } catch (cause) {
@@ -213,10 +215,7 @@ function Page() {
     event.preventDefault();
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: otpLoginEmail.trim(),
-        options: { shouldCreateUser: false },
-      });
+      const { error } = await sendPasswordlessOtp(otpLoginEmail);
       if (error) {
         toast.error("Gagal Mengirim OTP", { description: error.message });
         return;
@@ -234,10 +233,7 @@ function Page() {
   const resendOtpLogin = async () => {
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: otpLoginEmail.trim(),
-        options: { shouldCreateUser: false },
-      });
+      const { error } = await sendPasswordlessOtp(otpLoginEmail);
       if (error) {
         toast.error("Gagal Mengirim Ulang OTP", { description: error.message });
         return;
@@ -251,11 +247,7 @@ function Page() {
   const verifyOtpLogin = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        email: otpLoginEmail.trim(),
-        token: otpLoginCode,
-        type: "email",
-      });
+      const { data, error } = await verifyPasswordlessOtp(otpLoginEmail, otpLoginCode);
       if (error || !data.session) {
         toast.error("Gagal Masuk", { description: error?.message ?? "Sesi tidak dapat dikonfirmasi." });
         return;

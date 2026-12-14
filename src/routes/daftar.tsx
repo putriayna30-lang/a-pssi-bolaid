@@ -1,22 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Award, Building2, Scale, Trophy, User, Users } from "lucide-react";
+import { User, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuthLayout, inputCls } from "@/components/boladid/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRole } from "@/components/boladid/role-context";
-import { supabase } from "@/integrations/supabase/client";
 import {
-  academyRegistrationInput,
-  coachRegistrationInput,
-  competitionRegistrationInput,
   parentRegistrationInput,
-  refereeRegistrationInput,
   registrationInput,
   type RegistrableRole,
 } from "@/lib/player-input";
 import { registerAccount } from "@/lib/data-adapter";
+import { sendSignupOtp, verifySignupOtp } from "@/lib/auth-otp";
 
 export const Route = createFileRoute("/daftar")({
   head: () => ({
@@ -35,10 +31,6 @@ export const Route = createFileRoute("/daftar")({
 const REGISTRATION_ROLES = [
   { role: "player", title: "Pemain Sepak Bola", subtitle: "Football ID, paspor digital, & jejak karir", icon: User },
   { role: "parent", title: "Orang Tua / Wali", subtitle: "Safeguarding, izin medis & pantau anak", icon: Users },
-  { role: "coach", title: "Pelatih Berlisensi", subtitle: "KTA APSSI, jam CPD & ruang taktis tim", icon: Award },
-  { role: "academy", title: "Akademi / SSB", subtitle: "Legalitas, kelompok usia & akreditasi", icon: Building2 },
-  { role: "referee", title: "Wasit Pertandingan", subtitle: "Surat tugas laga, BAP online & honor", icon: Scale },
-  { role: "competition", title: "Panitia Kompetisi", subtitle: "Turnamen, screening tim & disiplin", icon: Trophy },
 ] satisfies Array<{
   role: RegistrableRole;
   title: string;
@@ -49,10 +41,6 @@ const REGISTRATION_ROLES = [
 const registrationSchemas = {
   player: registrationInput,
   parent: parentRegistrationInput,
-  coach: coachRegistrationInput,
-  academy: academyRegistrationInput,
-  referee: refereeRegistrationInput,
-  competition: competitionRegistrationInput,
 };
 
 const ACCOUNT_FIELDS = registrationInput.pick({
@@ -187,11 +175,7 @@ function Page() {
     setBusy(true);
     setError("");
     try {
-      const { data, error: verificationError } = await supabase.auth.verifyOtp({
-        email: values.email.trim(),
-        token: otpCode,
-        type: "signup",
-      });
+      const { data, error: verificationError } = await verifySignupOtp(values.email, otpCode);
       if (verificationError) {
         setError(verificationError.message);
         return;
@@ -214,11 +198,7 @@ function Page() {
   const resendRegistrationOtp = async () => {
     setBusy(true);
     try {
-      const { error: resendError } = await supabase.auth.resend({
-        type: "signup",
-        email: values.email.trim(),
-        options: { emailRedirectTo: `${window.location.origin}/masuk` },
-      });
+      const { error: resendError } = await sendSignupOtp(values.email);
       if (resendError) throw resendError;
       toast.success("Kode OTP baru telah dikirim.");
     } catch (cause) {
@@ -346,47 +326,6 @@ function Page() {
               { value: "Ibu", label: "Ibu" },
               { value: "Wali Sah", label: "Wali Sah" },
             ])}
-          </>
-        )}
-
-        {step === 2 && selectedRole === "coach" && (
-          <>
-            {selectField("licenseLevel", "Tingkat Lisensi", [
-              { value: "Lisensi D Nasional", label: "Lisensi D Nasional" },
-              { value: "Lisensi C PSSI/AFC", label: "Lisensi C PSSI/AFC" },
-              { value: "Lisensi B PSSI/AFC", label: "Lisensi B PSSI/AFC" },
-              { value: "Lisensi A PSSI/AFC", label: "Lisensi A PSSI/AFC" },
-              { value: "AFC Pro", label: "AFC Pro" },
-            ])}
-            {textField("ktaNumber", "No. KTA APSSI (opsional)", "text", { required: false })}
-            {textField("dpdRegion", "Wilayah DPD")}
-          </>
-        )}
-
-        {step === 2 && selectedRole === "academy" && (
-          <>
-            {textField("orgName", "Nama Resmi SSB / Akademi")}
-            {textField("city", "Kota Domisili")}
-            {textField("province", "Provinsi")}
-          </>
-        )}
-
-        {step === 2 && selectedRole === "referee" && (
-          <>
-            {selectField("licenseLevel", "Tingkat Lisensi Wasit", [
-              { value: "C3 Kab/Kota", label: "C3 Kab/Kota" },
-              { value: "C2 Provinsi", label: "C2 Provinsi" },
-              { value: "C1 Nasional", label: "C1 Nasional" },
-              { value: "FIFA", label: "FIFA" },
-            ])}
-            {textField("asprovOrigin", "Asal Pengcab / Asprov PSSI")}
-          </>
-        )}
-
-        {step === 2 && selectedRole === "competition" && (
-          <>
-            {textField("organizerName", "Nama Badan / Panitia Penyelenggara")}
-            {textField("city", "Kota Operasional")}
           </>
         )}
 

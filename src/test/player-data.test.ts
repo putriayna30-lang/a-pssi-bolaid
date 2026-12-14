@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { attendanceInput, hashIdentity, registrationInput, type RegistrableRole } from "@/lib/player-input";
+import { attendanceInput, hashIdentity, registrationInput } from "@/lib/player-input";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), signup: vi.fn(), getUser: vi.fn(), roles: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/player.functions", () => ({ readPlayerWorkspace: mocks.read, savePlayerAttendance: mocks.save }));
@@ -11,13 +11,6 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 import { createCompetition, fetchPlayerProfile, registerAccount, registerPlayer, syncFieldAttendanceBatch, mapPlayerProfile, verifyFootballId, submitReviewDecision, type PlayerWorkspaceData } from "@/lib/data-adapter";
 
 const account = { fullName: "Atlet Uji", email: "atlet@example.com", password: "football-123", phone: "08123456789", nik: "1234567890123456", nisn: "", birthDate: "2008-03-14", birthPlace: "Jakarta", gender: "L" };
-const roleRegistrations: Array<{ role: Exclude<RegistrableRole, "player">; input: Record<string, unknown>; expectedMetadata: Record<string, unknown> }> = [
-  { role: "parent", input: { ...account, relationship: "Ibu" }, expectedMetadata: { guardian_nik: account.nik, relationship: "Ibu" } },
-  { role: "coach", input: { ...account, licenseLevel: "Lisensi C PSSI/AFC", ktaNumber: "KTA-123", dpdRegion: "Jawa Barat" }, expectedMetadata: { license_level: "Lisensi C PSSI/AFC", kta_number: "KTA-123", dpd_region: "Jawa Barat" } },
-  { role: "academy", input: { ...account, orgName: "Akademi Garuda", city: "Bandung", province: "Jawa Barat" }, expectedMetadata: { org_name: "Akademi Garuda", city: "Bandung", province: "Jawa Barat" } },
-  { role: "referee", input: { ...account, licenseLevel: "C1 Nasional", asprovOrigin: "Asprov Jawa Barat" }, expectedMetadata: { license_level: "C1 Nasional", asprov_origin: "Asprov Jawa Barat" } },
-  { role: "competition", input: { ...account, organizerName: "Asosiasi Sepak Bola", city: "Bandung" }, expectedMetadata: { organizer_name: "Asosiasi Sepak Bola", city: "Bandung" } },
-];
 const empty: PlayerWorkspaceData = { profile: { full_name: "Atlet Uji", city: null, province: null }, identity: null, rosters: [], sessions: [], attendance: [], assessments: [], matches: [] };
 beforeEach(() => { vi.clearAllMocks(); });
 describe("Identitas produksi", () => {
@@ -45,11 +38,21 @@ describe("Identitas produksi", () => {
     expect(JSON.stringify(input)).not.toContain(account.nik);
     expect(input.options.data.registration_role).toBe("player");
   });
-  it.each(roleRegistrations)("mengirim metadata pendaftaran untuk peran $role", async ({ role, input, expectedMetadata }) => {
+  it("mengirim metadata pendaftaran orang tua tanpa self-assign role staf", async () => {
     mocks.signup.mockResolvedValue({ data: { session: null, user: { id: "new-user" } }, error: null });
-    await registerAccount(role, input);
+    await registerAccount("parent", { ...account, relationship: "Ibu" });
     const signupInput = mocks.signup.mock.calls[0]?.[0];
-    expect(signupInput.options.data).toMatchObject({ registration_role: role, full_name: account.fullName, phone: account.phone, ...expectedMetadata });
+    expect(signupInput.options.data).toMatchObject({
+      registration_role: "parent",
+      full_name: account.fullName,
+      phone: account.phone,
+      guardian_nik: account.nik,
+      relationship: "Ibu",
+    });
+  });
+  it.each(["coach", "academy", "referee", "competition"] as const)("menolak pendaftaran self-service untuk role staf %s", async (role) => {
+    await expect(registerAccount(role, account)).rejects.toThrow("persetujuan operator");
+    expect(mocks.signup).not.toHaveBeenCalled();
   });
   it("memverifikasi BID publik melalui hasil minimal tanpa data pribadi", async () => {
     mocks.rpc.mockResolvedValue({ data: [{ bid_number: "BID-ATLET-UJI", status: "verified" }], error: null });

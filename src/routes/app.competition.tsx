@@ -321,11 +321,18 @@ function Page() {
         subtitle="Liga Grassroots Jabar U-15 · Badan Penyelenggara Terdaftar PSSI"
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setIsBapOpen(true)}><Printer className="mr-1.5 h-4 w-4" />Cetak BAP Resmi</Button>
-            <Button size="sm" onClick={() => { setIsWizardOpen(true); setWizardStep(1); }}><Plus className="mr-1.5 h-4 w-4" />Buat Turnamen Baru</Button>
+            <Button variant="outline" size="sm" onClick={() => setIsBapOpen(true)}><Printer className="mr-1.5 h-4 w-4" />Pratinjau BAP Simulasi</Button>
+            <Button size="sm" disabled><Plus className="mr-1.5 h-4 w-4" />Turnamen Belum Tersinkron</Button>
           </div>
         }
       />
+
+      <div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+        <strong className="font-semibold text-warning-foreground">MODE SIMULASI</strong>
+        <span className="ml-2 text-muted-foreground">
+          Data tim, screening, perangkat laga, skor, dan sanksi pada halaman ini adalah contoh lokal. Belum merupakan keputusan atau dokumen resmi PSSI.
+        </span>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Total Tim Terdaftar" value="24 SSB" hint="4 Grup x 6 Tim" />
@@ -472,14 +479,14 @@ function Page() {
 
       <Dialog open={isBapOpen} onOpenChange={setIsBapOpen}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Berita Acara Pertandingan (BAP) — Form C-01 PSSI</DialogTitle><DialogDescription>Dokumen validasi hukum kompetisi ditandatangani oleh Wasit Utama dan Pengawas Pertandingan.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" />Pratinjau BAP Simulasi — Form C-01</DialogTitle><DialogDescription>Contoh visual lokal. Belum sah secara hukum dan belum tersinkron ke database.</DialogDescription></DialogHeader>
           <div className="space-y-5 rounded-xl border bg-card p-6 text-sm">
             <div className="border-b pb-4 text-center"><p className="text-xs font-bold uppercase text-primary">Asosiasi Sepak Bola Provinsi Jawa Barat · Badan Kompetisi Grassroots</p><h2 className="mt-1 text-xl font-black">LEMBAR BERITA ACARA PERTANDINGAN RESMI</h2><p className="mt-1 text-xs text-muted-foreground">Nomor BAP-2026-U15-0042 · Stadion Sidolig Bandung · {new Date().toLocaleDateString("id-ID", { dateStyle: "full" })}</p></div>
             <div className="grid grid-cols-3 items-center rounded-lg border bg-secondary/20 p-4 text-center"><div><strong>SSB Garuda Muda U-15</strong><p className="text-xs text-muted-foreground">Skor Akhir: {homeScore}</p></div><div className="text-3xl font-black text-primary">{homeScore} - {awayScore}</div><div><strong>Saint Prima U-15</strong><p className="text-xs text-muted-foreground">Skor Akhir: {awayScore}</p></div></div>
             <div><h3 className="text-xs font-bold uppercase text-muted-foreground">Insiden Lapangan Tercatat</h3><ul className="mt-2 space-y-1.5">{incidents.map((incident) => <li key={incident.id} className="flex justify-between border-b pb-1"><span><strong>Menit {incident.minute}'</strong> — {incident.type.toUpperCase()} : {incident.playerName}</span><span className="text-muted-foreground">{incident.detail}</span></li>)}</ul></div>
             <div className="grid grid-cols-2 gap-4 border-t pt-4"><div className="rounded-lg border p-3"><span className="text-xs text-muted-foreground">Wasit Utama</span><strong className="mt-1 block">Hendra Wijaya · C1 Nasional</strong><p className="mt-2 flex items-center gap-1 text-success"><CheckCircle2 className="h-4 w-4" />Tanda tangan digital tervalidasi</p></div><div className="rounded-lg border p-3"><span className="text-xs text-muted-foreground">Pengawas Pertandingan</span><strong className="mt-1 block">Asep Saepudin · PSSI Jabar</strong><p className="mt-2 flex items-center gap-1 text-success"><CheckCircle2 className="h-4 w-4" />BAP sah dan terunggah</p></div></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setIsBapOpen(false)}>Tutup</Button><Button onClick={() => { toast.success("BAP diterbitkan dan tersimpan ke Paspor Kompetisi PSSI"); setIsBapOpen(false); }}>Unduh Dokumen PDF</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setIsBapOpen(false)}>Tutup</Button><Button disabled>PDF Resmi Belum Tersedia</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -492,7 +499,7 @@ function Page() {
           {wizardStep === 4 && <div className="space-y-4"><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Stadion Utama</label><Input value={newTourney.venuePrimary} onChange={(event) => setNewTourney((current) => ({ ...current, venuePrimary: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Lapangan Cadangan</label><Input value={newTourney.venueSecondary} onChange={(event) => setNewTourney((current) => ({ ...current, venueSecondary: event.target.value }))} /></div></div><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Tanggal Mulai</label><Input type="date" value={newTourney.startDate} onChange={(event) => setNewTourney((current) => ({ ...current, startDate: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Tanggal Selesai</label><Input type="date" value={newTourney.endDate} onChange={(event) => setNewTourney((current) => ({ ...current, endDate: event.target.value }))} /></div></div><div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase text-muted-foreground">Batas Pendaftaran</label><Input type="date" value={newTourney.registrationCloseAt} onChange={(event) => setNewTourney((current) => ({ ...current, registrationCloseAt: event.target.value }))} /></div><div><label className="text-xs font-bold uppercase text-muted-foreground">Biaya Pendaftaran</label><Input value={newTourney.registrationFee} onChange={(event) => setNewTourney((current) => ({ ...current, registrationFee: event.target.value }))} /></div></div></div>}
           <DialogFooter className="sm:justify-between">
             {wizardStep > 1 ? <Button variant="outline" onClick={() => setWizardStep((current) => current - 1)}>Kembali</Button> : <div />}
-            {wizardStep < 4 ? <Button onClick={() => setWizardStep((current) => current + 1)}>Lanjut ke Langkah {wizardStep + 1}</Button> : <Button onClick={() => void handlePublishTournament()}>Terbitkan Kompetisi Resmi</Button>}
+            {wizardStep < 4 ? <Button onClick={() => setWizardStep((current) => current + 1)}>Lanjut ke Langkah {wizardStep + 1}</Button> : <Button disabled>Publikasi Database Belum Tersedia</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

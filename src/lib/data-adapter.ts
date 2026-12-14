@@ -1,12 +1,8 @@
 import { readPlayerWorkspace, savePlayerAttendance } from "@/lib/player.functions";
 import {
-  academyRegistrationInput,
   calculateFilanesiaKU,
-  coachRegistrationInput,
-  competitionRegistrationInput,
   hashIdentity,
   parentRegistrationInput,
-  refereeRegistrationInput,
   registrationInput,
   type PlayerAttendanceInput,
   type RegistrableRole,
@@ -103,6 +99,68 @@ export async function registerAcademyOrganization(input: RegisterAcademyInput): 
   };
 }
 
+export async function fetchAuthenticatedRoleContext(): Promise<{
+  roles: RoleKey[];
+  fullName: string | null;
+  email: string | null;
+  verified: boolean;
+  error: string | null;
+}> {
+  try {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      return { roles: [], fullName: null, email: null, verified: false, error: authError?.message ?? "Sesi pengguna tidak tersedia." };
+    }
+
+    const [roleResult, profileResult] = await Promise.all([
+      supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", authData.user.id)
+        .eq("is_active", true),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", authData.user.id)
+        .maybeSingle(),
+    ]);
+
+    if (roleResult.error || profileResult.error) {
+      return {
+        roles: [],
+        fullName: null,
+        email: authData.user.email ?? null,
+        verified: false,
+        error: roleResult.error?.message ?? profileResult.error?.message ?? "Role pengguna tidak dapat diverifikasi.",
+      };
+    }
+
+    const roles = (roleResult.data ?? [])
+      .map((row) => row.role as RoleKey)
+      .filter((role, index, values) => values.indexOf(role) === index);
+
+    const fullName = typeof profileResult.data?.full_name === "string" && profileResult.data.full_name.trim()
+      ? profileResult.data.full_name.trim()
+      : null;
+
+    return {
+      roles,
+      fullName,
+      email: authData.user.email ?? null,
+      verified: true,
+      error: null,
+    };
+  } catch (cause) {
+    return {
+      roles: [],
+      fullName: null,
+      email: null,
+      verified: false,
+      error: cause instanceof Error ? cause.message : "Role pengguna tidak dapat diverifikasi.",
+    };
+  }
+}
+
 async function fetchOrganizationWorkspace(role: OrganizationWorkspaceRole): Promise<{
   userId: string;
   organization: OrganizationWorkspace;
@@ -187,6 +245,9 @@ export async function fetchPlayerProfile(): Promise<PlayerProfile | null> {
 }
 
 export async function registerAccount(role: RegistrableRole, input: Record<string, unknown>) {
+  if (role !== "player" && role !== "parent") {
+    throw new Error("Pendaftaran role staf hanya dapat dilakukan melalui persetujuan operator.");
+  }
   const credentials = registrationInput.pick({ email: true, password: true }).parse(input);
   let metadata: Record<string, unknown>;
 
@@ -213,52 +274,6 @@ export async function registerAccount(role: RegistrableRole, input: Record<strin
         registration_role: role,
         guardian_nik: data.nik,
         relationship: data.relationship,
-      };
-      break;
-    }
-    case "coach": {
-      const data = coachRegistrationInput.parse(input);
-      metadata = {
-        full_name: data.fullName,
-        phone: data.phone,
-        registration_role: role,
-        license_level: data.licenseLevel,
-        kta_number: data.ktaNumber,
-        dpd_region: data.dpdRegion,
-      };
-      break;
-    }
-    case "academy": {
-      const data = academyRegistrationInput.parse(input);
-      metadata = {
-        full_name: data.fullName,
-        phone: data.phone,
-        registration_role: role,
-        org_name: data.orgName,
-        city: data.city,
-        province: data.province,
-      };
-      break;
-    }
-    case "referee": {
-      const data = refereeRegistrationInput.parse(input);
-      metadata = {
-        full_name: data.fullName,
-        phone: data.phone,
-        registration_role: role,
-        license_level: data.licenseLevel,
-        asprov_origin: data.asprovOrigin,
-      };
-      break;
-    }
-    case "competition": {
-      const data = competitionRegistrationInput.parse(input);
-      metadata = {
-        full_name: data.fullName,
-        phone: data.phone,
-        registration_role: role,
-        organizer_name: data.organizerName,
-        city: data.city,
       };
       break;
     }

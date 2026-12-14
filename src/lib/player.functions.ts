@@ -29,7 +29,7 @@ export const readPlayerWorkspace = createServerFn({ method: "POST" })
 
 export const savePlayerAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => attendanceInput.parse(input))
+  .validator((input: unknown) => attendanceInput.parse(input))
   .handler(async ({ context, data }) => {
     const { data: id, error } = await context.supabase.rpc("submit_own_attendance", {
       p_session_id: data.sessionId, p_football_id: data.footballId, p_status: data.status, p_offline: data.offline,

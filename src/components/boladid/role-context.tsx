@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import type { RoleKey } from "@/lib/boladid-data";
 import { supabase } from "@/integrations/supabase/client";
 import { activeAssignedRoles, canSelectRole } from "@/lib/role-access";
+import { fetchAuthenticatedRoleContext } from "@/lib/data-adapter";
 
 interface RoleContextType {
   role: RoleKey;
@@ -70,28 +71,10 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       setIsLoadingRoles(true);
       let rolesFromDb: RoleKey[] = [];
       let resolvedName = nameFromSession(session);
-      try {
-        const [
-          { data: rolesData, error: rolesError },
-          { data: profileData },
-        ] = await Promise.all([
-          supabase
-            .from("user_roles")
-            .select("role")
-            .eq("user_id", session.user.id)
-            .eq("is_active", true),
-          supabase
-            .from("profiles")
-            .select("full_name")
-            .eq("user_id", session.user.id)
-            .maybeSingle(),
-        ]);
-        if (!rolesError && rolesData) rolesFromDb = rolesData.map((row) => row.role as RoleKey);
-        if (typeof profileData?.full_name === "string" && profileData.full_name.trim()) {
-          resolvedName = profileData.full_name.trim();
-        }
-      } catch {
-        rolesFromDb = [];
+      const roleContext = await fetchAuthenticatedRoleContext();
+      if (roleContext.verified) {
+        rolesFromDb = roleContext.roles;
+        if (roleContext.fullName) resolvedName = roleContext.fullName;
       }
 
       if (!active || currentRequestId !== rolesRequestId.current) return;
@@ -144,28 +127,12 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       }
 
       let resolvedName = nameFromSession(session);
-      const [
-        { data: rolesData, error: rolesError },
-        { data: profileData },
-      ] = await Promise.all([
-        supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", session.user.id)
-          .eq("is_active", true),
-        supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("user_id", session.user.id)
-          .maybeSingle(),
-      ]);
+      const roleContext = await fetchAuthenticatedRoleContext();
 
       if (currentRequestId !== rolesRequestId.current) return;
 
-      if (typeof profileData?.full_name === "string" && profileData.full_name.trim()) {
-        resolvedName = profileData.full_name.trim();
-      }
-      const rolesFromDb = activeAssignedRoles(rolesError ? [] : (rolesData ?? []).map((row) => row.role as RoleKey));
+      if (roleContext.fullName) resolvedName = roleContext.fullName;
+      const rolesFromDb = activeAssignedRoles(roleContext.verified ? roleContext.roles : []);
       setAssignedRoles(rolesFromDb);
       setUserName(resolvedName);
       setUserInitials(extractInitials(resolvedName || email));

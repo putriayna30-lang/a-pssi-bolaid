@@ -280,7 +280,6 @@ interface StaffPermission {
   approveTransfer: boolean;
   sanctionComp: boolean;
   breakGlassEligible: boolean;
-  mfaEnforced: boolean;
   status: "Aktif" | "Ditangguhkan";
 }
 
@@ -1185,7 +1184,6 @@ export function AdminPage() {
                       <th className="px-2 py-3 text-center">Mutasi SSB</th>
                       <th className="px-2 py-3 text-center">Sanksi Komdis</th>
                       <th className="px-2 py-3 text-center">Break-Glass</th>
-                      <th className="px-3 py-3 text-center">Status MFA</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -1223,14 +1221,6 @@ export function AdminPage() {
                             onCheckedChange={() => togglePermission(staff.id, "breakGlassEligible")}
                             disabled={staff.scope !== "Pusat"}
                           />
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <Badge
-                            variant="outline"
-                            className="border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-600"
-                          >
-                            MFA Aktif
-                          </Badge>
                         </td>
                       </tr>
                     ))}
