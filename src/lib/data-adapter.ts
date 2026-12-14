@@ -1674,22 +1674,27 @@ export async function fetchAcademyWorkspaceData(): Promise<{
     const requests = requestsResult.data ?? [];
     const latestPlayerRequests = new Map<string, (typeof requests)[number]>();
     for (const request of requests) {
-      if (request.request_type === "player_verification_request" && request.football_id && !latestPlayerRequests.has(request.football_id)) {
-        latestPlayerRequests.set(request.football_id, request);
+      if (request.request_type === "player_verification_request") {
+        if (request.football_id && !latestPlayerRequests.has(request.football_id)) {
+          latestPlayerRequests.set(request.football_id, request);
+        }
       }
     }
 
+    const processedFootballIds = new Set<string>();
     const ageGroups: Array<SSBAgeGroup & { players: SSBRegisteredPlayer[] }> = await Promise.all((teamsResult.data ?? []).map(async (team) => {
-      const activeRosters = (team.rosters ?? []).filter((roster) => roster.is_active);
-      const players = await Promise.all(activeRosters.flatMap((roster) => {
+      const teamRosters = (team.rosters ?? []).filter((roster) => roster.is_active);
+      const players = await Promise.all(teamRosters.flatMap((roster) => {
         const identity = roster.football_ids;
         if (!identity) return [];
+        processedFootballIds.add(identity.id);
+        if (identity.bid_number) processedFootballIds.add(identity.bid_number);
         return [async (): Promise<SSBRegisteredPlayer> => {
           const request = latestPlayerRequests.get(identity.id);
           const payload = request ? toJsonObject(request.request_payload) : {};
           const documents = request ? toVerificationDocuments(request.documents) : [];
           const photoDocument = documents.find((document) => document.type === "official_photo");
-          const birthDate = identity.birth_date || "";
+          const birthDate = identity.birth_date || (typeof payload["birth_date"] === "string" ? payload["birth_date"] : "");
           const birth = birthDate ? new Date(`${birthDate}T00:00:00`) : null;
           const calculatedAge = birthDate ? calculateFilanesiaKU(birthDate) : null;
           const age = calculatedAge?.age
@@ -1699,27 +1704,28 @@ export async function fetchAcademyWorkspaceData(): Promise<{
           const resolvedKu = calculatedAge?.recommendedKU
             ?? (team.age_category as string)
             ?? "KU-12";
-          const verificationStatus = (request?.status ?? identity.status) === "verified"
+          const rawStatus = request?.status ?? identity.status;
+          const verificationStatus = rawStatus === "verified"
             ? "verified"
-            : (request?.status ?? identity.status) === "rejected" ? "rejected" : "pending";
+            : rawStatus === "rejected" || rawStatus === "revision" ? "rejected" : "pending";
           return {
             id: roster.id ?? "",
             footballId: identity.bid_number ?? "",
             bidNumber: identity.bid_number ?? "",
-            fullName: typeof payload["full_name"] === "string"
-              ? payload["full_name"]
+            fullName: typeof payload["full_name"] === "string" && payload["full_name"].trim()
+              ? payload["full_name"].trim()
               : `Football ID ${identity.bid_number}`,
             dateOfBirth: birthDate,
             birthDate,
             age,
-            gender: identity.gender,
-            jerseyNumber: roster.jersey_number ?? "-",
-            position: roster.position || "Pemain",
+            gender: identity.gender ?? (typeof payload["gender"] === "string" ? payload["gender"] : "L"),
+            jerseyNumber: roster.jersey_number ?? (typeof payload["jersey_number"] === "number" ? payload["jersey_number"] : "-"),
+            position: roster.position || (typeof payload["position"] === "string" ? payload["position"] : "Pemain"),
             ageCategory: resolvedKu,
             teamName: team.name,
             teamAgeCategory: team.age_category,
             verificationStatus,
-            status: request?.status ?? identity.status,
+            status: rawStatus,
             rosterStatus: "active",
             photoPath: photoDocument?.storagePath ?? null,
             documents,
@@ -1734,7 +1740,7 @@ export async function fetchAcademyWorkspaceData(): Promise<{
         headCoach: "Belum tercatat",
         coachLicense: "Belum tercatat",
         coachKta: "Belum tercatat",
-        enrolled: activeRosters.length,
+        enrolled: teamRosters.length,
         capacity: null,
         coachRatio: "Belum tercatat",
         homeGround: "Belum tercatat",
@@ -1742,6 +1748,51 @@ export async function fetchAcademyWorkspaceData(): Promise<{
         players,
       };
     }));
+
+    for (const request of requests) {
+      if (
+        request.request_type === "player_verification_request" &&
+        request.status === "pending" &&
+        request.football_id &&
+        !processedFootballIds.has(request.football_id)
+      ) {
+        const payload = toJsonObject(request.request_payload);
+        const documents = toVerificationDocuments(request.documents);
+        const photoDocument = documents.find((document) => document.type === "official_photo");
+        const birthDate = typeof payload["birth_date"] === "string" ? payload["birth_date"] : "";
+        const calculatedAge = birthDate ? calculateFilanesiaKU(birthDate) : null;
+        const resolvedKu = calculatedAge?.recommendedKU
+          ?? (typeof payload["ku"] === "string" ? payload["ku"] : "KU-12");
+        const unlinkedPlayer: SSBRegisteredPlayer = {
+          id: request.id,
+          footballId: typeof payload["bid_number"] === "string" ? payload["bid_number"] : "PENDING-ASPROV",
+          bidNumber: typeof payload["bid_number"] === "string" ? payload["bid_number"] : "PENDING-ASPROV",
+          fullName: typeof payload["full_name"] === "string" && payload["full_name"].trim()
+            ? payload["full_name"].trim()
+            : "Siswa Pengajuan Baru",
+          dateOfBirth: birthDate,
+          birthDate,
+          age: calculatedAge?.age ?? 0,
+          gender: typeof payload["gender"] === "string" ? payload["gender"] : "L",
+          jerseyNumber: typeof payload["jersey_number"] === "number" ? payload["jersey_number"] : "-",
+          position: typeof payload["position"] === "string" ? payload["position"] : "Pemain",
+          ageCategory: resolvedKu,
+          teamName: "Menunggu Penempatan",
+          teamAgeCategory: resolvedKu,
+          verificationStatus: "pending",
+          status: "pending",
+          rosterStatus: "active",
+          photoPath: photoDocument?.storagePath ?? null,
+          documents,
+        };
+
+        const targetGroup = ageGroups.find((group) => group.ku === resolvedKu) ?? ageGroups[0];
+        if (targetGroup) {
+          targetGroup.players.push(unlinkedPlayer);
+          targetGroup.enrolled += 1;
+        }
+      }
+    }
 
     const curriculums: SSBCurriculumItem[] = (curriculumResult.data ?? []).map((curriculum) => ({
       id: curriculum.id,

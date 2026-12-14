@@ -250,14 +250,13 @@ SET search_path = ''
 AS $$
 DECLARE
 	v_caller UUID := auth.uid();
-	v_match public.matches%ROWTYPE;
-	v_organizer_id UUID;
+	v_match RECORD;
 	v_incident_id UUID;
 BEGIN
 	IF v_caller IS NULL THEN
 		RAISE EXCEPTION 'Autentikasi diperlukan.' USING ERRCODE = '42501';
 	END IF;
-	SELECT m.*, c.organizer_id INTO v_match, v_organizer_id
+	SELECT m.*, c.organizer_id INTO v_match
 	FROM public.matches AS m
 	JOIN public.competitions AS c ON c.id = m.competition_id
 	WHERE m.id = p_match_id
@@ -268,7 +267,7 @@ BEGIN
 		OR EXISTS (
 			SELECT 1 FROM public.organization_memberships AS om
 			WHERE om.user_id = v_caller
-				AND om.organization_id = v_organizer_id
+				AND om.organization_id = v_match.organizer_id
 				AND om.role = 'competition'::public.app_role
 		)
 	) THEN

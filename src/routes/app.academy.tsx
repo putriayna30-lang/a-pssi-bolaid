@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  AlertCircle,
   Award,
   BadgeCheck,
   BookOpen,
   Building2,
   Calendar,
   CheckCircle2,
+  Clock,
   FileCheck,
   FileSpreadsheet,
   FileText,
@@ -331,6 +333,7 @@ function AcademyWorkspacePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [selectedKuFilter, setSelectedKuFilter] = useState("all");
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<"all" | "pending" | "verified" | "rejected">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [detailPlayer, setDetailPlayer] = useState<SSBRegisteredPlayer | null>(null);
   const [mutationPlayer, setMutationPlayer] = useState<SSBRegisteredPlayer | null>(null);
@@ -510,14 +513,18 @@ function AcademyWorkspacePage() {
     acc[ku] = allPlayers.filter((player) => getPlayerNaturalKU(player) === ku).length;
     return acc;
   }, {} as Record<string, number>);
+  const verifiedCount = allPlayers.filter((player) => player.verificationStatus === "verified").length;
+  const pendingCount = allPlayers.filter((player) => player.verificationStatus === "pending").length;
+  const rejectedCount = allPlayers.filter((player) => player.verificationStatus === "rejected").length;
   const filteredAllPlayers = allPlayers.filter((player) => {
     const query = searchQuery.trim().toLocaleLowerCase("id-ID");
     const playerKu = getPlayerNaturalKU(player);
     const matchesKu = selectedKuFilter === "all" || playerKu === selectedKuFilter;
+    const matchesStatus = selectedStatusFilter === "all" || player.verificationStatus === selectedStatusFilter;
     const matchesSearch = !query
       || player.fullName.toLocaleLowerCase("id-ID").includes(query)
       || player.bidNumber.toLocaleLowerCase("id-ID").includes(query);
-    return matchesKu && matchesSearch;
+    return matchesKu && matchesStatus && matchesSearch;
   });
 
   const openMutationDialog = (player: SSBRegisteredPlayer) => {
@@ -1083,6 +1090,29 @@ function AcademyWorkspacePage() {
             </div>
           )}
 
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border bg-card p-3">
+              <div className="text-xs text-muted-foreground">Total Siswa</div>
+              <div className="mt-1 text-xl font-bold">{allPlayers.length}</div>
+              <div className="text-[11px] text-muted-foreground">Terdaftar di SSB</div>
+            </div>
+            <div className="rounded-lg border border-success/30 bg-success/5 p-3">
+              <div className="text-xs font-medium text-success">Terverifikasi Resmi</div>
+              <div className="mt-1 text-xl font-bold text-success">{verifiedCount}</div>
+              <div className="text-[11px] text-muted-foreground">Football ID aktif</div>
+            </div>
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+              <div className="text-xs font-medium text-amber-600 dark:text-amber-400">Masih Diajukan</div>
+              <div className="mt-1 text-xl font-bold text-amber-600 dark:text-amber-400">{pendingCount}</div>
+              <div className="text-[11px] text-muted-foreground">Antrean ASPROV</div>
+            </div>
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+              <div className="text-xs font-medium text-destructive">Perlu Perbaikan / Ditolak</div>
+              <div className="mt-1 text-xl font-bold text-destructive">{rejectedCount}</div>
+              <div className="text-[11px] text-muted-foreground">Cek catatan peninjau</div>
+            </div>
+          </div>
+
           <Panel title="Tabel Pemain Terpadu" action={
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-64">
@@ -1090,10 +1120,19 @@ function AcademyWorkspacePage() {
                 <Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari nama atau BID" className="h-9 pl-8 text-xs" />
               </div>
               <Select value={selectedKuFilter} onValueChange={setSelectedKuFilter}>
-                <SelectTrigger className="h-9 w-32 text-xs"><SelectValue placeholder="Semua KU" /></SelectTrigger>
+                <SelectTrigger className="h-9 w-28 text-xs"><SelectValue placeholder="Semua KU" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua KU</SelectItem>
                   {kuCategories.map((ku) => <SelectItem key={ku} value={ku}>{ku}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={selectedStatusFilter} onValueChange={(value) => setSelectedStatusFilter(value as "all" | "pending" | "verified" | "rejected")}>
+                <SelectTrigger className="h-9 w-36 text-xs"><SelectValue placeholder="Semua Status" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Status</SelectItem>
+                  <SelectItem value="pending">Masih Diajukan</SelectItem>
+                  <SelectItem value="verified">Terverifikasi</SelectItem>
+                  <SelectItem value="rejected">Ditolak / Revisi</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1132,9 +1171,19 @@ function AcademyWorkspacePage() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={player.verificationStatus === "verified" ? "secondary" : "outline"}>
-                        {player.verificationStatus === "verified" ? "Terverifikasi" : player.verificationStatus === "rejected" ? "Ditolak" : "Pending Verifikasi"}
-                      </Badge>
+                      {player.verificationStatus === "verified" ? (
+                        <Badge variant="secondary" className="gap-1 border-success/30 bg-success/10 text-[11px] font-medium text-success">
+                          <CheckCircle2 className="h-3 w-3" />Terverifikasi
+                        </Badge>
+                      ) : player.verificationStatus === "rejected" ? (
+                        <Badge variant="destructive" className="gap-1 text-[11px] font-medium">
+                          <AlertCircle className="h-3 w-3" />Ditolak / Revisi
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="gap-1 border-amber-500/40 bg-amber-500/10 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          <Clock className="h-3 w-3" />Masih Diajukan
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -1418,6 +1467,12 @@ function AcademyWorkspacePage() {
           </DialogHeader>
           {detailPlayer && (
             <div className="space-y-4">
+              {detailPlayer.verificationStatus === "pending" && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div><strong>Permohonan Sedang Ditinjau ASPROV:</strong> Berkas identitas (Akta, KK, NISN, Pas Foto) telah dikirimkan ke federasi. Nomor Football ID resmi akan aktif setelah verifikasi disetujui.</div>
+                </div>
+              )}
               <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
                 <div className="grid size-14 place-items-center rounded-full bg-primary/10 text-lg font-bold text-primary">
                   {detailPlayer.fullName.slice(0, 1)}
