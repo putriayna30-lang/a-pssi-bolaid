@@ -7,10 +7,31 @@ import { useRole } from "./role-context";
 import { roleRoutePermissions, rolesForRoute } from "@/lib/role-access";
 
 export function RouteAccessGuard({ children }: { children: ReactNode }) {
-  const { role, assignedRoles, setRole } = useRole();
+  const { role, assignedRoles, setRole, isLoadingRoles, roleContextError } = useRole();
   const location = useLocation();
   const navigate = useNavigate();
   const currentPath = location.pathname.replace(/\/+$/, "") || "/";
+
+  if (isLoadingRoles) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6 text-sm text-muted-foreground" role="status">
+        Memuat konteks peran...
+      </div>
+    );
+  }
+
+  if (roleContextError) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
+        <ShieldAlert className="mb-4 h-10 w-10 text-destructive" />
+        <h2 className="text-xl font-bold">Konteks Peran Tidak Dapat Diverifikasi</h2>
+        <p className="mt-2 max-w-md text-sm text-muted-foreground">{roleContextError}</p>
+        <Button className="mt-6 gap-2" onClick={() => window.location.reload()}>
+          <RefreshCw className="h-4 w-4" /> Muat Ulang Sesi
+        </Button>
+      </div>
+    );
+  }
 
   if (currentPath === "/app/club") {
     return (

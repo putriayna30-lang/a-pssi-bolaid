@@ -1714,7 +1714,10 @@ function AdminHome() {
 }
 
 function Dashboard() {
-  const { role } = useRole();
+  const { role, isLoadingRoles } = useRole();
+  if (isLoadingRoles) {
+    return <p role="status" className="p-6 text-sm text-muted-foreground">Memuat konteks peran...</p>;
+  }
   if (role === "parent") return <ParentHome />;
   if (role === "coach") return <CoachHome />;
   if (role === "academy") return <Navigate to="/app/academy" replace />;

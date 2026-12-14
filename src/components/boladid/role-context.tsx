@@ -11,6 +11,7 @@ interface RoleContextType {
   refreshRoles: (preferredRole?: RoleKey) => Promise<void>;
   assignedRoles: RoleKey[];
   isLoadingRoles: boolean;
+  roleContextError: string | null;
   userEmail: string | null;
   userName: string | null;
   userInitials: string;
@@ -37,6 +38,7 @@ const Ctx = createContext<RoleContextType>({
   refreshRoles: async () => {},
   assignedRoles: [],
   isLoadingRoles: true,
+  roleContextError: null,
   userEmail: null,
   userName: null,
   userInitials: "ID",
@@ -47,6 +49,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   const [role, setRoleState] = useState<RoleKey>("player");
   const [assignedRoles, setAssignedRoles] = useState<RoleKey[]>([]);
   const [isLoadingRoles, setIsLoadingRoles] = useState(true);
+  const [roleContextError, setRoleContextError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [userInitials, setUserInitials] = useState("ID");
@@ -64,6 +67,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
         setRoleState("player");
         setUserName(null);
         setUserInitials("ID");
+        setRoleContextError(null);
         setIsLoadingRoles(false);
         return;
       }
@@ -75,6 +79,9 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       if (roleContext.verified) {
         rolesFromDb = roleContext.roles;
         if (roleContext.fullName) resolvedName = roleContext.fullName;
+        setRoleContextError(null);
+      } else {
+        setRoleContextError(roleContext.error);
       }
 
       if (!active || currentRequestId !== rolesRequestId.current) return;
@@ -88,7 +95,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
         setRoleState((currentRole) =>
           nextRoles.includes(currentRole) ? currentRole : defaultRole ?? "player",
         );
-      } else {
+      } else if (roleContext.verified) {
         setRoleState("player");
       }
       setIsLoadingRoles(false);
@@ -123,6 +130,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
         setRoleState("player");
         setUserName(null);
         setUserInitials("ID");
+        setRoleContextError(null);
         return;
       }
 
@@ -132,21 +140,24 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       if (currentRequestId !== rolesRequestId.current) return;
 
       if (roleContext.fullName) resolvedName = roleContext.fullName;
+      setRoleContextError(roleContext.verified ? null : roleContext.error);
       const rolesFromDb = activeAssignedRoles(roleContext.verified ? roleContext.roles : []);
       setAssignedRoles(rolesFromDb);
       setUserName(resolvedName);
       setUserInitials(extractInitials(resolvedName || email));
-      setRoleState((currentRole) => {
-        if (preferredRole && rolesFromDb.includes(preferredRole)) return preferredRole;
-        if (rolesFromDb.includes(currentRole)) return currentRole;
-        return rolesFromDb[0] ?? "player";
-      });
+      if (roleContext.verified) {
+        setRoleState((currentRole) => {
+          if (preferredRole && rolesFromDb.includes(preferredRole)) return preferredRole;
+          if (rolesFromDb.includes(currentRole)) return currentRole;
+          return rolesFromDb[0] ?? "player";
+        });
+      }
     } catch {
       if (currentRequestId !== rolesRequestId.current) return;
       setAssignedRoles([]);
-      setRoleState("player");
       setUserName(null);
       setUserInitials("ID");
+      setRoleContextError("Role pengguna tidak dapat diverifikasi.");
     } finally {
       if (currentRequestId === rolesRequestId.current) setIsLoadingRoles(false);
     }
@@ -165,11 +176,12 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     setUserInitials("ID");
     setAssignedRoles([]);
     setRoleState("player");
+    setRoleContextError(null);
   };
 
   return (
     <Ctx.Provider
-      value={{ role, setRole, refreshRoles, assignedRoles, isLoadingRoles, userEmail, userName, userInitials, logout }}
+      value={{ role, setRole, refreshRoles, assignedRoles, isLoadingRoles, roleContextError, userEmail, userName, userInitials, logout }}
     >
       {children}
     </Ctx.Provider>
