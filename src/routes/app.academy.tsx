@@ -34,6 +34,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import {
   Select,
@@ -64,6 +67,7 @@ import {
   withdrawAcademyCompetitionEntry,
   submitAcademyUpgradeRequest,
   submitStudentTransfer,
+  submitPlayerMutation,
   updateAcademyOrganizationProfile,
   type AcademyRegistrationDraft,
   type RegisterAcademyInput,
@@ -104,6 +108,17 @@ const inventoryCategories: InventoryCategory[] = [
   "Peralatan Taktis",
   "Medis & Keselamatan",
 ];
+
+const positionLabels: Record<string, string> = {
+  GK: "Kiper",
+  DF: "Bek",
+  MF: "Gelandang",
+  FW: "Penyerang",
+  Kiper: "Kiper",
+  Bek: "Bek",
+  Gelandang: "Gelandang",
+  Penyerang: "Penyerang",
+};
 
 const onboardingAgeCategories = ["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"];
 
@@ -306,6 +321,17 @@ function AcademyWorkspacePage() {
   const [editAddress, setEditAddress] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [selectedKuFilter, setSelectedKuFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [detailPlayer, setDetailPlayer] = useState<SSBRegisteredPlayer | null>(null);
+  const [mutationPlayer, setMutationPlayer] = useState<SSBRegisteredPlayer | null>(null);
+  const [mutationForm, setMutationForm] = useState({
+    type: "transfer" as "transfer" | "release",
+    targetOrg: "",
+    reason: "",
+    notes: "",
+  });
+  const [isSubmittingMutation, setIsSubmittingMutation] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
@@ -467,6 +493,59 @@ function AcademyWorkspacePage() {
     setHasCloudData(res.hasCloudData);
     setOpenCompetitions(competitions);
     setCompetitionEntries(entries);
+  };
+
+  const allPlayers = ageGroups.flatMap((group) => group.players);
+  const kuCategories = ["KU-10", "KU-12", "KU-14", "KU-16", "KU-18"];
+  const kuCounts = kuCategories.reduce((acc, ku) => {
+    acc[ku] = allPlayers.filter((player) => player.ageCategory === ku).length;
+    return acc;
+  }, {} as Record<string, number>);
+  const filteredAllPlayers = allPlayers.filter((player) => {
+    const query = searchQuery.trim().toLocaleLowerCase("id-ID");
+    const matchesKu = selectedKuFilter === "all" || player.ageCategory === selectedKuFilter;
+    const matchesSearch = !query
+      || player.fullName.toLocaleLowerCase("id-ID").includes(query)
+      || player.bidNumber.toLocaleLowerCase("id-ID").includes(query);
+    return matchesKu && matchesSearch;
+  });
+
+  const openMutationDialog = (player: SSBRegisteredPlayer) => {
+    setMutationPlayer(player);
+    setMutationForm({ type: "transfer", targetOrg: "", reason: "", notes: "" });
+  };
+
+  const handleSubmitMutation = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!mutationPlayer) return;
+    if (!mutationForm.reason.trim()) {
+      toast.error("Alasan mutasi wajib diisi.");
+      return;
+    }
+    if (mutationForm.type === "transfer" && !mutationForm.targetOrg.trim()) {
+      toast.error("Nama klub atau SSB tujuan wajib diisi untuk transfer.");
+      return;
+    }
+    setIsSubmittingMutation(true);
+    try {
+      const result = await submitPlayerMutation({
+        rosterId: mutationPlayer.id,
+        bidNumber: mutationPlayer.bidNumber,
+        playerName: mutationPlayer.fullName,
+        mutationType: mutationForm.type,
+        ...(mutationForm.type === "transfer" ? { targetOrganizationName: mutationForm.targetOrg } : {}),
+        reason: mutationForm.reason,
+        notes: mutationForm.notes,
+      });
+      if (!result.success) throw new Error(result.message);
+      toast.success(result.message);
+      setMutationPlayer(null);
+      await refreshAcademyWorkspace();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Mutasi pemain gagal diproses.");
+    } finally {
+      setIsSubmittingMutation(false);
+    }
   };
 
   const openCompetitionRegistration = (competition: OpenCompetitionItem) => {
@@ -804,7 +883,7 @@ function AcademyWorkspacePage() {
               <Pencil className="h-4 w-4" />
               Koreksi Identitas SSB
             </Button>
-            <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 bg-emerald-600 px-3 py-1.5 text-white" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
+            <Badge variant={hasCloudData ? "default" : "outline"} className={hasCloudData ? "gap-1.5 border-success/20 bg-success/10 px-3 py-1.5 text-success" : "gap-1.5 px-3 py-1.5 text-muted-foreground"}>
               {hasCloudData ? "Organisasi tertaut" : "Data cloud belum tersedia"}
             </Badge>
             <Badge
@@ -965,7 +1044,100 @@ function AcademyWorkspacePage() {
               <Button variant="outline" size="sm" onClick={() => setIsAddTeamOpen(true)}><Plus />Tambah Kelompok Usia</Button>
             </div>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+            {kuCategories.map((ku) => {
+              const count = kuCounts[ku] ?? 0;
+              const active = selectedKuFilter === ku;
+              return (
+                <button
+                  key={ku}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedKuFilter(active ? "all" : ku)}
+                  className={cn("rounded-lg border bg-card p-3 text-left transition-colors", active ? "border-primary bg-primary/10" : "border-border hover:bg-muted/40")}
+                >
+                  <div className="text-sm font-bold">{ku}</div>
+                  <div className="mt-1 text-2xl font-bold">{count}</div>
+                  <div className="text-[11px] text-muted-foreground">Pemain terdaftar</div>
+                  <Badge variant="outline" className="mt-2 text-[10px]">{count < 11 ? "Perlu Penambahan" : "Skuad Terpenuhi"}</Badge>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedKuFilter !== "all" && (
+            <div className="mb-3 flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
+              <span className="text-xs text-muted-foreground">Filter aktif: <strong className="text-foreground">{selectedKuFilter}</strong></span>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedKuFilter("all")}>Tampilkan Semua</Button>
+            </div>
+          )}
+
+          <Panel title="Tabel Pemain Terpadu" action={
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Cari nama atau BID" className="h-9 pl-8 text-xs" />
+              </div>
+              <Select value={selectedKuFilter} onValueChange={setSelectedKuFilter}>
+                <SelectTrigger className="h-9 w-32 text-xs"><SelectValue placeholder="Semua KU" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua KU</SelectItem>
+                  {kuCategories.map((ku) => <SelectItem key={ku} value={ku}>{ku}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          }>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>No Paspor (BID)</TableHead>
+                  <TableHead>Nama & Usia</TableHead>
+                  <TableHead>Posisi & Nomor</TableHead>
+                  <TableHead>KU</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredAllPlayers.map((player) => (
+                  <TableRow key={player.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline" className="font-mono">{player.bidNumber}</Badge>
+                        {player.verificationStatus === "verified" && <BadgeCheck className="h-4 w-4 text-success" />}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-semibold">{player.fullName}</div>
+                      <div className="text-xs text-muted-foreground">{player.age} th · {player.birthDate || "Tanggal lahir belum tercatat"}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{positionLabels[player.position as keyof typeof positionLabels] ?? player.position}</Badge>
+                      <span className="ml-2 font-mono text-xs">#{player.jerseyNumber}</span>
+                    </TableCell>
+                    <TableCell><Badge variant="outline">{player.ageCategory}</Badge></TableCell>
+                    <TableCell>
+                      <Badge variant={player.verificationStatus === "verified" ? "secondary" : "outline"}>
+                        {player.verificationStatus === "verified" ? "Terverifikasi" : player.verificationStatus === "rejected" ? "Ditolak" : "Pending Verifikasi"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => setDetailPlayer(player)}>Lihat Detail</Button>
+                        <Button variant="outline" size="sm" onClick={() => openMutationDialog(player)}>Mutasi</Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filteredAllPlayers.length === 0 && (
+                  <TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Tidak ada pemain sesuai pencarian atau KU.</TableCell></TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </Panel>
+
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
             {ageGroups.map((group) => {
               const capacity = group.capacity && group.capacity > 0
                 ? Math.round((group.enrolled / group.capacity) * 100)
@@ -1223,6 +1395,91 @@ function AcademyWorkspacePage() {
         </TabsContent>
 
       </Tabs>
+
+      <Dialog open={Boolean(detailPlayer)} onOpenChange={(open) => { if (!open) setDetailPlayer(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Profil Pemain</DialogTitle>
+            <DialogDescription>Identitas dan riwayat verifikasi Football ID.</DialogDescription>
+          </DialogHeader>
+          {detailPlayer && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
+                <div className="grid size-14 place-items-center rounded-full bg-primary/10 text-lg font-bold text-primary">
+                  {detailPlayer.fullName.slice(0, 1)}
+                </div>
+                <div>
+                  <div className="font-semibold">{detailPlayer.fullName}</div>
+                  <Badge variant="outline" className="mt-1 font-mono">{detailPlayer.bidNumber}</Badge>
+                </div>
+              </div>
+              <dl className="grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-xs text-muted-foreground">NISN</dt><dd>Belum tercatat</dd></div>
+                <div><dt className="text-xs text-muted-foreground">NIK</dt><dd>•••• •••• •••• ••••</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Tempat, tanggal lahir</dt><dd>{detailPlayer.birthDate || "Belum tercatat"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Kaki dominan</dt><dd>Belum tercatat</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Tinggi / Berat</dt><dd>Belum tercatat</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Tim asal</dt><dd>{detailPlayer.teamName}</dd></div>
+              </dl>
+              <div>
+                <div className="mb-2 text-xs font-semibold">Dokumen Pendukung</div>
+                {detailPlayer.documents.length ? detailPlayer.documents.map((document) => (
+                  <div key={document.storagePath} className="flex items-center justify-between border-b py-2 text-xs">
+                    <span>{playerDocumentNames[document.type] ?? document.name}</span>
+                    <Badge variant="outline">{document.status}</Badge>
+                  </div>
+                )) : <p className="text-xs text-muted-foreground">Belum ada dokumen pendukung yang tercatat.</p>}
+              </div>
+            </div>
+          )}
+          <DialogFooter><Button variant="outline" onClick={() => setDetailPlayer(null)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(mutationPlayer)} onOpenChange={(open) => { if (!open) setMutationPlayer(null); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Mutasi Pemain</DialogTitle>
+            <DialogDescription>Pelepasan atau perpindahan akan memperbarui status roster dan dicatat pada audit organisasi.</DialogDescription>
+          </DialogHeader>
+          {mutationPlayer && (
+            <form onSubmit={handleSubmitMutation} className="space-y-4">
+              <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+                <div className="font-semibold">{mutationPlayer.fullName}</div>
+                <div className="mt-1 font-mono text-xs text-muted-foreground">{mutationPlayer.bidNumber}</div>
+                <div className="mt-1 text-xs text-muted-foreground">Tim asal: {mutationPlayer.teamName}</div>
+              </div>
+              <div className="space-y-2">
+                <Label>Tipe Mutasi</Label>
+                <RadioGroup value={mutationForm.type} onValueChange={(value) => setMutationForm((current) => ({ ...current, type: value as "transfer" | "release" }))}>
+                  <div className="flex items-center space-x-2"><RadioGroupItem value="transfer" id="academy-transfer" /><Label htmlFor="academy-transfer">Transfer Antar-Klub/SSB</Label></div>
+                  <div className="flex items-center space-x-2"><RadioGroupItem value="release" id="academy-release" /><Label htmlFor="academy-release">Pelepasan Bebas / Keluar</Label></div>
+                </RadioGroup>
+              </div>
+              {mutationForm.type === "transfer" && (
+                <div className="grid gap-1.5"><Label>SSB / Klub Tujuan</Label><Input value={mutationForm.targetOrg} onChange={(event) => setMutationForm((current) => ({ ...current, targetOrg: event.target.value }))} placeholder="Nama organisasi tujuan" /></div>
+              )}
+              <div className="grid gap-1.5">
+                <Label>Alasan Mutasi</Label>
+                <Select value={mutationForm.reason} onValueChange={(value) => setMutationForm((current) => ({ ...current, reason: value }))}>
+                  <SelectTrigger><SelectValue placeholder="Pilih alasan" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Pindah Domisili">Pindah Domisili</SelectItem>
+                    <SelectItem value="Beasiswa EPA">Beasiswa EPA</SelectItem>
+                    <SelectItem value="Rekomendasi Pelatih">Rekomendasi Pelatih</SelectItem>
+                    <SelectItem value="Permintaan Pemain/Wali">Permintaan Pemain/Wali</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5"><Label>Catatan Tambahan</Label><Input value={mutationForm.notes} onChange={(event) => setMutationForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Catatan opsional" /></div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setMutationPlayer(null)}>Batal</Button>
+                <Button type="submit" disabled={isSubmittingMutation}>{isSubmittingMutation ? <LoaderCircle className="mr-1 h-4 w-4 animate-spin" /> : null}{isSubmittingMutation ? "Memproses…" : "Konfirmasi Mutasi"}</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(selectedSquad)} onOpenChange={(open) => { if (!open) setSelectedSquad(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

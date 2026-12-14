@@ -727,6 +727,71 @@ export interface TeamRosterPlayer {
   position: string | null;
 }
 
+export interface PlayerMutationInput {
+  rosterId: string;
+  bidNumber: string;
+  playerName: string;
+  mutationType: "transfer" | "release";
+  targetOrganizationName?: string;
+  reason: string;
+  notes?: string;
+}
+
+export async function submitPlayerMutation(input: PlayerMutationInput): Promise<{ success: boolean; message: string }> {
+  try {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      throw new Error("Sesi pengguna tidak valid.");
+    }
+
+    const { error: rosterError } = await supabase
+      .from("rosters")
+      .update({ is_active: false })
+      .eq("id", input.rosterId);
+
+    if (rosterError) {
+      throw new Error(`Gagal memperbarui status roster: ${rosterError.message}`);
+    }
+
+    const timestamp = new Date().toISOString();
+    const payloadDiff = {
+      roster_id: input.rosterId,
+      bid_number: input.bidNumber,
+      player_name: input.playerName,
+      mutation_type: input.mutationType,
+      target_organization: input.targetOrganizationName || "Bebas",
+      reason: input.reason,
+      notes: input.notes || "",
+      timestamp,
+    };
+    const hashBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payloadDiff)));
+    const sha256Hash = Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const { error: auditError } = await supabase.from("audit_logs").insert({
+      actor_user_id: authData.user.id,
+      event_code: input.mutationType === "transfer" ? "PLAYER_TRANSFER_INITIATED" : "PLAYER_RELEASED",
+      domain: "mutation",
+      action: input.mutationType,
+      subject_id: input.rosterId,
+      sha256_hash: sha256Hash,
+      payload_diff: payloadDiff,
+    });
+
+    if (auditError) {
+      throw new Error(`Status roster diperbarui, tetapi audit log gagal dicatat: ${auditError.message}`);
+    }
+
+    return {
+      success: true,
+      message: `Pemain ${input.playerName} (${input.bidNumber}) berhasil ${input.mutationType === "transfer" ? "dimutasi ke " + (input.targetOrganizationName || "klub tujuan") : "dilepas (free release)"}.`,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Terjadi kesalahan saat memproses mutasi pemain.",
+    };
+  }
+}
+
 export interface DirectoryPlayerItem {
   id: string;
   bidNumber: string;
@@ -1277,12 +1342,19 @@ export interface SSBDetailProfileInput {
 export interface SSBRegisteredPlayer {
   id: string;
   footballId: string;
+  bidNumber: string;
   fullName: string;
+  dateOfBirth: string;
   birthDate: string;
+  age: number;
   gender: string;
-  jerseyNumber: number | null;
-  position: string | null;
+  jerseyNumber: number | string;
+  position: string;
+  ageCategory: string;
+  teamName: string;
+  verificationStatus: "verified" | "pending" | "rejected";
   status: Database["public"]["Enums"]["verification_status"];
+  rosterStatus: "active" | "transferred" | "released";
   photoPath: string | null;
   documents: SSBVerificationDocument[];
 }
@@ -1615,17 +1687,32 @@ export async function fetchAcademyWorkspaceData(): Promise<{
           const payload = request ? toJsonObject(request.request_payload) : {};
           const documents = request ? toVerificationDocuments(request.documents) : [];
           const photoDocument = documents.find((document) => document.type === "official_photo");
+          const birthDate = identity.birth_date || "";
+          const birth = birthDate ? new Date(`${birthDate}T00:00:00`) : null;
+          const age = birth && !Number.isNaN(birth.getTime())
+            ? Math.max(0, new Date().getUTCFullYear() - birth.getUTCFullYear())
+            : 0;
+          const verificationStatus = (request?.status ?? identity.status) === "verified"
+            ? "verified"
+            : (request?.status ?? identity.status) === "rejected" ? "rejected" : "pending";
           return {
-            id: roster.id,
-            footballId: identity.bid_number,
+            id: roster.id ?? "",
+            footballId: identity.bid_number ?? "",
+            bidNumber: identity.bid_number ?? "",
             fullName: typeof payload["full_name"] === "string"
               ? payload["full_name"]
               : `Football ID ${identity.bid_number}`,
-            birthDate: identity.birth_date,
+            dateOfBirth: birthDate,
+            birthDate,
+            age,
             gender: identity.gender,
-            jerseyNumber: roster.jersey_number,
-            position: roster.position,
+            jerseyNumber: roster.jersey_number ?? "-",
+            position: roster.position || "Pemain",
+            ageCategory: team.age_category,
+            teamName: team.name,
+            verificationStatus,
             status: request?.status ?? identity.status,
+            rosterStatus: "active",
             photoPath: photoDocument?.storagePath ?? null,
             documents,
           };
